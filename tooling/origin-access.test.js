@@ -33,7 +33,8 @@ const CLOUDFLARE_RANGES = [
 ];
 
 const rule_file = join(import.meta.dirname, '..', 'azure', 'origin-access.json');
-const { properties } = JSON.parse(readFileSync(rule_file, 'utf8'));
+const contents = JSON.parse(readFileSync(rule_file, 'utf8'));
+const { properties } = contents;
 const rules = properties.ipSecurityRestrictions;
 
 /** The address as one number, and how many bits it has. */
@@ -52,6 +53,22 @@ function readAddress(address) {
     number: groups.reduce((sum, group) => sum * 65536n + BigInt(`0x${group}`), 0n),
   };
 }
+
+// Applying the file sends all of it to Azure, so anything else in it would change the web app.
+test('the file sets the access rules and nothing else', () => {
+  assert.deepEqual(Object.keys(contents), ['properties']);
+  assert.deepEqual(Object.keys(properties).toSorted(), [
+    'ipSecurityRestrictions',
+    'ipSecurityRestrictionsDefaultAction',
+  ]);
+  for (const rule of rules) {
+    assert.deepEqual(
+      Object.keys(rule).toSorted(),
+      ['action', 'description', 'ipAddress', 'name', 'priority'],
+      rule.name,
+    );
+  }
+});
 
 test('everything not listed is denied', () => {
   assert.equal(properties.ipSecurityRestrictionsDefaultAction, 'Deny');

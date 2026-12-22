@@ -63,9 +63,9 @@ Azure sets `PORT` itself.
 
 1. Refuses unless on `main`, with nothing uncommitted, at the same commit as GitHub.
 2. Refuses while the plan's five-minute average `MemoryPercentage` is 85% or more, or a setting above is wrong.
-3. Exports that commit to a temporary folder and works only there: `npm ci`, the four checks, and the web build.
+3. Exports that commit to a temporary folder and works only there: `npm ci`, then the four checks, the last of which builds the website for the zip. The folder is deleted when the script ends, except the zip of a finished dry run.
 4. Builds the zip with `scripts/deploy-package.sh`, unpacks it, and starts the server from it on this PC. CI does this step too, on Linux.
-5. Repeats the first check, so nothing is uploaded if the checkout or `main` has moved. Then uploads the zip, then waits for `https://didsheeat.scm.azurewebsites.net/api/deployments` to report status 4, which is success.
+5. Repeats the first check, so nothing is uploaded if the checkout or `main` has moved. Then it uploads the zip and waits for `https://didsheeat.scm.azurewebsites.net/api/deployments` to report status 4, which is success.
 6. Waits for https://didsheeat.com to show the new build in its `<meta name="build">` tag, which is the commit and the time it was packaged, then checks `/api/health` and that the direct address still answers 403.
 
 **Do not deploy within 5 minutes of changing a setting.** The change restarts the app and its deploy service, which cuts off a deploy sent meanwhile.

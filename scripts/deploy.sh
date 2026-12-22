@@ -14,6 +14,9 @@ MEMORY_LIMIT=85
 SITE="https://didsheeat.com"
 DIRECT="https://$APP.azurewebsites.net"
 DEPLOYMENTS="https://$APP.scm.azurewebsites.net/api/deployments"
+# How long to wait after the upload. The tests shorten these.
+RECORD_WAIT_SECS="${DEPLOY_RECORD_WAIT_SECS:-600}"
+SITE_WAIT_SECS="${DEPLOY_SITE_WAIT_SECS:-300}"
 
 dry_run=false
 case "${1:-}" in
@@ -26,16 +29,24 @@ case "${1:-}" in
 esac
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+# The temporary folder. A dry run that finishes keeps the zip in it.
 work=""
+keep_zip=false
 explained=false
 finish() {
   local code=$?
-  if [ -n "$work" ]; then rm -rf "$work/source" "$work/index"; fi
+  if [ -n "$work" ] && $keep_zip; then
+    find "$work" -mindepth 1 -maxdepth 1 ! -name app.zip -exec rm -rf {} +
+  elif [ -n "$work" ]; then
+    rm -rf "$work"
+  fi
   if [ $code -ne 0 ] && ! $explained; then
     echo "DEPLOY FAILED: a command above stopped with an error." >&2
   fi
 }
 trap finish EXIT
+# Turned into an ordinary exit, so that `finish` runs for a stopped deploy too.
+trap 'exit 1' HUP INT TERM
 
 step() { printf '\n== %s\n' "$*"; }
 
@@ -75,12 +86,13 @@ newest_deployment() {
 commit=""
 check_code() {
   local branch changes head
-  branch="$(git rev-parse --abbrev-ref HEAD)"
+  # Refs are named in full: a tag called main would otherwise be taken for the branch.
+  branch="$(git symbolic-ref --quiet HEAD)" || branch="none"
   changes="$(git status --porcelain)"
   head="$(git rev-parse HEAD)"
-  git fetch --quiet origin main
+  git fetch --quiet origin refs/heads/main || fail "could not read main on GitHub."
   commit="${commit:-$head}"
-  [ "$branch" = main ] || refuse "not on main. Only reviewed, merged code is deployed."
+  [ "$branch" = refs/heads/main ] || refuse "not on main. Only reviewed, merged code is deployed."
   [ -z "$changes" ] || refuse "there are uncommitted changes."
   [ "$head" = "$commit" ] || refuse "the checkout moved from $commit to $head during the deploy."
   [ "$(git rev-parse FETCH_HEAD)" = "$commit" ] ||
@@ -154,8 +166,10 @@ main() {
   check_code
 
   if $dry_run; then
+    mv "$work/package/app.zip" "$work/app.zip"
+    keep_zip=true
     step "Dry run finished: nothing was uploaded"
-    echo "The zip is $work/package/app.zip"
+    echo "The zip is $work/app.zip"
     [ "$refusals" -eq 0 ] || fail "a real deploy would have been refused for $refusals reason(s), listed above"
     return
   fi
@@ -167,7 +181,7 @@ main() {
 
   step "Azure's record of the deploy"
   outcome=""
-  deadline=$((SECONDS + 600))
+  deadline=$((SECONDS + RECORD_WAIT_SECS))
   while [ $SECONDS -lt $deadline ]; do
     # The deploy service restarts now and then, so one failed read is not an answer.
     latest="$(newest_deployment '[0].[id, to_string(status)]' | tr '\n' ' ')" || latest=""
@@ -182,11 +196,11 @@ main() {
     if [ "$outcome" = ok ]; then break; fi
     sleep 10
   done
-  [ "$outcome" = ok ] || fail "Azure did not report success within 10 minutes: $DEPLOYMENTS"
+  [ "$outcome" = ok ] || fail "Azure did not report success within $RECORD_WAIT_SECS seconds: $DEPLOYMENTS"
 
   step "The site, through Cloudflare"
   live=""
-  deadline=$((SECONDS + 300))
+  deadline=$((SECONDS + SITE_WAIT_SECS))
   while [ $SECONDS -lt $deadline ]; do
     page="$(curl -s --max-time 20 "$SITE/")" || page=""
     if [[ "$page" == *"$build_id"* ]]; then
@@ -195,14 +209,13 @@ main() {
     fi
     sleep 10
   done
-  [ -n "$live" ] || fail "$SITE is not running build $build_id after 5 minutes."
+  [ -n "$live" ] || fail "$SITE is not running build $build_id after $SITE_WAIT_SECS seconds."
   health="$(curl -sS --fail --max-time 20 "$SITE/api/health")" || fail "$SITE/api/health did not answer."
   [[ "$health" == *'"status":"ok"'* ]] || fail "$SITE/api/health answered: $health"
   echo "$health"
 
   direct="$(status_of "$DIRECT/")"
   [ "$direct" = 403 ] || fail "the site is live, but $DIRECT answered $direct and must answer 403."
-  rm -rf "$work"
 
   step "Deployed $commit to $SITE"
 }
