@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setImmediate } from 'node:timers/promises';
 
 import { createElement, Fragment } from 'react';
 
@@ -38,27 +37,28 @@ test('signing in keeps the token the server gives', async () => {
 });
 
 test('a refused sign-in leaves the device signed out', async () => {
-  const { type, press, session } = await openScreen(createElement(SignInScreen), {
+  const { text, type, press, session } = await openScreen(createElement(SignInScreen), {
     replies: [refusal(401, 'No account has that email and password.')],
   });
   type('Email address', EMAIL);
   type('Password', PASSWORD);
   await press('Sign in');
+  assert.ok(text().includes('No account has that email and password.'));
   assert.equal(session.getStatus(), 'signed_out');
 });
 
 test('signing up sends the address and password, then says to check the mail', async () => {
-  const { page, type, press, requests, visited } = await openScreen(createElement(SignUpScreen), {
+  const { text, type, press, requests, visited } = await openScreen(createElement(SignUpScreen), {
     replies: [noContent()],
   });
-  assert.ok(page.includes('href="/privacy"') && page.includes('href="/terms"'));
+  assert.ok(text().includes('Privacy policy') && text().includes('Terms of use'));
   type('Email address', EMAIL);
   type('Password (at least 10 characters)', PASSWORD);
   await press('Create account');
 
   assert.equal(requests[0]?.url, 'https://example.test/api/sign-up');
   assert.deepEqual(requests[0]?.body, { email: EMAIL, password: PASSWORD });
-  assert.deepEqual(visited, ['push /check-your-email']);
+  assert.deepEqual(visited, ['replace /check-your-email']);
 });
 
 test('a refused sign-up stays on its screen', async () => {
@@ -112,12 +112,15 @@ test('confirming sends the token of the link in the body, and not before a press
   ]);
 });
 
-test('a new password goes with the token of the link, and ends the session here', async () => {
-  const { type, press, requests, session } = await openScreen(createElement(ResetPasswordScreen), {
-    fragment: 'token=link-1',
-    token: 'token-1',
-    replies: [noContent()],
-  });
+test('a new password goes with the token of the link, and signs this device out', async () => {
+  const { text, type, press, requests, session } = await openScreen(
+    createElement(ResetPasswordScreen),
+    {
+      fragment: 'token=link-1',
+      token: 'token-1',
+      replies: [noContent(), noContent()],
+    },
+  );
   type('New password (at least 10 characters)', PASSWORD);
   await press('Change my password');
   assert.deepEqual(requests, [
@@ -127,15 +130,22 @@ test('a new password goes with the token of the link, and ends the session here'
       token: null,
       body: { token: 'link-1', password: PASSWORD },
     },
+    {
+      method: 'POST',
+      url: 'https://example.test/api/sign-out',
+      token: 'Bearer token-1',
+      body: undefined,
+    },
   ]);
   assert.equal(session.getStatus(), 'signed_out');
+  assert.ok(text().includes('Your password is changed'));
 });
 
 for (const screen of [ConfirmEmailScreen, ResetPasswordScreen]) {
   for (const fragment of [undefined, '', 'token=']) {
     test(`${screen.name} at #${fragment} says the link is not complete`, async () => {
-      const { page } = await openScreen(createElement(screen), { fragment });
-      assert.ok(page.includes('This link is not complete'));
+      const { text } = await openScreen(createElement(screen), { fragment });
+      assert.ok(text().includes('This link is not complete'));
     });
   }
 }
@@ -150,7 +160,6 @@ for (const [answer, reply] of [
       replies: [reply],
     });
     await press('Sign out');
-    await setImmediate();
     assert.equal(requests[0]?.url, 'https://example.test/api/sign-out');
     assert.equal(requests[0]?.token, 'Bearer token-1');
     assert.equal(session.getStatus(), 'signed_out');
@@ -171,11 +180,9 @@ test('a sign-out made offline is sent when the next sign-in is answered', async 
     replies: [offline, signed_in, noContent()],
   });
   await press('Sign out');
-  await setImmediate();
   type('Email address', EMAIL);
   type('Password', PASSWORD);
   await press('Sign in');
-  await setImmediate();
 
   assert.deepEqual(
     requests.map(({ url, token }) => [url, token]),
@@ -190,10 +197,10 @@ test('a sign-out made offline is sent when the next sign-in is answered', async 
 
 for (const screen of [ConfirmEmailScreen, ResetPasswordScreen]) {
   test(`${screen.name} takes the token out of the address`, async () => {
-    const { params, visited } = await openScreen(createElement(screen), {
+    const { fragment, visited } = await openScreen(createElement(screen), {
       fragment: 'token=link-1',
     });
-    assert.deepEqual(params, { '#': undefined });
+    assert.equal(fragment(), undefined);
     assert.deepEqual(visited, []);
   });
 }

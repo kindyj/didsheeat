@@ -58,6 +58,22 @@ test('a 401 ends the session whose token was refused', async () => {
   assert.deepEqual(ended_tokens, ['token-1']);
 });
 
+test('a 401 to an older token leaves the session that replaced it', async () => {
+  const { api, ended_tokens } = apiAnswering(refusal(401, 'Sign in to continue.'));
+  await assert.rejects(api.signOut('token-0'), { status: 401 });
+  assert.deepEqual(ended_tokens, ['token-0']);
+});
+
+test('a 401 keeps the server’s words when the token cannot be removed', async () => {
+  const { send } = recordedServer(refusal(401, 'Sign in to continue.'));
+  const session = {
+    getToken: () => 'token-1',
+    end: () => Promise.reject(new Error('Storage is refused.')),
+  };
+  const api = createApi({ base_url: '', session, send });
+  await assert.rejects(api.acceptInvitation(ACCEPTING), { message: 'Sign in to continue.' });
+});
+
 test('a wrong password sends no token and ends no session', async () => {
   const { api, requests, ended_tokens } = apiAnswering(refusal(401, 'No account has that.'));
   await assert.rejects(api.signIn({ email: 'ada@example.test', password: 'wrong' }), {

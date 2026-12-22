@@ -65,7 +65,7 @@ function JoinHousehold({ link_token, onWarning }: JoinHouseholdProps) {
   );
 }
 
-export function ConfirmDeletion({ link_token, warning }: { link_token: string; warning: string }) {
+function ConfirmDeletion({ link_token, warning }: { link_token: string; warning: string }) {
   const { api } = useServices();
   const router = useRouter();
   return (

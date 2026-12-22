@@ -55,6 +55,16 @@ test('a token refused in one tab leaves the token another tab has kept since', a
   assert.deepEqual([...texts.values()], ['token-2']);
 });
 
+test('ending the session signs out here even when the storage fails', async () => {
+  const storage = memoryStorage();
+  const session = createSession(storage);
+  await session.start('token-1');
+  storage.read = () => Promise.reject(new Error('Storage is refused.'));
+  await assert.rejects(session.end('token-1'), /Storage is refused/);
+  assert.equal(session.getStatus(), 'signed_out');
+  assert.equal(session.getToken(), undefined);
+});
+
 test('tells its listeners of each change until they stop listening', async () => {
   const session = createSession(memoryStorage());
   const heard: string[] = [];

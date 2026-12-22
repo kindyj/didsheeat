@@ -17,7 +17,8 @@ export function SignUpScreen() {
         submit_label="Create account"
         onSubmit={async (sign_up) => {
           await api.signUp(sign_up);
-          router.push('/check-your-email');
+          // Replaced, so that the filled-in form is not kept underneath.
+          router.replace('/check-your-email');
         }}
       />
       <TextLink href="/sign-in">I already have an account</TextLink>

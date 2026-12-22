@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { useServices } from '@/services';
 import { Form, Page, Paragraph, TextLink } from '@/ui';
 import { MailedLink } from './mailed-link';
+import { signOut } from './sign-out';
 
 export function ResetPasswordScreen() {
   return <MailedLink>{(link_token) => <ResetPassword link_token={link_token} />}</MailedLink>;
 }
 
 function ResetPassword({ link_token }: { link_token: string }) {
-  const { api, session } = useServices();
+  const services = useServices();
   const [is_changed, setIsChanged] = useState(false);
 
   if (is_changed) {
@@ -32,10 +33,11 @@ function ResetPassword({ link_token }: { link_token: string }) {
         ]}
         submit_label="Change my password"
         onSubmit={async ({ password }) => {
-          await api.resetPassword({ token: link_token, password });
+          await services.api.resetPassword({ token: link_token, password });
           setIsChanged(true);
-          // The server has just ended every session of this caregiver, so this one is over too.
-          await session.end();
+          // The link may be another caregiver's than the one signed in here, whose session the
+          // server has not ended.
+          await signOut(services);
         }}
       />
     </Page>

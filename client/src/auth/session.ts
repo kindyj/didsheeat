@@ -41,11 +41,12 @@ export function createSession(storage: TextStorage) {
 
     /**
      * Forgets a token the server refused, or the caregiver is done with. Another tab, or a newer
-     * sign-in here, may have replaced it since: that one stays.
+     * sign-in here, may have replaced it since: that one stays. The caregiver is signed out here first, so a
+     * storage that fails cannot prevent it.
      */
     async end(ended_token = token): Promise<void> {
-      if ((await storage.read(TOKEN_KEY)) === ended_token) await storage.remove(TOKEN_KEY);
       if (token === ended_token) change(undefined);
+      if ((await storage.read(TOKEN_KEY)) === ended_token) await storage.remove(TOKEN_KEY);
     },
   };
 }

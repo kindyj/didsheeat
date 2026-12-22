@@ -59,7 +59,10 @@ export function createApi({ base_url, session, onAnswer, send = fetch }: ApiOpti
     }
     onAnswer?.();
     if (response.ok) return response;
-    if (response.status === 401 && token !== undefined) await session.end(token);
+    if (response.status === 401 && token !== undefined) {
+      // A storage that fails here must not hide why the server refused.
+      await session.end(token).catch(() => undefined);
+    }
     throw new RefusedError(response.status, await readErrorWords(response));
   }
 
