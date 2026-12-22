@@ -30,6 +30,10 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build:web
+      - name: Package the server and start it from the zip
+        run: |
+          mkdir "$RUNNER_TEMP/package"
+          bash scripts/deploy-package.sh "$GITHUB_SHA" "$RUNNER_TEMP/package"
 
   gitleaks:
     runs-on: ubuntu-latest
