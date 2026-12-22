@@ -1,4 +1,13 @@
-export { BABY, bottleFeeding, breastFeeding, breastTimer } from './entries';
+export {
+  BABY,
+  bottleFeeding,
+  breastFeeding,
+  breastTimer,
+  diaper,
+  pumping,
+  pumpingTimer,
+  weighIn,
+} from './entries';
 export { memoryStorage } from './memory-storage';
 export { openScreen } from './open-screen';
 export { keychain_stub } from './secure-store';

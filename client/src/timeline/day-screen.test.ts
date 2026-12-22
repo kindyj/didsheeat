@@ -6,10 +6,13 @@ import { createElement } from 'react';
 import {
   bottleFeeding,
   breastFeeding,
+  diaper,
   offline,
   OPENED_AT_MS,
   openScreen,
+  pumping,
   smallServer,
+  weighIn,
 } from '../testing/index.ts';
 import { DayScreen } from './index.ts';
 
@@ -143,4 +146,30 @@ test('an edit that lost to another caregiver’s change says so', async () => {
     Response.json({ id, baby_id, is_deleted: true, updated_at_ms: OPENED_AT_MS });
   await press('Save changes');
   assert.ok(text().includes('Another caregiver deleted this feeding'));
+});
+
+test('a day shows every kind of entry in one list by time, and adds up each kind', async () => {
+  const at = (hours_ago: number) => ({ occurred_at_ms: OPENED_AT_MS - hours_ago * HOUR_MS });
+  const server = smallServer({
+    feedings: [breastFeeding(at(3)), bottleFeeding(at(0))],
+    diapers: [diaper({ ...at(2), is_dirty: true })],
+    pumpings: [pumping({ ...at(1), left_volume_ml: 59, right_volume_ml: 59 })],
+    weigh_ins: [weighIn({ ...at(2.5), weight_grams: 3416 })],
+  });
+  const { text } = await openScreen(createElement(DayScreen), { token: 'token-1', server });
+  assert.ok(text().includes('2 feedings, 4 oz from bottles'));
+  assert.ok(text().includes('1 diaper, 1 wet and 1 dirty'));
+  assert.ok(text().includes('1 pumping, 4 oz'));
+  const places = [
+    '4 oz of formula',
+    'Pumped 4 oz in 15 min',
+    'Wet and dirty diaper',
+    'Weighed 7 lb 8.5 oz',
+    'Left side, 10 min',
+  ].map((words) => text().indexOf(words));
+  assert.ok(places.every((place) => place >= 0));
+  assert.deepEqual(
+    places,
+    [...places].sort((one, other) => one - other),
+  );
 });

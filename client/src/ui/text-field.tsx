@@ -15,6 +15,8 @@ export function TextField({ label, ...input }: TextFieldProps) {
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
       <TextInput
+        // Autofill is for signing in, whose fields ask for it.
+        autoComplete="off"
         {...input}
         accessibilityLabel={label}
         keyboardAppearance={theme_name}

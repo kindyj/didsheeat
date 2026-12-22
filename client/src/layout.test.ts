@@ -27,7 +27,7 @@ test('a signed-in caregiver opens the app at home, not at the screens for signin
   const { text } = await openScreen(layout, { token: 'token-1', is_app_start: true });
   assert.equal(
     text(),
-    'index day log-bottle log-breast-feeding settings baby blocked, go to  index',
+    'index day log-bottle log-breast-feeding log-pumping log-weigh-in settings baby blocked, go to  index',
   );
 });
 

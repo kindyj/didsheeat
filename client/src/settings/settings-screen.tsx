@@ -11,10 +11,10 @@ export function SettingsScreen() {
     <Page title="Settings" has_home_link>
       <ThemeChoice />
       <ChoiceRow
-        label="Amounts"
+        label="Amounts and weights"
         choices={[
-          { value: 'us', label: 'Ounces' },
-          { value: 'metric', label: 'Millilitres' },
+          { value: 'us', label: 'Ounces and pounds' },
+          { value: 'metric', label: 'Millilitres and kilograms' },
         ]}
         value={useChoice(display_units)}
         onChoose={(units) => void display_units.choose(units)}

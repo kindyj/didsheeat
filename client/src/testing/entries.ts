@@ -1,4 +1,12 @@
-import type { Baby, BreastTimer, Feeding } from '@didsheeat/shared';
+import type {
+  Baby,
+  BreastTimer,
+  Diaper,
+  Feeding,
+  Pumping,
+  PumpingTimer,
+  WeighIn,
+} from '@didsheeat/shared';
 
 import { OPENED_AT_MS } from './still-device';
 
@@ -13,7 +21,6 @@ type BreastFeeding = Extract<Feeding, { method: 'breast' }>;
 type BottleFeeding = Exclude<Feeding, BreastFeeding>;
 
 const MADE = {
-  baby_id: BABY.id,
   occurred_at_ms: OPENED_AT_MS,
   utc_offset_mins: 0,
   note: null,
@@ -21,10 +28,11 @@ const MADE = {
   is_deleted: false,
   caregiver_id: null,
 } as const;
+const ABOUT_THE_BABY = { ...MADE, baby_id: BABY.id };
 
 export function breastFeeding(changed: Partial<BreastFeeding>): BreastFeeding {
   return {
-    ...MADE,
+    ...ABOUT_THE_BABY,
     id: '22222222-2222-4222-8222-222222222222',
     method: 'breast',
     side: 'left',
@@ -35,7 +43,7 @@ export function breastFeeding(changed: Partial<BreastFeeding>): BreastFeeding {
 
 export function bottleFeeding(changed: Partial<BottleFeeding>): BottleFeeding {
   return {
-    ...MADE,
+    ...ABOUT_THE_BABY,
     id: '33333333-3333-4333-8333-333333333333',
     method: 'bottle',
     contents: 'formula',
@@ -54,6 +62,48 @@ export function breastTimer(changed: Partial<BreastTimer>): BreastTimer {
     utc_offset_mins: 0,
     updated_at_ms: OPENED_AT_MS,
     has_switched_side: false,
+    ...changed,
+  };
+}
+
+export function diaper(changed: Partial<Diaper>): Diaper {
+  return {
+    ...ABOUT_THE_BABY,
+    id: '77777777-7777-4777-8777-777777777777',
+    is_wet: true,
+    is_dirty: false,
+    ...changed,
+  };
+}
+
+/** One nobody has measured yet, as a stopped timer leaves it. */
+export function pumping(changed: Partial<Pumping>): Pumping {
+  return {
+    ...MADE,
+    id: '88888888-8888-4888-8888-888888888888',
+    left_volume_ml: null,
+    right_volume_ml: null,
+    frozen_volume_ml: null,
+    duration_secs: 900,
+    ...changed,
+  };
+}
+
+export function pumpingTimer(changed: Partial<PumpingTimer>): PumpingTimer {
+  return {
+    id: '99999999-9999-4999-8999-999999999999',
+    started_at_ms: OPENED_AT_MS,
+    utc_offset_mins: 0,
+    updated_at_ms: OPENED_AT_MS,
+    ...changed,
+  };
+}
+
+export function weighIn(changed: Partial<WeighIn>): WeighIn {
+  return {
+    ...ABOUT_THE_BABY,
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    weight_grams: 3500,
     ...changed,
   };
 }
