@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { createSession } from '@/auth';
 import { createServices, loadKept, ServicesContext } from '@/services';
+import type { NewBuild } from '@/install';
 import type { TextStorage } from '@/storage';
 import { memoryStorage } from './memory-storage';
 import { app_state_listeners, shown_buttons, shown_inputs } from './react-native';
@@ -26,6 +27,7 @@ interface Opening {
   /** What answers in place of `replies`. */
   server?: Pick<ReturnType<typeof recordedServer>, 'requests' | 'send'>;
   storage?: TextStorage;
+  new_build?: NewBuild;
   /** Leaves loading the session to the screen, as when the app has just been opened. */
   is_app_start?: boolean;
   /** Shows the screen as the router does when a sign-in opens the guard in front of it. */
@@ -43,6 +45,7 @@ export async function openScreen(
     replies = [],
     server = recordedServer(...replies),
     storage = memoryStorage(),
+    new_build,
     is_app_start = false,
     is_brought_by_guard = false,
   }: Opening = {},
@@ -53,7 +56,13 @@ export async function openScreen(
   if (token !== undefined) await createSession(storage).start(token);
   const { requests, send } = server;
   const device = stillDevice();
-  const services = createServices({ base_url: 'https://example.test', storage, device, send });
+  const services = createServices({
+    base_url: 'https://example.test',
+    storage,
+    device,
+    send,
+    ...(new_build && { new_build }),
+  });
   if (!is_app_start) await loadKept(services);
   router_stub.visited.length = 0;
   router_stub.setParams(fragment === undefined ? {} : { '#': fragment });

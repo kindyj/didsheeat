@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { NewBuildNotice } from '@/install';
 import { loadKept, useChoice, useServices, useSessionStatus } from '@/services';
 import { paintPageBackground, useTheme } from '@/theme';
 
@@ -42,6 +43,7 @@ export default function RootLayout() {
       value={{ ...router_theme, colors: { ...router_theme.colors, background: theme.ground } }}
     >
       <StatusBar style={theme_name === 'dark' ? 'light' : 'dark'} />
+      <NewBuildNotice />
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.ground } }}
       >

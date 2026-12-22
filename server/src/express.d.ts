@@ -59,7 +59,14 @@ declare module 'express' {
   interface CreateExpress {
     (): Express;
     json(): RequestHandler;
-    static(root: string, options?: { index?: boolean }): RequestHandler;
+    static(
+      root: string,
+      options?: {
+        index?: boolean;
+        /** Called with the full path of a file that is about to be sent. */
+        setHeaders?: (response: Response, file_path: string) => void;
+      },
+    ): RequestHandler;
   }
   const express: CreateExpress;
   export default express;

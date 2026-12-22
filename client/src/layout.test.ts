@@ -8,7 +8,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import RootLayout from './app/_layout.tsx';
 import { createSignOuts } from './auth/index.ts';
 import { PALETTES } from './theme/index.ts';
-import { memoryStorage, noContent, openScreen, router_background } from './testing/index.ts';
+import {
+  memoryStorage,
+  noContent,
+  openScreen,
+  router_background,
+  themeColor,
+} from './testing/index.ts';
 
 const layout = createElement(RootLayout);
 
@@ -58,18 +64,26 @@ test('the page around the app is dark until the caregiver chooses light', async 
   await openScreen(layout, { is_app_start: true });
   assert.equal(pageStyle().backgroundColor, PALETTES.dark.ground);
   assert.equal(pageStyle().colorScheme, 'dark');
+  assert.equal(themeColor(), PALETTES.dark.ground);
   assert.equal(router_background.color, PALETTES.dark.ground);
 
   const storage = memoryStorage(new Map([['theme', 'light']]));
   const { services } = await openScreen(layout, { storage, is_app_start: true });
   assert.equal(services.theme_name.get(), 'light');
   assert.equal(pageStyle().backgroundColor, PALETTES.light.ground);
+  assert.equal(themeColor(), PALETTES.light.ground);
   assert.equal(router_background.color, PALETTES.light.ground);
 });
 
 test('the page a browser shows before the app runs, and the launch screen, are dark', () => {
   const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
-  assert.ok(read('public/index.html').includes(`background-color: ${PALETTES.dark.ground}`));
+  const page = read('public/index.html');
+  assert.ok(page.includes(`background-color: ${PALETTES.dark.ground}`));
+  assert.ok(page.includes(`<meta name="theme-color" content="${PALETTES.dark.ground}" />`));
+
+  const manifest = JSON.parse(read('public/manifest.webmanifest'));
+  assert.equal(manifest.background_color, PALETTES.dark.ground);
+  assert.equal(manifest.theme_color, PALETTES.dark.ground);
 
   const { expo } = JSON.parse(read('app.json'));
   assert.equal(expo.userInterfaceStyle, 'dark');

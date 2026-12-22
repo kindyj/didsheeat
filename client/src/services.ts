@@ -5,6 +5,7 @@ import { createApi, type Api } from '@/api';
 import { createSession, type Session, type SessionStatus } from '@/auth/session';
 import { createSignOuts, type SignOuts } from '@/auth/sign-outs';
 import { systemDevice, type Device } from '@/device';
+import { newBuildFor, NO_NEW_BUILD, type NewBuild } from '@/install/new-build';
 import { createKeptChoice, storageFor, type KeptChoice, type TextStorage } from '@/storage';
 import { readThemeName, type ThemeName } from '@/theme/palettes';
 import { readDisplayUnits, type DisplayUnits } from '@/units';
@@ -14,6 +15,7 @@ export interface Services {
   session: Session;
   sign_outs: SignOuts;
   device: Device;
+  new_build: NewBuild;
   /** What the caregiver chose on this device. */
   theme_name: KeptChoice<ThemeName>;
   display_units: KeptChoice<DisplayUnits>;
@@ -28,10 +30,16 @@ interface ServicesOptions {
   base_url: string;
   storage: TextStorage;
   device: Device;
+  new_build?: NewBuild;
   send?: typeof fetch;
 }
 
-export function createServices({ storage, device, ...options }: ServicesOptions): Services {
+export function createServices({
+  storage,
+  device,
+  new_build = NO_NEW_BUILD,
+  ...options
+}: ServicesOptions): Services {
   const session = createSession(storage);
   // An answer means the server can be reached, so it is time to send what is waiting.
   const api = createApi({ ...options, session, onAnswer: () => void sign_outs.sendAll() });
@@ -41,6 +49,7 @@ export function createServices({ storage, device, ...options }: ServicesOptions)
     session,
     sign_outs,
     device,
+    new_build,
     theme_name: createKeptChoice<ThemeName>({
       storage,
       key: 'theme',
@@ -75,6 +84,7 @@ export const ServicesContext = createContext(
     base_url: process.env.EXPO_PUBLIC_API_URL ?? default_base_url,
     storage: storageFor(Platform.OS),
     device: systemDevice,
+    new_build: newBuildFor(Platform.OS),
   }),
 );
 
