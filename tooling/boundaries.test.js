@@ -1,27 +1,34 @@
-// Proves the import rules fire, on the small tree in fixtures/boundaries.
+// Proves the import rules fire, by running the real configuration on the small tree in
+// fixtures/boundaries. The tree has its own client/tsconfig.json, for the `@/` alias.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { cruise } from 'dependency-cruiser';
+const repository_root = join(import.meta.dirname, '..');
+const DEPCRUISE = join('node_modules', 'dependency-cruiser', 'bin', 'dependency-cruiser.mjs');
 
-import configuration from '../.dependency-cruiser.js';
+test('reports each forbidden import, and only those', () => {
+  const { stdout, stderr } = spawnSync(
+    process.execPath,
+    [
+      join(repository_root, DEPCRUISE),
+      ...['client', 'server', 'shared'],
+      ...['--config', join(repository_root, '.dependency-cruiser.js')],
+      ...['--output-type', 'json'],
+    ],
+    { cwd: join(import.meta.dirname, 'fixtures', 'boundaries'), encoding: 'utf8' },
+  );
+  assert.equal(stderr, '');
 
-test('reports each forbidden import, and only those', async () => {
-  const { forbidden, options } = configuration;
-  const { output } = await cruise(['client', 'server', 'shared'], {
-    ...options,
-    baseDir: join(import.meta.dirname, 'fixtures', 'boundaries'),
-    ruleSet: { forbidden },
-    validate: true,
-  });
-
-  const violations = output.summary.violations.map(
+  const violations = JSON.parse(stdout).summary.violations.map(
     ({ rule, from, to }) => `${rule.name}: ${from} -> ${to}`,
   );
   assert.deepEqual(violations.sort(), [
     'no-client-to-server: client/src/feedings/screen.ts -> server/src/ports/clock.ts',
+    'no-feature-internals: client/src/feedings/alias.ts -> client/src/diapers/queries.ts',
     'no-feature-internals: client/src/feedings/screen.ts -> client/src/diapers/queries.ts',
+    'no-feature-internals: client/src/feedings/type-only.ts -> client/src/diapers/queries.ts',
     'no-feature-internals: server/src/feedings/routes.ts -> server/src/diapers/queries.ts',
     'no-server-to-client: server/src/feedings/routes.ts -> client/src/api/request.ts',
     'no-unresolvable: server/src/feedings/routes.ts -> ./missing.ts',

@@ -25,3 +25,14 @@ test('answers an unknown API path with JSON, not the page', async (t) => {
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { error: 'Not found.' });
 });
+
+test("answers a malformed path as the caller's mistake, and logs nothing", async (t) => {
+  const server = await startTestServer();
+  t.after(server.stop);
+
+  const response = await server.request('/%E0%A4%A');
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'Something went wrong. Try again.' });
+  assert.deepEqual(server.logged_errors, []);
+});

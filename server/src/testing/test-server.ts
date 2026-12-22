@@ -12,10 +12,11 @@ export const TEST_NOW = '2026-01-02T03:04:05.000Z';
 /** The whole app on a free port of this machine, with an in-memory database and a fixed clock. */
 export async function startTestServer(ports: Partial<Ports> = {}) {
   const database = openSqliteDatabase(':memory:');
+  const logged_errors: unknown[] = [];
   const app = createApp({
     ports: { database, clock: fixedClock(TEST_NOW), mail: memoryMail(), ...ports },
     web_dir: join(import.meta.dirname, 'web-export'),
-    log_error: () => {},
+    log_error: (error) => logged_errors.push(error),
   });
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>((resolve, reject) => {
@@ -25,6 +26,7 @@ export async function startTestServer(ports: Partial<Ports> = {}) {
   const { port } = server.address() as AddressInfo;
 
   return {
+    logged_errors,
     request: (path: string, init?: RequestInit) => fetch(`http://127.0.0.1:${port}${path}`, init),
     async stop() {
       server.closeAllConnections();

@@ -29,4 +29,6 @@ test('fails when the database does not answer', async (t) => {
 
   assert.equal(response.status, 500);
   assert.deepEqual(await response.json(), { error: 'Something went wrong. Try again.' });
+  assert.equal(server.logged_errors.length, 1);
+  assert.match(String(server.logged_errors[0]), /database is not open/);
 });

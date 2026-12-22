@@ -15,36 +15,64 @@ async function reportedRules(code, path) {
 
 const FEATURE_FILE = 'server/src/feedings/routes.ts';
 
+const GLOBAL = 'no-restricted-globals';
+const IMPORT = '@typescript-eslint/no-restricted-imports';
+const PROPERTY = 'no-restricted-properties';
+const SYNTAX = 'no-restricted-syntax';
+const TS_COMMENT = '@typescript-eslint/ban-ts-comment';
+
 const FORBIDDEN = [
-  ['any', 'export const x: any = 1;', '@typescript-eslint/no-explicit-any'],
-  ['@ts-ignore', '// @ts-ignore\nexport {};', '@typescript-eslint/ban-ts-comment'],
-  [
-    '@ts-expect-error',
-    '// @ts-expect-error: a reason\nexport {};',
-    '@typescript-eslint/ban-ts-comment',
-  ],
-  ['a file over 400 lines', 'export {};\n'.repeat(401), 'max-lines'],
-  ['fetch', "export const reply = fetch('/');", 'no-restricted-globals'],
-  ['globalThis.fetch', "export const reply = globalThis.fetch('/');", 'no-restricted-properties'],
-  ['Date.now', 'export const now = Date.now();', 'no-restricted-properties'],
-  ['new Date()', 'export const now = new Date();', 'no-restricted-syntax'],
-  [
-    'node:sqlite',
-    "import { DatabaseSync } from 'node:sqlite';\nexport const open = DatabaseSync;",
-    'no-restricted-imports',
-  ],
-  [
-    'a dynamic import of node:sqlite',
-    "export const sqlite = import('node:sqlite');",
-    'no-restricted-syntax',
-  ],
+  ['export const x: any = 1;', '@typescript-eslint/no-explicit-any'],
+  ['// @ts-ignore\nexport {};', TS_COMMENT],
+  ['// @ts-expect-error: a reason\nexport {};', TS_COMMENT],
+  ['// @ts-nocheck\nexport {};', TS_COMMENT],
+
+  ["export const reply = fetch('/');", GLOBAL],
+  ['export const request = new XMLHttpRequest();', GLOBAL],
+  ["export const socket = new WebSocket('/');", GLOBAL],
+  ["export const source = new EventSource('/');", GLOBAL],
+  ["export const reply = globalThis.fetch('/');", PROPERTY],
+  ["export const reply = window.fetch('/');", PROPERTY],
+  ["export const reply = self.fetch('/');", PROPERTY],
+  ["export const reply = global.fetch('/');", PROPERTY],
+  ["export const socket = new globalThis.WebSocket('/');", PROPERTY],
+  ["export { fetch } from 'expo/fetch';", IMPORT],
+  ["export { request } from 'node:http';", IMPORT],
+  ["export { request } from 'node:https';", IMPORT],
+  ["export { request } from 'https';", IMPORT],
+  ["export { connect } from 'node:http2';", IMPORT],
+  ["export { connect } from 'node:net';", IMPORT],
+  ["export { connect } from 'node:tls';", IMPORT],
+  ["export { createSocket } from 'node:dgram';", IMPORT],
+  ["export { request } from 'undici';", IMPORT],
+  ["export const http = import('node:http');", SYNTAX],
+
+  ['export const now = Date.now();', PROPERTY],
+  ['export const now = new Date();', SYNTAX],
+  ['export const now = Date();', SYNTAX],
+  ['export const now = globalThis.Date.now();', PROPERTY],
+  ['export const now = new globalThis.Date();', PROPERTY],
+  ['export const now = performance.now();', GLOBAL],
+  ['export const now = globalThis.performance.now();', PROPERTY],
+  ["export { performance } from 'node:perf_hooks';", IMPORT],
+
+  ["export { DatabaseSync } from 'node:sqlite';", IMPORT],
+  ["export const sqlite = import('node:sqlite');", SYNTAX],
+  ['export const sqlite = import(`node:sqlite`);', SYNTAX],
+  ["export const sqlite = process.getBuiltinModule('node:sqlite');", SYNTAX],
+  ["import module from 'node:module';\nexport const load = module.createRequire('/');", SYNTAX],
 ];
 
-for (const [name, code, rule] of FORBIDDEN) {
-  test(`reports ${name}`, async () => {
+for (const [code, rule] of FORBIDDEN) {
+  test(`reports ${code.replace('\n', ' ')}`, async () => {
     assert.deepEqual(await reportedRules(code, FEATURE_FILE), [rule]);
   });
 }
+
+test('reports a file over 400 lines', async () => {
+  assert.deepEqual(await reportedRules('export {};\n'.repeat(400), FEATURE_FILE), []);
+  assert.deepEqual(await reportedRules('export {};\n'.repeat(401), FEATURE_FILE), ['max-lines']);
+});
 
 for (const name of ['data', 'info', 'temp', 'result', 'utils', 'manager', 'process', 'handle']) {
   test(`reports the name ${name}`, async () => {
@@ -54,32 +82,64 @@ for (const name of ['data', 'info', 'temp', 'result', 'utils', 'manager', 'proce
   });
 }
 
+for (const extension of ['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts']) {
+  test(`applies to a .${extension} file`, async () => {
+    const code = "export const seen = [Date.now(), fetch('/')];";
+    for (const folder of ['client/src/health', 'server/src/health', 'shared/src']) {
+      assert.deepEqual(await reportedRules(code, `${folder}/a.${extension}`), [PROPERTY, GLOBAL]);
+    }
+  });
+}
+
 test('an eslint-disable comment does not silence a rule', async () => {
   const code = '/* eslint-disable */\nexport const now = Date.now();';
   const reported = await reportedRules(code, FEATURE_FILE);
-  assert.ok(reported.includes('no-restricted-properties'));
+  assert.ok(reported.includes(PROPERTY));
   assert.equal(reported.length, 2);
 });
 
-test('lets each implementation use what it wraps, and nothing else', async () => {
-  const fetch_code = "export const reply = fetch('/');";
-  const clock_code = 'export const now = [Date.now(), new Date()];';
-  const sqlite_code =
-    "import { DatabaseSync } from 'node:sqlite';\nexport const open = DatabaseSync;";
-  const code_by_path = {
-    'client/src/api/request.ts': fetch_code,
-    'server/src/ports/system-clock.ts': clock_code,
-    'server/src/ports/sqlite-database.ts': sqlite_code,
-  };
+const NETWORK_CODE = [
+  "export const reply = fetch('/');",
+  "export const reply = globalThis.fetch('/');",
+  "export { fetch } from 'expo/fetch';",
+  "export const http = import('node:http');",
+];
+const CLOCK_CODE = [
+  'export const now = Date.now();',
+  'export const now = new Date();',
+  'export const now = performance.now();',
+];
+const SQLITE_CODE = [
+  "export { DatabaseSync } from 'node:sqlite';",
+  "export const sqlite = import('node:sqlite');",
+];
 
-  for (const [path, allowed_code] of Object.entries(code_by_path)) {
-    for (const code of [fetch_code, clock_code, sqlite_code]) {
+// Each file with the only code it is let off for.
+const ALLOWED_CODE = [
+  ['client/src/api/request.ts', NETWORK_CODE],
+  ['server/src/testing/test-server.ts', NETWORK_CODE],
+  ['server/src/ports/system-clock.ts', CLOCK_CODE],
+  ['server/src/ports/sqlite-database.ts', SQLITE_CODE],
+  // Neighbours of those files, which are let off nothing.
+  ['client/src/health/health-screen.tsx', []],
+  ['client/src/app/index.tsx', []],
+  ['client/src/session.ts', []],
+  ['server/src/api/routes.ts', []],
+  ['server/src/testing/seed.ts', []],
+  ['server/src/ports/memory-mail.ts', []],
+];
+
+for (const [path, allowed_code] of ALLOWED_CODE) {
+  test(`${path} may use ${allowed_code.length ? 'what it wraps, and nothing else' : 'none of it'}`, async () => {
+    for (const code of [...NETWORK_CODE, ...CLOCK_CODE, ...SQLITE_CODE]) {
       const reported = await reportedRules(code, path);
-      assert.equal(reported.length === 0, code === allowed_code, `${path}: ${code}`);
+      assert.equal(reported.length === 0, allowed_code.includes(code), code);
     }
-  }
-});
+  });
+}
 
-test('allows a date made from a given instant', async () => {
+test('allows a date made from a given instant, and a type from a network module', async () => {
   assert.deepEqual(await reportedRules('export const day = new Date(0);', FEATURE_FILE), []);
+  const type_import = "import type { Server } from 'node:http';\nexport type Running = Server;";
+  assert.deepEqual(await reportedRules(type_import, FEATURE_FILE), []);
 });

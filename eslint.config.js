@@ -12,31 +12,90 @@ const PLACEHOLDER_NAMES = [
   'handle',
 ];
 
-const NO_FETCH = 'Call the server through client/src/api/.';
-const NO_CLOCK = 'Take the time from the Clock port.';
-const NO_SQLITE = 'Take the Database port instead.';
+/** What only an implementation behind an interface may touch: by global name, by module, by syntax. */
+const NETWORK = {
+  message: 'Call the server through client/src/api/.',
+  globals: ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'],
+  modules: [
+    'expo/fetch',
+    'undici',
+    ...bothSpellings('http', 'https', 'http2', 'net', 'tls', 'dgram'),
+  ],
+};
+const CLOCK = {
+  message: 'Take the time from the Clock port.',
+  globals: ['performance'],
+  modules: bothSpellings('perf_hooks'),
+  // `Date` itself is allowed, to make a date from a given instant.
+  properties: [{ object: 'Date', property: 'now' }, ...onGlobalObjects('Date')],
+  syntax: [
+    "NewExpression[callee.name='Date'][arguments.length=0]",
+    "CallExpression[callee.name='Date']",
+  ],
+};
+const SQLITE = {
+  message: 'Take the Database port instead.',
+  modules: ['node:sqlite'],
+};
 
-const GLOBAL_OBJECTS = ['globalThis', 'window', 'self', 'global'];
+const UNTRACEABLE_IMPORTS = [
+  {
+    selector: "ImportExpression[source.type!='Literal']",
+    message: 'Write the path as a plain string, so that the import rules can read it.',
+  },
+  {
+    selector: 'Identifier[name=/^(createRequire|getBuiltinModule)$/]',
+    message: 'Use import, so that the import rules can read the path.',
+  },
+];
 
-const FETCH_GLOBALS = ['fetch', 'XMLHttpRequest'].map((name) => ({ name, message: NO_FETCH }));
-const FETCH_PROPERTIES = GLOBAL_OBJECTS.map((object) => ({
-  object,
-  property: 'fetch',
-  message: NO_FETCH,
-}));
-const CLOCK_PROPERTIES = [{ object: 'Date', property: 'now', message: NO_CLOCK }];
-const CLOCK_SYNTAX = [
-  { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: NO_CLOCK },
-  { selector: "CallExpression[callee.name='Date']", message: NO_CLOCK },
-];
-const SQLITE_SYNTAX = [
-  { selector: "ImportExpression[source.value='node:sqlite']", message: NO_SQLITE },
-];
+function bothSpellings(...names) {
+  return names.flatMap((name) => [name, `node:${name}`]);
+}
+
+function onGlobalObjects(property) {
+  return ['globalThis', 'window', 'self', 'global'].map((object) => ({ object, property }));
+}
+
+/** The rules that keep the given kinds of I/O out of a file. */
+function forbid(...kinds) {
+  const list = (entries) =>
+    kinds.flatMap((kind) => entries(kind).map((entry) => ({ ...entry, message: kind.message })));
+
+  return {
+    'no-restricted-globals': [
+      'error',
+      ...list(({ globals = [] }) => globals.map((name) => ({ name }))),
+    ],
+    'no-restricted-properties': [
+      'error',
+      ...list(({ globals = [], properties = [] }) => [
+        ...globals.flatMap(onGlobalObjects),
+        ...properties,
+      ]),
+    ],
+    // A type is erased, so importing one reaches nothing.
+    '@typescript-eslint/no-restricted-imports': [
+      'error',
+      { paths: list(({ modules }) => modules.map((name) => ({ name, allowTypeImports: true }))) },
+    ],
+    'no-restricted-syntax': [
+      'error',
+      ...UNTRACEABLE_IMPORTS,
+      ...list(({ modules, syntax = [] }) => [
+        ...modules.map((name) => ({ selector: `ImportExpression[source.value='${name}']` })),
+        ...syntax.map((selector) => ({ selector })),
+      ]),
+    ],
+  };
+}
 
 export default defineConfig(
   globalIgnores(['**/dist/', '**/.expo/', '**/expo-env.d.ts', '.claude/', 'tooling/fixtures/']),
   tseslint.configs.recommended,
   {
+    // Named in full: eslint skips a file whose extension no entry names, without saying so.
+    files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
     // An eslint-disable comment has no effect, and is itself reported.
     linterOptions: { noInlineConfig: true },
     // Declared so that reading process.env is not taken for a variable named `process`.
@@ -50,33 +109,15 @@ export default defineConfig(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'id-denylist': ['error', ...PLACEHOLDER_NAMES],
       'max-lines': ['error', { max: 400 }],
-      'no-restricted-globals': ['error', ...FETCH_GLOBALS],
-      'no-restricted-imports': ['error', { name: 'node:sqlite', message: NO_SQLITE }],
-      'no-restricted-properties': ['error', ...FETCH_PROPERTIES, ...CLOCK_PROPERTIES],
-      'no-restricted-syntax': ['error', ...CLOCK_SYNTAX, ...SQLITE_SYNTAX],
+      ...forbid(NETWORK, CLOCK, SQLITE),
     },
   },
   // The implementations behind the interfaces, each let off its own rule only.
   {
     // The test server's file is here because tests reach the running app over HTTP.
     files: ['client/src/api/**', 'server/src/testing/test-server.ts'],
-    rules: {
-      'no-restricted-globals': 'off',
-      'no-restricted-properties': ['error', ...CLOCK_PROPERTIES],
-    },
+    rules: forbid(CLOCK, SQLITE),
   },
-  {
-    files: ['server/src/ports/system-clock.ts'],
-    rules: {
-      'no-restricted-properties': ['error', ...FETCH_PROPERTIES],
-      'no-restricted-syntax': ['error', ...SQLITE_SYNTAX],
-    },
-  },
-  {
-    files: ['server/src/ports/sqlite-database.ts'],
-    rules: {
-      'no-restricted-imports': 'off',
-      'no-restricted-syntax': ['error', ...CLOCK_SYNTAX],
-    },
-  },
+  { files: ['server/src/ports/system-clock.ts'], rules: forbid(NETWORK, SQLITE) },
+  { files: ['server/src/ports/sqlite-database.ts'], rules: forbid(NETWORK, CLOCK) },
 );
