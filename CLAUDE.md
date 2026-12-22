@@ -21,9 +21,11 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 - **A boolean is an unnegated predicate:** `is_wet`, `has_ended`.
 - **An entry's id is made on the device** (UUID), and every write is idempotent: sending the same entry twice leaves one row. The client's outbox depends on it.
 - **An entry stores a UTC instant and the device's offset in minutes.** The server never decides what day it is for a caregiver.
-- **Every query on a household's data filters by the signed-in household.** A test proves one household cannot read or change another's; extend it for each new table.
+- **Every query on a household's data filters by the signed-in household.** `server/src/households/isolation.test.ts` proves one household cannot read or change another's: add a row to `SEEDS` for each new table and to `ROUTES` for each new route.
 - **A table holding a household's data cascades on delete** from `households` or `caregivers`. Deleting an account takes everything with it (Apple requires in-app deletion).
-- **Sign-in is a bearer token, never a cookie.** Only the token's hash is stored.
+- **Sign-in is a bearer token, never a cookie.** Only the token's hash is stored. A route that needs a caregiver is wrapped in `signedIn` from `server/src/auth/index.ts`.
+- **The schema changes only by adding to the end of `MIGRATIONS`** in `server/src/migrations.ts`. A migration that has reached the live site is never edited: the server counts the ones a database has had.
+- **Check a row again after an `await`.** What was read before it may be gone, so the write that follows re-reads it inside `database.transaction`, which is synchronous and never waits.
 - **Tests come before the implementation,** and a change is one feature slice.
 
 ## Prohibited
