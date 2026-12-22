@@ -7,7 +7,10 @@ export {
   passwordResetRequestSchema,
   sessionReplySchema,
   signUpRequestSchema,
+  type Credentials,
+  type NewPasswordRequest,
   type SessionReply,
+  type SignUpRequest,
 } from './auth.ts';
 export {
   babyListSchema,
@@ -33,6 +36,7 @@ export {
   idPathSchema,
   LONGEST_DURATION_SECS,
 } from './entries.ts';
+export { errorReplySchema } from './error.ts';
 export {
   feedingChangesSchema,
   feedingListSchema,
@@ -52,5 +56,6 @@ export {
   householdChangeSchema,
   householdSchema,
   invitationRequestSchema,
+  type AcceptInvitationRequest,
   type Household,
 } from './households.ts';

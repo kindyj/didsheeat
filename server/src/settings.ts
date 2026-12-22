@@ -5,6 +5,9 @@ import { z } from 'zod';
 const PORT_RULE = 'PORT must be a whole number, 0 to 65535';
 const PUBLIC_URL_RULE = 'PUBLIC_URL must be an http or https address, such as https://example.com';
 const VISITOR_HEADER_RULE = 'VISITOR_HEADER must be the name of one request header';
+const RESEND_API_KEY_RULE = 'RESEND_API_KEY must be a Resend key, which starts with re_';
+const MAIL_FROM_RULE =
+  'MAIL_FROM must be an email address, alone or as Name <address>, such as Did She Eat <no-reply@example.com>';
 
 const settingsSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
@@ -29,13 +32,35 @@ const settingsSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9-]+$/, VISITOR_HEADER_RULE)
     .optional(),
+  /** Secret. With it mail is sent through Resend; without it mail is written to files. */
+  RESEND_API_KEY: z
+    .string()
+    .regex(/^re_\w+$/, RESEND_API_KEY_RULE)
+    .optional(),
+  /** Who mail is from. Its domain must be verified at Resend. */
+  MAIL_FROM: z
+    .string()
+    .regex(
+      /^(?:[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+|[^<>\r\n]+ <[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>)$/,
+      MAIL_FROM_RULE,
+    )
+    .default('Did She Eat <no-reply@mail.didsheeat.com>'),
 });
 
 /** Reads the settings `.env.example` lists, and throws naming any that is not usable. */
 export function parseSettings(environment: Record<string, string | undefined>) {
   const parsed = settingsSchema.safeParse(environment);
   if (!parsed.success) throw new Error(`Settings: ${z.prettifyError(parsed.error)}`);
-  const { HOST, PORT, DATA_DIR, DATABASE_PATH, PUBLIC_URL, VISITOR_HEADER } = parsed.data;
+  const {
+    HOST,
+    PORT,
+    DATA_DIR,
+    DATABASE_PATH,
+    PUBLIC_URL,
+    VISITOR_HEADER,
+    RESEND_API_KEY,
+    MAIL_FROM,
+  } = parsed.data;
   return {
     host: HOST,
     port: PORT,
@@ -43,5 +68,7 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     database_path: DATABASE_PATH ?? posix.join(DATA_DIR, 'didsheeat.db'),
     public_url: PUBLIC_URL,
     visitor_header: VISITOR_HEADER,
+    resend_api_key: RESEND_API_KEY,
+    mail_from: MAIL_FROM,
   };
 }
