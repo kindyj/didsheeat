@@ -5,6 +5,8 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 
 import { attemptCounter } from './auth/index.ts';
 import { authRoutes } from './auth/routes.ts';
+import { babyRoutes } from './babies/routes.ts';
+import { feedingRoutes } from './feedings/routes.ts';
 import { healthRoutes } from './health/routes.ts';
 import { householdRoutes } from './households/routes.ts';
 import type { Ports } from './ports/index.ts';
@@ -37,6 +39,8 @@ export function createApp({
   app.use('/api', healthRoutes(ports));
   app.use('/api', authRoutes({ ...ports, public_url, countAttempt, log_error }));
   app.use('/api', householdRoutes({ ...ports, public_url, countAttempt }));
+  app.use('/api', babyRoutes(ports));
+  app.use('/api', feedingRoutes(ports));
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found.' });
   });

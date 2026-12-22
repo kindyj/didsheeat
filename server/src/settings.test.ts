@@ -11,6 +11,8 @@ test('every setting has a default', () => {
     database_path: 'data/didsheeat.db',
     public_url: 'http://127.0.0.1:3000',
     visitor_header: undefined,
+    resend_api_key: undefined,
+    mail_from: 'Did She Eat <no-reply@mail.didsheeat.com>',
   });
 });
 
@@ -45,3 +47,27 @@ test('reads the name of the header holding the visitor address', () => {
   assert.equal(visitor_header, 'X-Visitor');
   assert.throws(() => parseSettings({ VISITOR_HEADER: 'two words' }), /VISITOR_HEADER/);
 });
+
+for (const sender of ['hello@mail.example.com', 'Did She Eat <hello@mail.example.com>']) {
+  test(`reads "${sender}" as the sender of mail`, () => {
+    assert.equal(parseSettings({ MAIL_FROM: sender }).mail_from, sender);
+  });
+}
+
+for (const sender of ['', 'Did She Eat', 'hello@localhost', 'Did She Eat hello@example.com']) {
+  test(`refuses "${sender}" as the sender of mail, naming the setting`, () => {
+    const environment = { RESEND_API_KEY: 're_not_a_key', MAIL_FROM: sender };
+    assert.throws(() => parseSettings(environment), /MAIL_FROM must be an email address/);
+  });
+}
+
+for (const api_key of ['', 'sk_not_a_key', 're_', 're_not_a_key\n', 're_not a key']) {
+  test(`refuses ${JSON.stringify(api_key)} as a Resend key, without repeating it`, () => {
+    assert.throws(
+      () => parseSettings({ RESEND_API_KEY: api_key }),
+      ({ message }: Error) =>
+        message.includes('RESEND_API_KEY must be a Resend key') &&
+        (api_key.trim().length < 4 || !message.includes(api_key.trim())),
+    );
+  });
+}

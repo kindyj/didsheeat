@@ -9,7 +9,10 @@
     "scheme": "didsheeat",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.didsheeat.app"
+      "bundleIdentifier": "com.didsheeat.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "web": {
       "output": "single",
@@ -24,11 +27,18 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      ["expo-secure-store", { "faceIDPermission": false }]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "8a78db5d-4b7b-4295-9896-28eac7e21b79"
+      }
+    },
+    "owner": "kindyj"
   }
 }

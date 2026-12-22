@@ -14,11 +14,28 @@ npm run build:web
 npm start
 ```
 
-Then open http://127.0.0.1:3000. No settings are needed; `.env.example` lists the ones there are.
+Then open http://127.0.0.1:3000. No settings are needed; see [Settings](#settings) for the ones there are.
 
 To work on the screens with fast refresh on an iPhone or simulator, run `npm start --workspace client`. The app calls https://didsheeat.com unless `EXPO_PUBLIC_API_URL` says otherwise.
 
 Before a change is done, these must be clean: `npm test`, `npm run typecheck`, `npm run lint` and `npm run build:web`. `npm run format` fixes what the formatter reports.
+
+## Settings
+
+The server reads its settings from the environment, and `npm start` also from `.env`. `server/src/settings.ts` defines them all. These two are for mail:
+
+| Setting          | Default                                     | What it is for                                                                                                                                     |
+| ---------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RESEND_API_KEY` | none                                        | Secret. With it, mail is sent through [Resend](https://resend.com). Without it, each message is written to a file in `outbox-mail/` in `DATA_DIR`. |
+| `MAIL_FROM`      | `Did She Eat <no-reply@mail.didsheeat.com>` | Who mail is from: an address, alone or as `Name <address>`. Its domain must be verified at Resend.                                                 |
+
+The owner puts the key on the host with PowerShell 7 and the Azure CLI, signed in:
+
+```sh
+pwsh -NoProfile -File scripts/set-key.ps1 Resend
+```
+
+It asks for the key at a hidden prompt. Never set a key with a bare `az webapp config appsettings set`: the value lands in the shell's history. Saving the key restarts the app, so do not run it during a deploy or deploy in the 5 minutes after it.
 
 ## Where things are
 
@@ -28,6 +45,7 @@ Before a change is done, these must be clean: `npm test`, `npm run typecheck`, `
 - Traps already hit: [`GOTCHAS.md`](GOTCHAS.md)
 - Where it runs and how it is deployed: [`docs/hosting.md`](docs/hosting.md)
 - The slice to copy: [`docs/examples/README.md`](docs/examples/README.md)
+- Building the iPhone app and sending it to TestFlight: [`docs/iphone-build.md`](docs/iphone-build.md)
 
 ## License
 
