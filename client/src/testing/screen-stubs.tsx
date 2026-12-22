@@ -32,7 +32,7 @@ export function useLocalSearchParams() {
 }
 
 /** A screen under test is always the focused one. */
-export function useFocusEffect(effect: () => void) {
+export function useFocusEffect(effect: () => void | (() => void)) {
   useEffect(effect, [effect]);
 }
 
@@ -40,6 +40,7 @@ const router = {
   setParams: (params: Record<string, string | undefined>) =>
     router_stub.setParams({ ...router_stub.params, ...params }),
   push: (href: string) => router_stub.visited.push(`push ${href}`),
+  dismissTo: (href: string) => router_stub.visited.push(`dismissTo ${href}`),
   replace: (href: string) => router_stub.visited.push(`replace ${href}`),
 };
 
@@ -74,4 +75,23 @@ export function StatusBar() {
 
 export function useSafeAreaInsets() {
   return { top: 0, right: 0, bottom: 0, left: 0 };
+}
+
+export const DarkTheme = { colors: {} };
+export const DefaultTheme = { colors: {} };
+
+/** The background the router was last told to paint behind its screens. */
+export const router_background = { color: '' };
+
+export function ThemeProvider({
+  value,
+  children,
+}: {
+  value: { colors: { background: string } };
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    router_background.color = value.colors.background;
+  });
+  return children;
 }

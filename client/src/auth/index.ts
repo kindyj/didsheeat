@@ -1,5 +1,6 @@
 export { CheckYourEmailScreen } from './check-your-email-screen';
 export { ConfirmEmailScreen } from './confirm-email-screen';
+export { DeleteAccount } from './delete-account';
 export { ForgotPasswordScreen } from './forgot-password-screen';
 export { MailedLink } from './mailed-link';
 export { ResetPasswordScreen } from './reset-password-screen';

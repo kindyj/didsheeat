@@ -7,11 +7,12 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { createSession } from '@/auth';
-import { createServices, ServicesContext } from '@/services';
+import { createServices, loadKept, ServicesContext } from '@/services';
 import type { TextStorage } from '@/storage';
 import { memoryStorage } from './memory-storage';
 import { app_state_listeners, shown_buttons, shown_inputs } from './react-native';
 import { recordedServer } from './recorded-server';
+import { stillDevice } from './still-device';
 import { router_stub } from './screen-stubs';
 import { smallContainer } from './small-document';
 
@@ -22,6 +23,8 @@ interface Opening {
   token?: string;
   /** What the server answers, in order. */
   replies?: (Response | Error)[];
+  /** What answers in place of `replies`. */
+  server?: Pick<ReturnType<typeof recordedServer>, 'requests' | 'send'>;
   storage?: TextStorage;
   /** Leaves loading the session to the screen, as when the app has just been opened. */
   is_app_start?: boolean;
@@ -32,15 +35,23 @@ let closeLastScreen = () => {};
 /** Puts a screen on a page, works its controls, and shows what came of it. */
 export async function openScreen(
   screen: ReactElement,
-  { fragment, token, replies = [], storage = memoryStorage(), is_app_start = false }: Opening = {},
+  {
+    fragment,
+    token,
+    replies = [],
+    server = recordedServer(...replies),
+    storage = memoryStorage(),
+    is_app_start = false,
+  }: Opening = {},
 ) {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   await settle(closeLastScreen);
 
   if (token !== undefined) await createSession(storage).start(token);
-  const { requests, send } = recordedServer(...replies);
-  const services = createServices({ base_url: 'https://example.test', storage, send });
-  if (!is_app_start) await services.session.load();
+  const { requests, send } = server;
+  const device = stillDevice();
+  const services = createServices({ base_url: 'https://example.test', storage, device, send });
+  if (!is_app_start) await loadKept(services);
   router_stub.visited.length = 0;
   router_stub.setParams(fragment === undefined ? {} : { '#': fragment });
 
@@ -55,7 +66,10 @@ export async function openScreen(
     /** The words on the page now. */
     text: () => container.textContent,
     requests,
+    services,
     session: services.session,
+    /** Moves the device's clock on, and lets what waits for it happen. */
+    passTime: (duration_ms: number) => settle(() => device.passTime(duration_ms)),
     visited: router_stub.visited,
     /** What follows the `#` in the address now. */
     fragment: () => router_stub.params['#'],
@@ -66,7 +80,8 @@ export async function openScreen(
     type(label: string, text: string) {
       const input = [...shown_inputs].find((shown) => shown.accessibilityLabel === label);
       assert.ok(input?.onChangeText, `a field labelled ${label}`);
-      input.onChangeText(text);
+      const { onChangeText } = input;
+      return settle(() => onChangeText(text));
     },
     press(label: string) {
       const button = [...shown_buttons].find(({ children }) => isLabelled(children, label));
