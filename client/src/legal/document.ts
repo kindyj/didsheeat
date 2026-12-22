@@ -7,6 +7,10 @@ export const BUILDING_NOTICE =
 
 export const OPERATOR = 'Did She Eat is run by one person, not a company. “We” means that person.';
 
+/** What each page covers, said once on each. */
+export const COVERAGE =
+  'the Did She Eat website at didsheeat.com and, later, its iPhone app; “the app” below means either';
+
 /** The words of a legal page. A section reads as its paragraphs, its list, then its closing. */
 export interface LegalDocument {
   title: string;

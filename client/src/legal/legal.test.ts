@@ -18,16 +18,22 @@ const PAGES = [
 /** An email address, or one of the web addresses with a path that the pages write out. */
 const ADDRESS = /[\w.]+@[\w.]+\.com|(?:didsheeat|github)\.com\/[\w/]+/g;
 
+const DESTINATIONS = new Map([
+  [CONTACT_EMAIL, `mailto:${CONTACT_EMAIL}`],
+  ['didsheeat.com/privacy', '/privacy'],
+  ['github.com/kindyj/didsheeat', 'https://github.com/kindyj/didsheeat'],
+]);
+
 for (const { route, screen, component, words } of PAGES) {
-  test(`/${route} makes every address it writes out a link`, () => {
+  test(`/${route} links every address it writes out to that address`, () => {
     const page = renderToStaticMarkup(createElement(screen));
-    const link_labels = [...page.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map(([, label]) => label);
+    const links = [...page.matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g)];
     const written: string[] = JSON.stringify(words).match(ADDRESS) ?? [];
 
     assert.ok(written.includes(CONTACT_EMAIL));
     assert.deepEqual(
-      link_labels.filter((label) => label?.match(ADDRESS)),
-      written,
+      links.flatMap(([, href, label = '']) => (label.match(ADDRESS) ? [[label, href]] : [])),
+      written.map((address) => [address, DESTINATIONS.get(address)]),
     );
   });
 

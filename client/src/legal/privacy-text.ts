@@ -1,4 +1,10 @@
-import { BUILDING_NOTICE, CONTACT_EMAIL, OPERATOR, type LegalDocument } from './document.ts';
+import {
+  BUILDING_NOTICE,
+  CONTACT_EMAIL,
+  COVERAGE,
+  OPERATOR,
+  type LegalDocument,
+} from './document.ts';
 
 export const PRIVACY_POLICY: LegalDocument = {
   title: 'Privacy policy',
@@ -9,7 +15,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       paragraphs: [],
       bullets: [
         'What we keep: your email address, your baby’s name, their birth date if you add it, and what you log.',
-        'Who can see it: the people in your household. The one person who runs Did She Eat can also technically reach it, to keep it working.',
+        'Who can see it: the people in your household. The one person who runs Did She Eat can technically read it too, and so can the companies that carry it for us (see below).',
         'Do we sell it? No. There are no ads and no tracking.',
         'How to delete it: Settings, then “Delete account”. If someone else is in your household, the baby’s records stay with them.',
         `Who we are: one person, not a company. Write to ${CONTACT_EMAIL}.`,
@@ -19,7 +25,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Who runs Did She Eat',
       paragraphs: [
         OPERATOR,
-        'Did She Eat is a free tracker for a baby’s feedings, pumping, diapers and weigh-ins, on didsheeat.com. This policy says what it stores, who handles it and how to delete it.',
+        `Did She Eat is a free tracker for a baby’s feedings, pumping, diapers and weigh-ins. This policy covers ${COVERAGE}. It says what is stored, who handles it and how to delete it.`,
       ],
     },
     {
@@ -42,7 +48,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'A scrambled code that keeps you signed in, and scrambled codes for confirmation, password-reset and invitation links.',
       ],
       closing: [
-        'Some of this is health information: about the baby and, for breastfeeding and pumping, about the person feeding or pumping. We treat it with the same care.',
+        'Some of this is health information: about the baby and, for breastfeeding and pumping, about the person feeding or pumping. We treat all of it with the same care.',
         'If you start signing up but do not confirm, or someone invites you, we hold your email address (and, for a sign-up, the scrambled password) until the link expires and is cleared.',
       ],
     },
@@ -56,20 +62,20 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'On your device',
       paragraphs: [
-        'The app and the website keep a copy of entries on your device so you can keep logging when the connection is poor. If you delete the app or clear your browser before they are sent, those entries can be lost. Anyone who can use your unlocked device may be able to see them.',
+        'The app keeps a copy of entries on your device so you can keep logging when the connection is poor. If you remove the iPhone app or clear your browser’s storage before they are sent, those entries can be lost. Anyone who can use your unlocked device may be able to see them.',
       ],
     },
     {
       heading: 'Cookies, ads and tracking',
       paragraphs: [
         'We do not use cookies.',
-        'We show no ads and put no advertising or analytics trackers in the website or the app. We do not sell your information. We use it only to run, protect and repair the service. We do not add other companies’ tracking or advertising code.',
+        'We show no ads and put no advertising or analytics trackers in the app. We do not sell your information. We use it only to run, protect and repair the service. We do not add other companies’ tracking or advertising code.',
       ],
     },
     {
       heading: 'What the person running it can read',
       paragraphs: [
-        'Did She Eat is run by one person. That person is technically able to read what you record, because it is not locked with a key only you hold.',
+        'Did She Eat is run by one person. That person is technically able to read what you record, because it is not locked with a key only you hold. They look only when it is needed to fix a problem, keep the service safe, answer a request from you, or obey the law.',
       ],
     },
     {
@@ -82,7 +88,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'If you email us, your message is handled by Google, which provides our mailbox.',
       ],
       closing: [
-        'These companies also see your IP address and what kind of browser or device you use, and may keep logs of it. Our server also uses your IP address, held briefly in memory, to limit repeated sign-in attempts.',
+        'Microsoft Azure and Cloudflare also see your IP address and what kind of browser or device you use, and may keep logs of it. Our server also uses your IP address, held briefly in memory, to limit repeated attempts to sign in, sign up, reset a password or send invitations.',
       ],
     },
     {
@@ -95,7 +101,9 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Deleting your account',
       paragraphs: [
         'To delete your account, go to Settings, then “Delete account”.',
-        'Deleting your account removes your email address, scrambled password and sign-ins. If other caregivers remain, the household and everything recorded in it, including entries you made, stay with them. If you were the only caregiver, the household and all its entries are deleted. The same happens if you are the only caregiver and you accept an invitation to join another household; the app asks you to confirm first.',
+        'Deleting your account removes your email address, scrambled password and sign-ins. If other caregivers remain, the household and everything recorded in it, including entries you made, stay with them. Entries you logged that stay with the household no longer show who logged them. If you were the only caregiver, the household and all its entries are deleted. The same happens if you are the only caregiver and you accept an invitation to join another household; the app asks you to confirm first.',
+        'When you delete an entry, its contents are erased. We keep only a marker saying it was deleted, so your other devices remove it too.',
+        'Deleted information can remain in our backups for up to 30 days, and is then gone.',
         'Deleting your account does not erase copies already saved on other people’s devices.',
         `If you cannot do this yourself, write to ${CONTACT_EMAIL}.`,
       ],
@@ -133,9 +141,6 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Not settled yet',
       paragraphs: ['These are still being decided, and this page will say before accounts open:'],
       bullets: [
-        'How long backups are kept. Deleted information stays in backups until they expire.',
-        'Whether a deleted entry’s contents are erased at once or kept hidden until the household is deleted.',
-        'When the person who runs the service may look at a household’s records.',
         'What happens to your records if the service closes or changes hands, and how much notice you get.',
         'Whether you can download your records.',
         'The minimum age for an account.',

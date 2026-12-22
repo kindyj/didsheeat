@@ -1,11 +1,17 @@
-import { BUILDING_NOTICE, CONTACT_EMAIL, OPERATOR, type LegalDocument } from './document.ts';
+import {
+  BUILDING_NOTICE,
+  CONTACT_EMAIL,
+  COVERAGE,
+  OPERATOR,
+  type LegalDocument,
+} from './document.ts';
 
 export const TERMS_OF_USE: LegalDocument = {
   title: 'Terms of use',
   intro: [
     BUILDING_NOTICE,
     OPERATOR,
-    'These terms cover your use of Did She Eat on didsheeat.com. By creating an account or using the service you agree to them. If you do not agree, do not use it.',
+    `These terms cover your use of ${COVERAGE}. By creating an account or using the service you agree to them. If you do not agree, do not use it.`,
   ],
   sections: [
     {
@@ -44,7 +50,7 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       heading: 'Your entries and privacy',
       paragraphs: [
-        'We do not claim ownership of what you record. Entries belong to the household: every caregiver in it can see them, and if you leave, are removed or delete your account, they stay with the household and you lose access to them.',
+        'We do not claim ownership of what you record. Entries belong to the household: every caregiver in it can see them. If others remain in the household when you leave, are removed or delete your account, the entries stay with them and you lose access. If you are its only caregiver, deleting your account deletes them.',
         'You allow us to store what you record, copy it and show it to your household as needed to run the service. The privacy policy at didsheeat.com/privacy says how information is handled.',
       ],
     },
@@ -70,7 +76,7 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       heading: 'Limit of liability',
       paragraphs: [
-        'Did She Eat is free and run by one person, who cannot afford to pay compensation if something goes wrong. So, to the fullest extent the law allows, our total liability to you for anything to do with the service is limited to the amount you paid us to use it. The service is free, so that amount is zero.',
+        'Did She Eat is free and run by one person. So, to the fullest extent the law allows, our total liability to you for anything to do with the service is limited to the amount you paid us to use it. The service is free, so that amount is zero.',
         'None of this limits liability for gross negligence, wilful misconduct or fraud, for death or personal injury caused by negligence where the law forbids limiting it, or any other liability or right the law does not let us limit. It does not limit any claim that belongs to a child.',
       ],
     },
