@@ -4,7 +4,8 @@ import { inspect } from 'node:util';
 
 import { addCaregiver } from '../testing/caregivers.ts';
 import { startTestServer, TEST_PUBLIC_URL } from '../testing/test-server.ts';
-import { resendMail, type SendRequest } from './resend-mail.ts';
+import { resendMail } from './resend-mail.ts';
+import type { SendRequest } from './send-request.ts';
 
 const API_KEY = 're_not_a_key';
 const FROM = 'Did She Eat <no-reply@mail.example.com>';

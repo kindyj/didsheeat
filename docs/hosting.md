@@ -18,6 +18,8 @@ The site runs on Azure App Service behind Cloudflare. Set up on 2026-12-22.
 | MX, TXT | `send.mail`              | Resend's bounce address and SPF                                                 | no      |
 | CNAME   | `rsend.mail`             | Resend                                                                          | no      |
 
+- **Every answer under `/api` carries `Cache-Control: no-store`,** set in one place in `server/src/app.ts`. The website's own files do not get it.
+- **Never give Cloudflare a rule that caches `/api`.**
 - **Only Cloudflare can reach the app.** The access restrictions in `azure/origin-access.json` allow Cloudflare's published ranges and deny everything else. Test the live site through https://didsheeat.com.
 - **After any change to the app's networking**, this must print 403: `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.azurewebsites.net/`
 - The ranges match cloudflare.com/ips as of 2026-12-22. When Cloudflare changes its list, change the file, then apply it from Git Bash at the repository's root:
@@ -49,6 +51,17 @@ Also set:
 | Setting          | What it is for                                             |
 | ---------------- | ---------------------------------------------------------- |
 | `SQLITE_JOURNAL` | The journal mode the database must use. Not read yet: #21. |
+
+Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.sh` does not check them.
+
+| Setting                | What it is                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_SECRET` | Secret. The client secret of the website's client at Google. Set it with `scripts/set-key.ps1 Google`.                    |
+| `GOOGLE_CLIENT_ID`     | The website's client id at Google, a public value (issue #39). It turns signing in with Google on; without it, it is off. |
+
+- **Set `GOOGLE_CLIENT_SECRET` first, then `GOOGLE_CLIENT_ID`.** Each change restarts the app, and the server does not start with the id alone. Remove the id to turn it off again.
+- **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Google`, which asks for it at a hidden prompt. How Google shows and replaces a secret: https://support.google.com/cloud/answer/15549257, read 2026-12-22.
+- **Before the id is set, the website's client at Google must have `https://didsheeat.com/google-sign-in` as an authorised redirect URI.** The server names that address from `PUBLIC_URL`, and it must match exactly.
 
 Azure sets `PORT` itself.
 

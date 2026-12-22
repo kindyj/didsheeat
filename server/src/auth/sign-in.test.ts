@@ -4,6 +4,7 @@ import { test, type TestContext } from 'node:test';
 import { householdSchema, sessionReplySchema } from '@didsheeat/shared';
 
 import { mailedToken } from '../testing/caregivers.ts';
+import { GOOGLE_SIGN_IN, standInGoogle } from '../testing/google.ts';
 import { startTestServer, TEST_PUBLIC_URL } from '../testing/test-server.ts';
 import { ATTEMPT_LIMITS } from './attempts.ts';
 import { TOKEN_LIFETIMES_SECS } from './tokens.ts';
@@ -175,6 +176,7 @@ test('refuses a body that is not what the route takes', async (t) => {
 
 const LIMITED_ROUTES = [
   { kind: 'sign_in', path: '/sign-in', body: { ...ADA, password: 'wrong' }, status: 401 },
+  { kind: 'sign_in', path: '/sign-in/google', body: GOOGLE_SIGN_IN, status: 401 },
   { kind: 'sign_up', path: '/sign-up', body: ADA, status: 204 },
   { kind: 'password_reset', path: '/password-reset', body: { email: ADA.email }, status: 204 },
   {
@@ -187,7 +189,8 @@ const LIMITED_ROUTES = [
 
 for (const { kind, path, body, status } of LIMITED_ROUTES) {
   test(`${path} is limited for each visitor address`, async (t) => {
-    const server = await startTestServer({}, { visitor_header: 'x-visitor' });
+    const google = { ...standInGoogle(), exchangeCode: async () => undefined };
+    const server = await startTestServer({ google }, { visitor_header: 'x-visitor' });
     t.after(server.stop);
     const send = (address: string) =>
       server.api('POST', path, { body, headers: { 'x-visitor': address } });
@@ -204,3 +207,13 @@ for (const { kind, path, body, status } of LIMITED_ROUTES) {
     assert.equal((await send('192.0.2.1')).status, status);
   });
 }
+
+test('signing in with a password and with Google spend one allowance', async (t) => {
+  const google = { ...standInGoogle(), exchangeCode: async () => undefined };
+  const server = await startTestServer({ google });
+  t.after(server.stop);
+  for (let made = 0; made < ATTEMPT_LIMITS.sign_in.max_attempts; made += 1) {
+    await server.api('POST', '/sign-in/google', { body: GOOGLE_SIGN_IN });
+  }
+  assert.equal((await server.api('POST', '/sign-in', { body: ADA })).status, 429);
+});

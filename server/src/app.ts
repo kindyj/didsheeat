@@ -38,6 +38,11 @@ export function createApp({
   app.disable('x-powered-by');
 
   const countAttempt = attemptCounter({ clock: ports.clock, visitor_header });
+  // First, so that a refusal or an error from anything below carries it too.
+  app.use('/api', (_request, response, next) => {
+    response.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use('/api', express.json());
   app.use('/api', healthRoutes(ports));
   app.use('/api', authRoutes({ ...ports, public_url, countAttempt, log_error }));

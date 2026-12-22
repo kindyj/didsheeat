@@ -1,6 +1,7 @@
 import {
   confirmSignUpRequestSchema,
   credentialsSchema,
+  googleSignInRequestSchema,
   newPasswordRequestSchema,
   passwordResetRequestSchema,
   signUpRequestSchema,
@@ -13,6 +14,7 @@ import { parseBody, ReplyError } from '../reply-error.ts';
 import { deleteAccount } from './account.ts';
 import type { CountAttempt } from './attempts.ts';
 import { findCredentials } from './caregivers.ts';
+import { googleSignIn } from './google-sign-in.ts';
 import { resetPassword, sendPasswordReset } from './password-reset.ts';
 import { isPasswordCorrect } from './passwords.ts';
 import { endSession, signedIn, startSessionIfUnchanged } from './sessions.ts';
@@ -25,7 +27,7 @@ interface AuthOptions extends Ports {
 }
 
 export function authRoutes(options: AuthOptions): Router {
-  const { database, clock, countAttempt, log_error } = options;
+  const { database, clock, google, countAttempt, log_error } = options;
   const router = Router();
 
   router.post('/sign-up', async (request, response) => {
@@ -63,6 +65,15 @@ export function authRoutes(options: AuthOptions): Router {
     const reply: SessionReply = session;
     response.json(reply);
   });
+
+  if (google) {
+    const signIn = googleSignIn({ ...options, google });
+    router.post('/sign-in/google', async (request, response) => {
+      const sent = parseBody(googleSignInRequestSchema, request.body);
+      countAttempt('sign_in', request);
+      response.json(await signIn(sent));
+    });
+  }
 
   router.post(
     '/sign-out',

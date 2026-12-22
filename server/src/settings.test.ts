@@ -13,6 +13,7 @@ test('every setting has a default', () => {
     visitor_header: undefined,
     resend_api_key: undefined,
     mail_from: 'Did She Eat <no-reply@mail.didsheeat.com>',
+    google: undefined,
   });
 });
 
@@ -68,6 +69,51 @@ for (const api_key of ['', 'sk_not_a_key', 're_', 're_not_a_key\n', 're_not a ke
       ({ message }: Error) =>
         message.includes('RESEND_API_KEY must be a Resend key') &&
         (api_key.trim().length < 4 || !message.includes(api_key.trim())),
+    );
+  });
+}
+
+const GOOGLE = {
+  GOOGLE_CLIENT_ID: '1234567890-abc123.apps.googleusercontent.com',
+  GOOGLE_CLIENT_SECRET: 'not-a-google-client-secret',
+};
+
+test('Google is used once both its settings are there', () => {
+  assert.deepEqual(parseSettings(GOOGLE).google, {
+    client_id: GOOGLE.GOOGLE_CLIENT_ID,
+    client_secret: GOOGLE.GOOGLE_CLIENT_SECRET,
+  });
+});
+
+test('the Google secret may be saved before the client id, which turns signing in on', () => {
+  const { GOOGLE_CLIENT_SECRET } = GOOGLE;
+  assert.equal(parseSettings({ GOOGLE_CLIENT_SECRET }).google, undefined);
+});
+
+test('refuses a Google client id with no secret, naming the setting', () => {
+  const { GOOGLE_CLIENT_ID } = GOOGLE;
+  assert.throws(() => parseSettings({ GOOGLE_CLIENT_ID }), /GOOGLE_CLIENT_SECRET must be set/);
+});
+
+for (const client_id of [
+  '',
+  'abc123.apps.googleusercontent.com',
+  '1234567890-abc123.example.com',
+  '1234567890-abc123.apps.googleusercontent.com.example.com',
+  ' 1234567890-abc123.apps.googleusercontent.com',
+]) {
+  test(`refuses "${client_id}" as a Google client id, naming the setting`, () => {
+    const environment = { ...GOOGLE, GOOGLE_CLIENT_ID: client_id };
+    assert.throws(() => parseSettings(environment), /GOOGLE_CLIENT_ID must be/);
+  });
+}
+
+for (const secret of ['', 'too-short', 'two words that are long enough', GOOGLE.GOOGLE_CLIENT_ID]) {
+  test(`refuses ${JSON.stringify(secret)} as the Google secret, without repeating it`, () => {
+    assert.throws(
+      () => parseSettings({ ...GOOGLE, GOOGLE_CLIENT_SECRET: secret }),
+      ({ message }: Error) =>
+        message.includes('GOOGLE_CLIENT_SECRET must be') && (!secret || !message.includes(secret)),
     );
   });
 }

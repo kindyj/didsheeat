@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { startTestServer } from './testing/test-server.ts';
 
 test('serves the web export, with its page for every path that is not a file', async (t) => {
@@ -35,4 +36,52 @@ test("answers a malformed path as the caller's mistake, and logs nothing", async
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { error: 'Something went wrong. Try again.' });
   assert.deepEqual(server.logged_errors, []);
+});
+
+const API_ANSWERS: { name: string; path: string; init?: RequestInit; status: number }[] = [
+  { name: 'the health check', path: '/api/health', status: 200 },
+  { name: 'an unknown path', path: '/api/nothing-here', status: 404 },
+  { name: 'a malformed path', path: '/api/babies/%E0%A4%A', status: 400 },
+  { name: 'a signed-out request', path: '/api/household', status: 401 },
+  {
+    name: 'a body that does not parse',
+    path: '/api/sign-in',
+    init: { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' },
+    status: 400,
+  },
+];
+
+for (const { name, path, init, status } of API_ANSWERS) {
+  test(`says no-store on the answer to ${name}`, async (t) => {
+    const server = await startTestServer();
+    t.after(server.stop);
+
+    const response = await server.request(path, init);
+
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  });
+}
+
+test('says no-store when a route throws', async (t) => {
+  const closed_database = openSqliteDatabase(':memory:');
+  closed_database.close();
+  const server = await startTestServer({ database: closed_database });
+  t.after(server.stop);
+
+  const response = await server.request('/api/health');
+
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
+test("leaves the caching of the website's own files and page as it was", async (t) => {
+  const server = await startTestServer();
+  t.after(server.stop);
+
+  const file = await server.request('/file.txt');
+  assert.equal(file.headers.get('cache-control'), 'public, max-age=0');
+  for (const path of ['/', '/some/screen']) {
+    assert.equal((await server.request(path)).headers.get('cache-control'), null);
+  }
 });

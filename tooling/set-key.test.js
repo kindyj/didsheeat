@@ -14,8 +14,27 @@ const code = lines.join('\n');
 test('takes the name of the provider and no key', () => {
   const parameters = /^param\(\n([\s\S]*?)\n\)$/m.exec(code)?.[1];
   assert.deepEqual(parameters?.match(/\$\w+/g), ['$true', '$Provider']);
-  assert.match(parameters, /\[ValidateSet\('Resend'\)\]/);
+  assert.match(parameters, /\[ValidateSet\('Resend', 'Google'\)\]/);
   assert.doesNotMatch(code, /\$args\b|\$input\b|\$env:(?!AZ_INSTALLER\b)/i);
+});
+
+test('knows one setting for each provider, by the name the server reads', () => {
+  const settings = readFileSync(
+    join(import.meta.dirname, '..', 'server', 'src', 'settings.ts'),
+    'utf8',
+  );
+  const named = [...code.matchAll(/^(\w+) = @\{ setting = '(\w+)'; /gm)].map(([, ...pair]) => pair);
+  assert.deepEqual(named, [
+    ['Resend', 'RESEND_API_KEY'],
+    ['Google', 'GOOGLE_CLIENT_SECRET'],
+  ]);
+  for (const [, setting] of named) assert.ok(settings.includes(`${setting}: z`), setting);
+});
+
+test('a key it accepts can end neither the text nor the line az reads', () => {
+  const shapes = [...code.matchAll(/shape = '([^']+)'/g)].map(([, shape]) => shape);
+  assert.equal(shapes.length, 2);
+  for (const shape of shapes) assert.match(shape, /^\\A(?:re_)?\[A-Za-z0-9_-?\](?:\+|\{20,\})\\z$/);
 });
 
 test('asks for the key with hidden input', () => {
@@ -29,9 +48,9 @@ test('uses the key only to check it and to pipe it to az', () => {
   assert.deepEqual(
     lines.filter((line) => /\$\{?(key|typed)\b/i.test(line)),
     [
-      '$typed = Read-Host -Prompt "$Provider API key (hidden)" -AsSecureString',
+      '$typed = Read-Host -Prompt "$what (hidden)" -AsSecureString',
       "$key = [System.Net.NetworkCredential]::new('', $typed).Password.Trim()",
-      "if (-not $key) { throw 'The key was empty. Nothing was changed.' }",
+      'if (-not $key) { throw "The $what was empty. Nothing was changed." }',
       'if ($key -cnotmatch $key_shape) {',
       '"{`"$setting`":`"$key`"}" |',
       '$key = $null',
