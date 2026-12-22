@@ -28,6 +28,8 @@ interface Opening {
   storage?: TextStorage;
   /** Leaves loading the session to the screen, as when the app has just been opened. */
   is_app_start?: boolean;
+  /** Shows the screen as the router does when a sign-in opens the guard in front of it. */
+  is_brought_by_guard?: boolean;
 }
 
 let closeLastScreen = () => {};
@@ -42,6 +44,7 @@ export async function openScreen(
     server = recordedServer(...replies),
     storage = memoryStorage(),
     is_app_start = false,
+    is_brought_by_guard = false,
   }: Opening = {},
 ) {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -54,6 +57,7 @@ export async function openScreen(
   if (!is_app_start) await loadKept(services);
   router_stub.visited.length = 0;
   router_stub.setParams(fragment === undefined ? {} : { '#': fragment });
+  router_stub.setFocused(true, is_brought_by_guard);
 
   const container = smallContainer();
   const root = createRoot(container);
@@ -71,6 +75,10 @@ export async function openScreen(
     /** Moves the device's clock on, and lets what waits for it happen. */
     passTime: (duration_ms: number) => settle(() => device.passTime(duration_ms)),
     visited: router_stub.visited,
+    /** Puts another screen in front of this one, or takes it away again. */
+    setFocused: (is_focused: boolean) => settle(() => router_stub.setFocused(is_focused)),
+    /** Waits for what was let go, such as a held answer. */
+    catchUp: () => settle(() => {}),
     /** What follows the `#` in the address now. */
     fragment: () => router_stub.params['#'],
     openFragment: (new_fragment: string) =>

@@ -1,5 +1,5 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { useServices } from '@/services';
@@ -41,20 +41,21 @@ export function useLoaded<Loaded>(load: () => Promise<Loaded>) {
     }));
   }, [load]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-      const reloadIfActive = () => {
-        if (AppState.currentState === 'active') void reload();
-      };
-      const stopRefreshing = device.every(REFRESH_PERIOD_MS, reloadIfActive);
-      const listening = AppState.addEventListener('change', reloadIfActive);
-      return () => {
-        stopRefreshing();
-        listening.remove();
-      };
-    }, [device, reload]),
-  );
+  // Not `useFocusEffect`, which does not run for a screen that a guard has just brought back.
+  const is_focused = useIsFocused();
+  useEffect(() => {
+    if (!is_focused) return;
+    void reload();
+    const reloadIfActive = () => {
+      if (AppState.currentState === 'active') void reload();
+    };
+    const stopRefreshing = device.every(REFRESH_PERIOD_MS, reloadIfActive);
+    const listening = AppState.addEventListener('change', reloadIfActive);
+    return () => {
+      stopRefreshing();
+      listening.remove();
+    };
+  }, [device, is_focused, reload]);
 
   const { loaded, problem } =
     loading.load === load ? loading : { loaded: undefined, problem: undefined };

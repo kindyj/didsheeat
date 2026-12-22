@@ -111,21 +111,107 @@ test('a timer that could not be started is tried again with the time it was pres
   assert.ok(text().includes('2:00'));
 });
 
-test('a stop that could not be sent is tried again with the time it was pressed', async () => {
+for (const [failure_name, failure, words] of [
+  ['no answer', offline, 'cannot be reached'],
+  [
+    'an answer from something in front of the server',
+    () => new Response('', { status: 503 }),
+    'Something went wrong. Try again.',
+  ],
+  ['a refusal', () => refusal(400, 'Not now.'), 'Not now.'],
+] as const) {
+  test(`a stop that got ${failure_name} is tried again with the time it was pressed`, async () => {
+    const { text, press, passTime, server } = await openHome(
+      smallServer({ breast_timers: [breastTimer({})] }),
+    );
+    await passTime(5 * MINUTE_MS);
+    server.failure = failure;
+    await press('Stop');
+    assert.ok(text().includes(words));
+    server.failure = undefined;
+    await passTime(10 * MINUTE_MS);
+    assert.ok(text().includes('5:00'));
+    await press('Send the stop again');
+    assert.deepEqual(server.writes()[1]?.body, { stopped_at_ms: OPENED_AT_MS + 5 * MINUTE_MS });
+    assert.ok(text().includes('Left side, 5 min'));
+  });
+}
+
+test('switching sides after a stop that failed goes on with the feeding', async () => {
   const { text, press, passTime, server } = await openHome(
     smallServer({ breast_timers: [breastTimer({})] }),
   );
   await passTime(5 * MINUTE_MS);
   server.failure = offline;
   await press('Stop');
-  assert.ok(text().includes('cannot be reached'));
+  server.failure = undefined;
+  await press('Switch to right');
+  await passTime(10 * MINUTE_MS);
+  assert.ok(text().includes('15:00'));
+  await press('Stop');
+  assert.deepEqual(server.writes().at(-1)?.body, {
+    stopped_at_ms: OPENED_AT_MS + 15 * MINUTE_MS,
+  });
+  assert.ok(text().includes('Both sides, 15 min'));
+});
 
-  await passTime(20 * MINUTE_MS);
+test('a switch that fails after a stop that failed goes on with the feeding too', async () => {
+  const { text, press, passTime, server } = await openHome(
+    smallServer({ breast_timers: [breastTimer({})] }),
+  );
+  server.failure = offline;
+  await press('Stop');
+  await press('Switch to right');
+  await passTime(5 * MINUTE_MS);
   assert.ok(text().includes('5:00'));
   server.failure = undefined;
+  await press('Stop');
+  assert.deepEqual(server.writes().at(-1)?.body, { stopped_at_ms: OPENED_AT_MS + 5 * MINUTE_MS });
+});
+
+test('a stop that failed is dropped when another caregiver switches sides', async () => {
+  const { text, press, passTime, server } = await openHome(
+    smallServer({ breast_timers: [breastTimer({})] }),
+  );
+  server.failure = offline;
+  await press('Stop');
+  server.failure = undefined;
+  server.kept.breast_timers = [
+    breastTimer({ side: 'right', has_switched_side: true, updated_at_ms: OPENED_AT_MS + 1000 }),
+  ];
+  await passTime(5 * MINUTE_MS);
+  assert.ok(text().includes('Feeding on the right side'));
+  await press('Stop');
+  assert.deepEqual(server.writes().at(-1)?.body, { stopped_at_ms: OPENED_AT_MS + 5 * MINUTE_MS });
+});
+
+test('a stop that failed can be taken back', async () => {
+  const { text, press, passTime, server } = await openHome(
+    smallServer({ breast_timers: [breastTimer({})] }),
+  );
+  assert.ok(!text().includes('Keep it running'));
+  server.failure = offline;
+  await press('Stop');
+  await press('Keep it running');
+  assert.ok(!text().includes('cannot be reached'));
+  await passTime(5 * MINUTE_MS);
+  assert.ok(text().includes('5:00'));
+  server.failure = undefined;
+  await press('Stop');
+  assert.deepEqual(server.writes().at(-1)?.body, { stopped_at_ms: OPENED_AT_MS + 5 * MINUTE_MS });
+});
+
+test('a stop pressed within a day can still be sent after it', async () => {
+  const started_at_ms = OPENED_AT_MS - 24 * HOUR_MS + MINUTE_MS;
+  const { press, passTime, server } = await openHome(
+    smallServer({ breast_timers: [breastTimer({ started_at_ms })] }),
+  );
+  server.failure = offline;
+  await press('Stop');
+  await passTime(5 * MINUTE_MS);
+  server.failure = undefined;
   await press('Send the stop again');
-  assert.deepEqual(server.writes()[1]?.body, { stopped_at_ms: OPENED_AT_MS + 5 * MINUTE_MS });
-  assert.ok(text().includes('Left side, 5 min'));
+  assert.deepEqual(server.writes()[1]?.body, { stopped_at_ms: OPENED_AT_MS });
 });
 
 test('a timer left running for more than a day can only be given its end', async () => {
@@ -174,6 +260,40 @@ test('a timer another caregiver starts shows within half a minute', async () => 
   server.kept.breast_timers = [breastTimer({ side: 'right' })];
   await passTime(30_000);
   assert.ok(text().includes('Feeding on the right side'));
+});
+
+test('home that a sign-in brings back reads the household, and goes on reading it', async () => {
+  const server = smallServer({ feedings: [breastFeeding({})] });
+  const { text, passTime } = await openScreen(createElement(HomeScreen), {
+    token: 'token-1',
+    server,
+    is_brought_by_guard: true,
+  });
+  assert.ok(text().includes('Left side, 10 min'));
+
+  server.kept.breast_timers = [breastTimer({})];
+  await passTime(30_000);
+  assert.ok(text().includes('Feeding on the left side'));
+});
+
+test('home behind another screen reads nothing, and reads again when it is returned to', async () => {
+  const { setFocused, passTime, server } = await openHome();
+  await setFocused(false);
+  const read_count = server.requests.length;
+  await passTime(30_000);
+  assert.equal(server.requests.length, read_count);
+  await setFocused(true);
+  assert.ok(server.requests.length > read_count);
+});
+
+test('a kept baby who is not in the household gives way to the one who is', async () => {
+  const storage = memoryStorage(new Map([['chosen_baby_id', OTHER_BABY.id]]));
+  const server = smallServer({ feedings: [bottleFeeding({})] });
+  const { text } = await openHome(server, storage);
+  assert.ok(text().includes('Testling last ate'));
+  assert.ok(!text().includes('Who are you feeding?'));
+  const read_urls = server.requests.map(({ url }) => url).join(' ');
+  assert.ok(read_urls.includes(BABY.id) && !read_urls.includes(OTHER_BABY.id));
 });
 
 test('switching baby shows the other’s feedings, and is remembered', async () => {

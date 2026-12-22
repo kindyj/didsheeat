@@ -17,11 +17,20 @@ export const CAREGIVER_ID = '7d3f0c52-6a0e-4a53-9a55-0f6a4a0f7b11';
  */
 export function smallServer(first_kept: Partial<Kept> = {}) {
   const requests: RecordedRequest[] = [];
+  let held: Promise<void> = Promise.resolve();
   const server = {
     requests,
     kept: { babies: [BABY], feedings: [], breast_timers: [], ...first_kept } as Kept,
     /** While set, every request fails with it: an error for no answer, or a response. */
     failure: undefined as (() => Response | Error) | undefined,
+    /** Keeps every answer back until the function it returns is called. */
+    hold() {
+      let release = () => {};
+      held = new Promise((resolve) => {
+        release = resolve;
+      });
+      return release;
+    },
     send: (async (url, init) => {
       const request: RecordedRequest = {
         method: init?.method ?? 'GET',
@@ -30,6 +39,7 @@ export function smallServer(first_kept: Partial<Kept> = {}) {
         body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
       };
       requests.push(request);
+      await held;
       const reply = server.failure?.() ?? answer(server.kept, request);
       if (reply instanceof Error) throw reply;
       return reply;

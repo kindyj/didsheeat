@@ -67,7 +67,12 @@ export function dayTotalsText(feedings: Feeding[], units: DisplayUnits): string 
   const { feeding_count, volume_ml } = dayTotals(feedings);
   if (feeding_count === 0) return 'No feedings';
   const count = `${feeding_count} ${feeding_count === 1 ? 'feeding' : 'feedings'}`;
-  return volume_ml === 0 ? count : `${count}, ${totalVolumeText(volume_ml, units)} from bottles`;
+  const bottle_count = feedings.filter(({ method }) => method === 'bottle').length;
+  if (bottle_count === 0) return count;
+  // The total of one bottle is written as the bottle itself is.
+  const amount =
+    bottle_count === 1 ? volumeText(volume_ml, units) : totalVolumeText(volume_ml, units);
+  return `${count}, ${amount} from bottles`;
 }
 
 function hoursAndMinutes(minutes: number): string {

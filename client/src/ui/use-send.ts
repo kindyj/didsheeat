@@ -26,7 +26,8 @@ export function useSend() {
     }
   }
 
-  return { is_sending, problem, send };
+  const forgetProblem = () => setProblem(undefined);
+  return { is_sending, problem, send, forgetProblem };
 }
 
 export function problemWords(error: unknown): string {

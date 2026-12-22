@@ -38,7 +38,7 @@ async function openDay() {
 
 test('today lists its feedings, the newest first, and adds them up', async () => {
   const { text } = await openDay();
-  assert.ok(text().includes('2 feedings, 3 oz from bottles'));
+  assert.ok(text().includes('2 feedings, 3.04 oz from bottles'));
   assert.ok(text().indexOf('2:10 am') < text().indexOf('1:10 am'));
   assert.ok(text().includes('3.04 oz of formula') && text().includes('Sleepy'));
   assert.ok(!text().includes('3:10 pm'));
@@ -56,6 +56,27 @@ test('the days before can be looked through, and the way back ends at today', as
   await press('Later day');
   await press('Later day');
   assert.ok(text().includes('Today'));
+});
+
+test('the feedings of one day are never shown under the name of another', async () => {
+  const { text, press, catchUp, server } = await openDay();
+  const release = server.hold();
+  await press('Earlier day');
+  assert.ok(text().includes('Yesterday') && text().includes('Loading'));
+  assert.ok(!text().includes('2:10 am') && !text().includes('from bottles'));
+  release();
+  await catchUp();
+  assert.ok(text().includes('1 feeding, 4 oz from bottles'));
+});
+
+test('the day that a sign-in brings back is read', async () => {
+  const server = smallServer({ feedings: [BREAST] });
+  const { text } = await openScreen(createElement(DayScreen), {
+    token: 'token-1',
+    server,
+    is_brought_by_guard: true,
+  });
+  assert.ok(text().includes('Left side, 10 min'));
 });
 
 test('an edit changes what was changed, and leaves the rest as it was', async () => {

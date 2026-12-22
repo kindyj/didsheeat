@@ -24,8 +24,17 @@ test('what is not an amount, or more than a bottle holds, is refused', () => {
 });
 
 test('an amount typed in ounces is shown as it was typed', () => {
-  for (const typed of ['4', '3.5', '3.25', '0.5', '2.1']) {
+  for (const typed of ['4', '3.5', '3.25', '4.25', '4.75', '0.5', '2.1']) {
     assert.equal(volumeNumber(readVolume(typed, 'us') ?? 0, 'us'), typed);
+  }
+});
+
+test('every quarter and every tenth of an ounce is shown as it was typed', () => {
+  for (const parts_per_ounce of [4, 10]) {
+    for (let part = 1; part / parts_per_ounce <= 67; part += 1) {
+      const typed = String(part / parts_per_ounce);
+      assert.equal(volumeNumber(readVolume(typed, 'us') ?? 0, 'us'), typed);
+    }
   }
 });
 
