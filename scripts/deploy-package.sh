@@ -3,7 +3,7 @@
 #   bash scripts/deploy-package.sh <commit> <empty folder>
 # writes app.zip and build-id in the folder. It packages the tree this file is in,
 # after `npm ci` and `npm run build:web`. The caller vouches that the tree is
-# <commit>: scripts/deploy.sh exports it afresh. docs/hosting.md says what the zip
+# <commit>: scripts/deploy.sh fetches it afresh. docs/hosting.md says what the zip
 # holds and why.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

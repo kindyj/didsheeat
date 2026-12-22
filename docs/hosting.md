@@ -33,7 +33,7 @@ az rest --method patch --output none \
 
 Configuration lives in the app's settings on Azure, not in the repository. `server/src/settings.ts` defines what the server reads; a setting it does not read yet does no harm.
 
-Required before the first deploy. `scripts/deploy.sh` refuses to run while one of these is wrong:
+`scripts/deploy.sh` refuses to run while one of these is wrong:
 
 | Setting                          | Value                     | Why                                                                                                                                 |
 | -------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,14 +41,14 @@ Required before the first deploy. `scripts/deploy.sh` refuses to run while one o
 | `DATA_DIR`                       | `/home/data`              | The folder for everything the server writes. A deploy empties the app's own folder, `/home/site/wwwroot`, so it must be outside it. |
 | `DATABASE_PATH`                  | `/home/data/didsheeat.db` | The database file. It overrides the one in `DATA_DIR`.                                                                              |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false`                   | The zip is already built.                                                                                                           |
+| `PUBLIC_URL`                     | `https://didsheeat.com`   | Where people open the site. Links in mail start with it.                                                                            |
+| `VISITOR_HEADER`                 | set, to one header's name | The header in which Cloudflare names the visitor's address. The script checks only that it is set.                                  |
 
 Also set:
 
-| Setting          | What it is for                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------ |
-| `PUBLIC_URL`     | Where people open the site. Links in mail start with it. Read from the accounts work (#3) on.    |
-| `VISITOR_HEADER` | The header in which Cloudflare names the visitor's address. Read from the accounts work (#3) on. |
-| `SQLITE_JOURNAL` | The journal mode the database must use. Not read yet: #21.                                       |
+| Setting          | What it is for                                             |
+| ---------------- | ---------------------------------------------------------- |
+| `SQLITE_JOURNAL` | The journal mode the database must use. Not read yet: #21. |
 
 Azure sets `PORT` itself.
 
@@ -59,14 +59,17 @@ Azure sets `PORT` itself.
 
 ## Deploying
 
-`bash scripts/deploy.sh` from Git Bash on Windows, at the repository's root, signed in to `az`. Add `--dry-run` for everything except the upload; it lists every reason a real deploy would be refused and exits non-zero if there is one.
+`bash scripts/deploy.sh` from Git Bash on Windows, signed in to `az`. Add `--dry-run` for everything except the upload; it lists every reason a real deploy would be refused and exits non-zero if there is one. `--dry-run <branch>` does the same for another branch on GitHub, such as a pull request's, and always ends in a refusal because the branch is not `main`.
 
-1. Refuses unless on `main`, with nothing uncommitted, at the same commit as GitHub.
-2. Refuses while the plan's five-minute average `MemoryPercentage` is 85% or more, or a setting above is wrong.
-3. Exports that commit to a temporary folder and works only there: `npm ci`, then the four checks, the last of which builds the website for the zip. The folder is deleted when the script ends, except the zip of a finished dry run.
-4. Builds the zip with `scripts/deploy-package.sh`, unpacks it, and starts the server from it on this PC. CI does this step too, on Linux.
-5. Repeats the first check, so nothing is uploaded if the checkout or `main` has moved. Then it uploads the zip and waits for `https://didsheeat.scm.azurewebsites.net/api/deployments` to report status 4, which is success.
-6. Waits for https://didsheeat.com to show the new build in its `<meta name="build">` tag, which is the commit and the time it was packaged, then checks `/api/health` and that the direct address still answers 403.
+**What is uploaded is built from the commit that `refs/heads/main` of `https://github.com/kindyj/didsheeat.git` is at.** The script fetches that commit from that address into a new temporary folder and builds only there. The checkout it is run from supplies the script and nothing else: its branch, its files, its commits and its `origin` play no part. Git runs without the settings of the shell, the user or the PC.
+
+1. Fetches the commit and prints its id, date and subject. Refuses if its own file differs from `scripts/deploy.sh` in that commit.
+2. Reads the subscription `az` is signed in to and names it in every later `az` call. Refuses unless the web app `didsheeat` there has the address `didsheeat.azurewebsites.net` and serves `didsheeat.com`.
+3. Refuses while the five-minute average `MemoryPercentage` of the web app's plan is 85% or more, a setting above is wrong, the web app has a startup command, or the direct address does not answer 403.
+4. In the temporary folder: `npm ci`, then the four checks, the last of which builds the website for the zip. Fails if a committed file has changed or a new file is not ignored. The folder is deleted when the script ends, except the zip of a finished dry run.
+5. Builds the zip with `scripts/deploy-package.sh`, unpacks it, and starts the server from it on this PC. CI does this step too, on Linux.
+6. Fetches `main` from GitHub again and refuses if it is no longer at that commit. Then it uploads the zip and waits for `https://didsheeat.scm.azurewebsites.net/api/deployments` to report status 4, which is success.
+7. Waits for https://didsheeat.com to show the new build in its `<meta name="build">` tag, which is the commit and the time it was packaged, then checks `/api/health` and that the direct address still answers 403.
 
 **Do not deploy within 5 minutes of changing a setting.** The change restarts the app and its deploy service, which cuts off a deploy sent meanwhile.
 

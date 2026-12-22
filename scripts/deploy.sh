@@ -1,33 +1,48 @@
 #!/usr/bin/env bash
-# Deploys the commit at the tip of main to https://didsheeat.com. Every deploy
-# needs the owner's approval first. Read docs/hosting.md before running it.
-#   bash scripts/deploy.sh             from Git Bash, at the repository's root
-#   bash scripts/deploy.sh --dry-run   everything except the upload
+# Deploys the commit at the tip of main on GitHub to https://didsheeat.com. Every
+# deploy needs the owner's approval first. Read docs/hosting.md before running it.
+#   bash scripts/deploy.sh                      from Git Bash
+#   bash scripts/deploy.sh --dry-run            everything except the upload
+#   bash scripts/deploy.sh --dry-run <branch>   the same, for another branch on GitHub
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # keeps Git Bash from rewriting az arguments that start with /
 
+# The code comes from this address and nowhere else. Git runs without the settings of
+# this shell, this user or this PC, and with every object as GitHub sent it.
+REPOSITORY="https://github.com/kindyj/didsheeat.git"
+for name in $(compgen -e); do
+  case "$name" in GIT_*) unset "$name" ;; esac
+done
+export GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0
+
 GROUP=didsheeat
 APP=didsheeat
-PLAN_GROUP=Database
-PLAN=asp-certdrill
 MEMORY_LIMIT=85
-SITE="https://didsheeat.com"
-DIRECT="https://$APP.azurewebsites.net"
+DOMAIN=didsheeat.com
+SITE="https://$DOMAIN"
+DIRECT_HOST="$APP.azurewebsites.net"
+DIRECT="https://$DIRECT_HOST"
 DEPLOYMENTS="https://$APP.scm.azurewebsites.net/api/deployments"
 # How long to wait after the upload. The tests shorten these.
 RECORD_WAIT_SECS="${DEPLOY_RECORD_WAIT_SECS:-600}"
 SITE_WAIT_SECS="${DEPLOY_SITE_WAIT_SECS:-300}"
 
+usage() {
+  echo "Usage: bash scripts/deploy.sh [--dry-run [branch]]" >&2
+  exit 2
+}
 dry_run=false
+branch=main
 case "${1:-}" in
   "") ;;
-  --dry-run) dry_run=true ;;
-  *)
-    echo "Usage: bash scripts/deploy.sh [--dry-run]" >&2
-    exit 2
+  --dry-run)
+    [ $# -le 2 ] || usage
+    dry_run=true
+    branch="${2:-main}"
     ;;
+  *) usage ;;
 esac
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+this_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
 # The temporary folder. A dry run that finishes keeps the zip in it.
 work=""
@@ -69,7 +84,17 @@ refuse() {
 }
 
 # az ends its lines with a carriage return on Windows.
-azure() { az "$@" --only-show-errors --output tsv | tr -d '\r'; }
+subscription=""
+azure() {
+  az "$@" --subscription "$subscription" --only-show-errors --output tsv | tr -d '\r'
+}
+
+webapp() { azure webapp show -g "$GROUP" -n "$APP" --query "$1"; }
+
+# Counts the settings that match, so a value never leaves Azure's answer.
+settings_matching() {
+  azure webapp config appsettings list -g "$GROUP" -n "$APP" --query "length([?$1])"
+}
 
 # One setting, compared here and never printed. Only for settings that are not secret.
 setting() {
@@ -82,47 +107,64 @@ newest_deployment() {
   azure rest --url "$DEPLOYMENTS" --resource "https://management.azure.com/" --query "$1"
 }
 
-# Sets `commit` the first time. After that the checkout must still be at it.
-commit=""
-check_code() {
-  local branch changes head
-  # Refs are named in full: a tag called main would otherwise be taken for the branch.
-  branch="$(git symbolic-ref --quiet HEAD)" || branch="none"
-  changes="$(git status --porcelain)"
-  head="$(git rev-parse HEAD)"
-  git fetch --quiet origin refs/heads/main || fail "could not read main on GitHub."
-  commit="${commit:-$head}"
-  [ "$branch" = refs/heads/main ] || refuse "not on main. Only reviewed, merged code is deployed."
-  [ -z "$changes" ] || refuse "there are uncommitted changes."
-  [ "$head" = "$commit" ] || refuse "the checkout moved from $commit to $head during the deploy."
-  [ "$(git rev-parse FETCH_HEAD)" = "$commit" ] ||
-    refuse "$commit is not the same commit as main on GitHub."
+# The git repository and the files of the commit, both inside the temporary folder.
+fresh() {
+  git --git-dir="$work/repository" --work-tree="$work/source" \
+    -c core.attributesFile="$work/empty" -c core.excludesFile="$work/empty" "$@"
 }
 
-# Whether the exported files are still what the commit holds.
+# Prints the commit the branch is at on GitHub now. The ref is named in full, so
+# nothing else called main can be taken for the branch.
+commit_on_github() {
+  fresh fetch --quiet --depth=1 "$REPOSITORY" "refs/heads/$branch" || return 1
+  fresh rev-parse --verify --quiet 'FETCH_HEAD^{commit}'
+}
+
+# Whether the files are still exactly what the commit holds, ignored files aside.
 source_is_unchanged() {
-  GIT_INDEX_FILE="$work/index" git read-tree "$commit" &&
-    GIT_INDEX_FILE="$work/index" git --work-tree="$work/source" diff --quiet "$commit" --
+  local changes
+  changes="$(fresh status --porcelain)" || return 1
+  [ -z "$changes" ]
 }
 
 # All of it is in a function so that bash has read the whole file before the first
-# step: switching branch part way cannot change the script that is running.
+# step: a change to this file part way cannot change the script that is running.
 main() {
-  step "The code"
-  check_code
-  echo "Commit $commit"
+  work="$(mktemp -d)"
+  if command -v cygpath >/dev/null; then work="$(cygpath -m "$work")"; fi
+  mkdir "$work/source" "$work/package"
+  : >"$work/empty"
+  export GIT_CONFIG_GLOBAL="$work/empty"
+
+  step "The code, from GitHub"
+  git init --quiet --bare --template= "$work/repository"
+  commit="$(commit_on_github)" || fail "could not read $branch from $REPOSITORY."
+  fresh checkout --quiet --detach "$commit"
+  fresh log -1 --format='Commit %H%n%cd  %s' --date=iso-local "$commit"
+  [ "$branch" = main ] || refuse "$branch is not main. Only reviewed, merged code is deployed."
+  cmp -s "$this_script" "$work/source/scripts/deploy.sh" ||
+    refuse "this copy of scripts/deploy.sh is not the one in that commit. Update the checkout."
+
+  step "The Azure account"
+  subscription="$(az account show --query id --only-show-errors --output tsv | tr -d '\r')"
+  [ -n "$subscription" ] || fail "az is not signed in."
+  identity="$(webapp "join(' ', [defaultHostName, to_string(contains(hostNames, '$DOMAIN'))])")"
+  [ "$identity" = "$DIRECT_HOST true" ] ||
+    refuse "the web app $APP in this subscription is not the one that serves $DOMAIN."
+  echo "Checked"
 
   step "The shared plan's memory"
-  plan_id="$(azure appservice plan show -g "$PLAN_GROUP" -n "$PLAN" --query id)"
+  plan_id="$(webapp appServicePlanId)"
+  plan="${plan_id##*/}"
   memory="$(azure monitor metrics list --resource "$plan_id" --metric MemoryPercentage \
     --interval PT5M --aggregation Average \
     --query "value[0].timeseries[0].data[?average!=null] | [-1].average")"
   if ! [[ "$memory" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
-    refuse "could not read the memory use of $PLAN."
+    refuse "could not read the memory use of $plan."
   elif awk -v used="$memory" -v limit="$MEMORY_LIMIT" 'BEGIN { exit !(used >= limit) }'; then
-    refuse "$PLAN is using $memory% of its memory; the limit for a deploy is $MEMORY_LIMIT%."
+    refuse "$plan is using $memory% of its memory; the limit for a deploy is $MEMORY_LIMIT%."
   else
-    echo "$PLAN: $memory% over five minutes (limit $MEMORY_LIMIT%)"
+    echo "$plan: $memory% over five minutes (limit $MEMORY_LIMIT%)"
   fi
 
   step "The host's settings"
@@ -134,6 +176,9 @@ main() {
     refuse "DATABASE_PATH must be /home/data/didsheeat.db."
   [ "$(setting SCM_DO_BUILD_DURING_DEPLOYMENT)" = false ] ||
     refuse "SCM_DO_BUILD_DURING_DEPLOYMENT must be false. The zip is already built."
+  [ "$(setting PUBLIC_URL)" = "$SITE" ] || refuse "PUBLIC_URL must be $SITE."
+  [ "$(settings_matching "name=='VISITOR_HEADER' && value!=''")" = 1 ] ||
+    refuse "VISITOR_HEADER must be set."
   startup="$(azure webapp config show -g "$GROUP" -n "$APP" --query appCommandLine)" ||
     fail "could not read the web app's startup command."
   [ -z "$startup" ] ||
@@ -141,11 +186,7 @@ main() {
   [ "$(status_of "$DIRECT/")" = 403 ] || refuse "$DIRECT did not answer 403."
   echo "Checked"
 
-  step "Checks, on a fresh copy of the commit"
-  work="$(mktemp -d)"
-  if command -v cygpath >/dev/null; then work="$(cygpath -m "$work")"; fi
-  mkdir "$work/source" "$work/package"
-  git archive --format=tar "$commit" | tar -x -C "$work/source"
+  step "Checks, on the files of that commit"
   (
     cd "$work/source"
     npm ci --no-audit --no-fund
@@ -162,8 +203,9 @@ main() {
   build_id="$(cat "$work/package/build-id")"
   [[ "$build_id" == "$commit"-* ]] || fail "the package is build $build_id, not commit $commit."
 
-  step "The code again, just before the upload"
-  check_code
+  step "GitHub again, just before the upload"
+  [ "$(commit_on_github)" = "$commit" ] ||
+    refuse "$branch on GitHub is no longer at $commit, or could not be read."
 
   if $dry_run; then
     mv "$work/package/app.zip" "$work/app.zip"
@@ -176,7 +218,8 @@ main() {
 
   step "Upload"
   before="$(newest_deployment '[0].id')"
-  az webapp deploy -g "$GROUP" -n "$APP" --src-path "$work/package/app.zip" --type zip --clean true \
+  az webapp deploy --subscription "$subscription" -g "$GROUP" -n "$APP" \
+    --src-path "$work/package/app.zip" --type zip --clean true \
     --async true --track-status false --only-show-errors --output none
 
   step "Azure's record of the deploy"

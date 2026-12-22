@@ -1,5 +1,5 @@
-// Runs scripts/deploy.sh in a scratch clone with stand-ins for az, npm, curl, sleep and
-// the packaging script. Nothing here can reach the host.
+// Runs scripts/deploy.sh from a scratch clone with stand-ins for az, npm, curl, sleep, git
+// and the packaging script. Nothing here can reach the host or GitHub.
 import { execFileSync, spawn } from 'node:child_process';
 import {
   copyFileSync,
@@ -15,25 +15,56 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const repository_root = join(import.meta.dirname, '..');
+// A scratch folder carries the number of the test process that made it.
+const SCRATCH_PREFIX = 'deploy-test-';
+
+function isRunning(process_id) {
+  try {
+    process.kill(process_id, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+// A test run that was stopped leaves its folders behind.
+for (const name of readdirSync(tmpdir())) {
+  const [, process_id] = new RegExp(`^${SCRATCH_PREFIX}(\\d+)-`).exec(name) ?? [];
+  if (process_id !== undefined && !isRunning(Number(process_id))) {
+    rmSync(join(tmpdir(), name), { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+/** A folder for one test, deleted when the test ends. */
+export function scratchFolder(t) {
+  const folder = mkdtempSync(join(tmpdir(), `${SCRATCH_PREFIX}${process.pid}-`));
+  t.after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
+  return folder;
+}
 
 // Writes what it packaged where the test can read it, with the build id beside it.
 const PACKAGE_SCRIPT = `set -euo pipefail
 cd "$(dirname "$0")/.."
 printf '%s-new' "\${PACKAGED_COMMIT:-$1}" >"$2/build-id"
 printf '%s-new %s' "$1" "$(cat content.txt)" >"$2/app.zip"
-cd "$CHECKOUT" && eval "\${AFTER_PACKAGING:-}"
+eval "\${AFTER_PACKAGING:-}"
 `;
 
 // Each variable a test may set is read here, with the healthy answer as its default.
 const STAND_INS = {
   az: `[ -z "\${SIGNED_OUT:-}" ] || exit 1
+echo "$*" >>"$STATE/az-calls"
 case "$*" in
-  *"appservice plan show"*) echo plan ;;
+  *"account show"*) echo "\${SUBSCRIPTION-subscription-1}" ;;
+  *appServicePlanId*) echo /plans/plan-1 ;;
+  *"webapp show"*) echo "\${WEB_APP-didsheeat.azurewebsites.net true}" ;;
   *"monitor metrics"*) echo "\${MEMORY-50.0}" ;;
   *"name=='HOST'"*) echo "\${HOST_SETTING-0.0.0.0}" ;;
   *"name=='DATA_DIR'"*) echo "\${DATA_DIR_SETTING-/home/data}" ;;
   *"name=='DATABASE_PATH'"*) echo "\${DATABASE_PATH_SETTING-/home/data/didsheeat.db}" ;;
   *"name=='SCM_DO_BUILD_DURING_DEPLOYMENT'"*) echo "\${BUILD_SETTING-false}" ;;
+  *"name=='PUBLIC_URL'"*) echo "\${PUBLIC_URL_SETTING-https://didsheeat.com}" ;;
+  *"name=='VISITOR_HEADER' && value!=''"*) echo "\${VISITOR_HEADERS-1}" ;;
   *"config show"*) [ -z "\${CONFIG_SHOW_FAILS:-}" ] && echo "\${STARTUP_COMMAND:-}" ;;
   *"webapp deploy"*)
     [ -z "\${UPLOAD_FAILS:-}" ] || exit 1
@@ -60,14 +91,19 @@ esac`,
   *) exit 1 ;;
 esac`,
   // DURING_TESTS runs in the checkout, with the folder under test in $EXPORTED.
-  npm: `if [ "$1" = test ] && [ -n "\${DURING_TESTS:-}" ]; then
+  npm: `echo "$*\${EXPO_PUBLIC_API_URL:+ with a developer address}" >>"$STATE/npm-calls"
+if [ "$1" = test ] && [ -n "\${DURING_TESTS:-}" ]; then
   EXPORTED="$PWD"
   cd "$CHECKOUT" && eval "$DURING_TESTS"
 fi`,
   sleep: ':',
+  // Stands a scratch repository in for the one on GitHub, and notes what git was given.
+  git: `echo "$*" >>"$STATE/git-calls"
+env | grep '^GIT_' >>"$STATE/git-environment"
+exec "$REAL_GIT" -c "url.$GITHUB.insteadOf=https://github.com/kindyj/didsheeat.git" "$@"`,
 };
 
-function findBash() {
+export function findBash() {
   if (process.platform !== 'win32') return 'bash';
   // Plain "bash" may be Windows' Linux subsystem. Git's own is beside git.
   const git_core = execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim();
@@ -75,10 +111,10 @@ function findBash() {
 }
 
 const bash = findBash();
-const forBash = (path) => path.replaceAll('\\', '/');
+export const forBash = (path) => path.replaceAll('\\', '/');
 
 /** Runs a program without blocking, so that several tests can wait at once. */
-function run(program, args, options) {
+export function run(program, args, options) {
   return new Promise((resolve, reject) => {
     const child = spawn(program, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
@@ -89,10 +125,12 @@ function run(program, args, options) {
   });
 }
 
-/** A clone whose `main` matches its origin, and a branch `unreviewed` one commit ahead. */
+/**
+ * A clone, and the repository standing in for GitHub's: `main` at one commit and the
+ * branch `unreviewed` one commit ahead, in both.
+ */
 export async function scratchClone(t) {
-  const folder = mkdtempSync(join(tmpdir(), 'deploy-test-'));
-  t.after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
+  const folder = scratchFolder(t);
   const checkout = join(folder, 'checkout');
   const state = join(folder, 'state');
   const stand_ins = join(folder, 'bin');
@@ -117,6 +155,7 @@ export async function scratchClone(t) {
     STAND_INS: forBash(stand_ins),
     STATE: forBash(state),
     CHECKOUT: forBash(checkout),
+    GITHUB: forBash(join(folder, 'origin.git')),
     TMPDIR: forBash(temporary),
   };
 
@@ -143,12 +182,13 @@ export async function scratchClone(t) {
     git checkout -q main
     git init -q --bare ../origin.git
     git remote add origin ../origin.git
-    git push -q origin main
+    git push -q origin main unreviewed
     git rev-parse HEAD`);
 
   /** Runs the deploy script. `settings` are the variables the stand-ins read. */
   const deploy = (settings = {}, args = []) => {
-    const script = 'PATH="$(cd "$STAND_INS" && pwd):$PATH" exec bash scripts/deploy.sh "$@"';
+    const script =
+      'REAL_GIT="$(command -v git)" PATH="$(cd "$STAND_INS" && pwd):$PATH" exec bash scripts/deploy.sh "$@"';
     return run(bash, ['-c', script, 'bash', ...args], {
       cwd: checkout,
       env: { ...env, OLD_BUILD: `${commit}-old`, ...settings },
@@ -164,6 +204,8 @@ export async function scratchClone(t) {
     deploy,
     /** What reached the host's stand-in, or undefined when nothing did. */
     uploaded: () => readState('uploaded'),
+    /** The lines a stand-in noted: `az-calls`, `npm-calls`, `git-calls` or `git-environment`. */
+    noted: (name) => readState(name)?.trim().split('\n') ?? [],
     pageReads: () => readState('page-reads')?.trim().split('\n').length,
     /** What the script left in the system's temporary folder. */
     leftovers: () =>
