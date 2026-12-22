@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 
 import { addCaregiver, mailedToken, type TestCaregiver } from '../testing/caregivers.ts';
+import {
+  addBaby,
+  bottleFeeding,
+  breastFeeding,
+  breastTimer,
+  TEST_BABY,
+  TEST_NOW_MS,
+} from '../testing/entries.ts';
 import { householdTables } from '../testing/schema-walk.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
@@ -15,6 +23,14 @@ interface Neighbours {
   bob: TestCaregiver;
 }
 
+/** The ids the seeds give, by the name a path in ROUTES calls them. */
+const SEEDED_IDS = {
+  baby_id: 'aaaaaaaa-1111-4111-8111-111111111111',
+  feeding_id: 'aaaaaaaa-2222-4222-8222-222222222222',
+  breast_timer_id: 'aaaaaaaa-3333-4333-8333-333333333333',
+};
+const LATER_MS = TEST_NOW_MS + 1000;
+
 /** Puts at least one row of the neighbours' into a table. */
 const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
   households: async ({ ada }) => ada.household_id,
@@ -24,6 +40,11 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
     server.api('POST', '/password-reset', { body: { email: ada.email } }),
   invitations: ({ ada }) =>
     ada.api('POST', '/household/invitations', { email: 'invited@example.test' }),
+  babies: ({ ada }) => addBaby(ada, SEEDED_IDS.baby_id),
+  feedings: ({ ada }) =>
+    ada.api('PUT', `/feedings/${SEEDED_IDS.feeding_id}`, breastFeeding(SEEDED_IDS.baby_id)),
+  breast_timers: ({ ada }) =>
+    ada.api('PUT', `/breast-timers/${SEEDED_IDS.breast_timer_id}`, breastTimer(SEEDED_IDS.baby_id)),
 };
 
 interface RouteCase {
@@ -61,10 +82,49 @@ const ROUTES: RouteCase[] = [
     }),
     status: 403,
   },
+  { method: 'GET', path: '/babies', status: 200 },
+  {
+    // Eve gets a baby of her own with that id. The neighbours' is not touched.
+    method: 'PUT',
+    path: '/babies/:baby_id',
+    body: () => ({ name: 'Another Baby', date_of_birth: null, updated_at_ms: LATER_MS }),
+    status: 200,
+  },
+  {
+    method: 'GET',
+    path: '/feedings?baby_id=:baby_id&from_ms=0&until_ms=9000000000000',
+    status: 404,
+  },
+  { method: 'GET', path: '/feedings/changes?since=0', status: 200 },
+  {
+    method: 'PUT',
+    path: '/feedings/:feeding_id',
+    body: () => bottleFeeding(SEEDED_IDS.baby_id, LATER_MS),
+    status: 404,
+  },
+  {
+    method: 'DELETE',
+    path: `/feedings/:feeding_id?updated_at_ms=${LATER_MS}`,
+    status: 404,
+  },
+  { method: 'GET', path: '/breast-timers', status: 200 },
+  {
+    method: 'PUT',
+    path: '/breast-timers/:breast_timer_id',
+    body: () => ({ ...breastTimer(SEEDED_IDS.baby_id), side: 'right', updated_at_ms: LATER_MS }),
+    status: 404,
+  },
+  {
+    method: 'PUT',
+    path: '/breast-timers/:breast_timer_id/stop',
+    body: () => ({ stopped_at_ms: LATER_MS }),
+    status: 404,
+  },
 ];
 
-async function startNeighbours(): Promise<Neighbours> {
+async function startNeighbours(t: TestContext): Promise<Neighbours> {
   const server = await startTestServer();
+  t.after(server.stop);
   const ada = addCaregiver(server, 'ada@example.test');
   const bob = addCaregiver(server, 'bob@example.test', ada.household_id);
   const neighbours = { server, ada, bob };
@@ -94,8 +154,7 @@ function rowsOf({ database }: TestServer, household_id: string) {
 }
 
 test('the neighbours have a row in every table that holds household data', async (t) => {
-  const { server, ada } = await startNeighbours();
-  t.after(server.stop);
+  const { server, ada } = await startNeighbours(t);
   for (const [table, rows] of Object.entries(rowsOf(server, ada.household_id))) {
     assert.ok(rows.length > 0, `add ${table} to SEEDS`);
   }
@@ -103,11 +162,11 @@ test('the neighbours have a row in every table that holds household data', async
 
 for (const { method, path, body, status } of ROUTES) {
   test(`${method} ${path}: one household cannot read or change another's`, async (t) => {
-    const neighbours = await startNeighbours();
+    const neighbours = await startNeighbours(t);
     const { server, ada, bob } = neighbours;
-    t.after(server.stop);
     const eve = addCaregiver(server, 'eve@example.test');
-    const target = path.replace(':bob_id', bob.id);
+    const ids = Object.entries({ ...SEEDED_IDS, bob_id: bob.id });
+    const target = ids.reduce((filled, [name, id]) => filled.replace(`:${name}`, id), path);
     const before = rowsOf(server, ada.household_id);
 
     const unsigned = await server.api(method, target, { body: body?.(neighbours) });
@@ -116,7 +175,8 @@ for (const { method, path, body, status } of ROUTES) {
 
     assert.equal(response.status, status);
     const reply = await response.text();
-    for (const secret of [ada.household_id, ada.id, ada.email, bob.id, bob.email]) {
+    const recorded = [TEST_BABY.name, 'a breast note', SEEDED_IDS.feeding_id];
+    for (const secret of [ada.household_id, ada.id, ada.email, bob.id, bob.email, ...recorded]) {
       assert.ok(!reply.includes(secret), reply);
     }
     assert.deepEqual(rowsOf(server, ada.household_id), before);

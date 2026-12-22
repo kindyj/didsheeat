@@ -1,0 +1,95 @@
+import {
+  breastTimerStopSchema,
+  breastTimerWriteSchema,
+  entryChangesQuerySchema,
+  entryDeletionQuerySchema,
+  entryRangeQuerySchema,
+  feedingWriteSchema,
+  idPathSchema,
+  type BreastTimerList,
+  type FeedingList,
+} from '@didsheeat/shared';
+import { Router } from 'express';
+
+import { signedIn } from '../auth/index.ts';
+import { checkChangeTime } from '../change-time.ts';
+import type { Ports } from '../ports/index.ts';
+import { parseAddress, parseBody, ReplyError } from '../reply-error.ts';
+import { listBreastTimers, saveBreastTimer, stopBreastTimer } from './breast-timers.ts';
+import { deleteFeeding, listFeedingChanges, listFeedings, saveFeeding } from './feedings.ts';
+
+export function feedingRoutes(ports: Pick<Ports, 'database' | 'clock'>): Router {
+  const { database, clock } = ports;
+  const router = Router();
+
+  router.get(
+    '/feedings',
+    signedIn(ports, ({ household_id }, request, response) => {
+      const range = parseAddress(entryRangeQuerySchema, request.query);
+      const reply: FeedingList = { feedings: listFeedings(database, household_id, range) };
+      response.json(reply);
+    }),
+  );
+
+  router.get(
+    '/feedings/changes',
+    signedIn(ports, ({ household_id }, request, response) => {
+      const { since } = parseAddress(entryChangesQuerySchema, request.query);
+      response.json(listFeedingChanges(database, household_id, since));
+    }),
+  );
+
+  router.put(
+    '/feedings/:id',
+    signedIn(ports, (caregiver, request, response) => {
+      const { id } = parseAddress(idPathSchema, request.params);
+      const feeding = parseBody(feedingWriteSchema, request.body);
+      checkChangeTime(clock, feeding.updated_at_ms);
+      response.json(database.transaction(() => saveFeeding(database, caregiver, id, feeding)));
+    }),
+  );
+
+  router.delete(
+    '/feedings/:id',
+    signedIn(ports, ({ household_id }, request, response) => {
+      const { id } = parseAddress(idPathSchema, request.params);
+      const { updated_at_ms } = parseAddress(entryDeletionQuerySchema, request.query);
+      checkChangeTime(clock, updated_at_ms);
+      const feeding = deleteFeeding(database, household_id, { id, updated_at_ms });
+      if (!feeding) throw new ReplyError(404, 'That feeding is not in your household.');
+      response.json(feeding);
+    }),
+  );
+
+  router.get(
+    '/breast-timers',
+    signedIn(ports, ({ household_id }, _request, response) => {
+      const reply: BreastTimerList = { breast_timers: listBreastTimers(database, household_id) };
+      response.json(reply);
+    }),
+  );
+
+  router.put(
+    '/breast-timers/:id',
+    signedIn(ports, ({ household_id }, request, response) => {
+      const { id } = parseAddress(idPathSchema, request.params);
+      const timer = parseBody(breastTimerWriteSchema, request.body);
+      checkChangeTime(clock, timer.updated_at_ms);
+      response.json(saveBreastTimer(database, household_id, id, timer));
+    }),
+  );
+
+  router.put(
+    '/breast-timers/:id/stop',
+    signedIn(ports, (caregiver, request, response) => {
+      const { id } = parseAddress(idPathSchema, request.params);
+      const { stopped_at_ms } = parseBody(breastTimerStopSchema, request.body);
+      checkChangeTime(clock, stopped_at_ms);
+      const feeding = stopBreastTimer(database, caregiver, { id, stopped_at_ms });
+      if (!feeding) throw new ReplyError(404, 'That timer is not in your household.');
+      response.json(feeding);
+    }),
+  );
+
+  return router;
+}

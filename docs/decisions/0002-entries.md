@@ -1,0 +1,20 @@
+# How entries are stored, edited and deleted
+
+Feedings are the first kind of entry. Diapers, pumpings and weigh-ins follow the same rules.
+
+## Decided by Josh (2026-12-22)
+
+- **An entry outlives the account that logged it.** When a caregiver deletes their account and others remain, their entries stay with the household and the author is blanked.
+- **Deleting an entry erases its contents at once and keeps only a marker.** There is no undo.
+- **A bottle holds breast milk, formula or fortified breast milk,** and one with breast milk in it can be marked from the freezer.
+
+## How that is built
+
+- **Every write is a `PUT` or `DELETE` to an id made on the device,** and carries `updated_at_ms` from the device. The newest change is kept, and an equal one changes nothing. The answer is always what the server now holds, so a device whose change lost learns the winner from the reply.
+- **Deletion is final.** It wins over an edit made in the same millisecond, and no later edit brings the entry back. A deletion older than the last edit loses, like any older change.
+- **A change dated more than a day ahead is refused,** because it would block every later change until that date.
+- **A write names every field, with null for none.** A field left out would otherwise erase what was there without anyone noticing.
+- **Ids are unique within a household,** so the primary key is `(household_id, id)`, and an entry's reference to its baby includes the household.
+- **Catching up goes by `change_number`, not by time.** The server numbers each change in a household as it arrives. An entry made offline arrives with an old `updated_at_ms`, which a cursor made of times would skip.
+- **A running breast timer is not an entry.** It is a row of its own, with no marker. Stopping it writes the feeding under the timer's id and deletes the timer in one transaction, so stopping twice leaves one feeding and a late start is refused.
+- **The kinds of a feeding are listed in `shared/`, not in a `CHECK`,** which SQLite cannot change without rebuilding the table.

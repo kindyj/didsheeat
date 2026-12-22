@@ -52,8 +52,72 @@ const ACCOUNTS_AND_HOUSEHOLDS = `
   CREATE INDEX invitations_by_email ON invitations (email);
 `;
 
+/**
+ * A device makes these ids, so one is unique only within its household, and a row can refer only to
+ * a baby of the same household. The kinds of a feeding have no CHECK: SQLite cannot change one
+ * without rebuilding the table, and the schemas in `shared/` hold the list.
+ */
+const BABIES_AND_FEEDINGS = `
+  CREATE TABLE babies (
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    date_of_birth TEXT,
+    created_at_ms INTEGER NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (household_id, id)
+  ) STRICT;
+
+  CREATE TABLE feedings (
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    baby_id TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    change_number INTEGER NOT NULL,
+    is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+    caregiver_id TEXT REFERENCES caregivers (id) ON DELETE SET NULL,
+    occurred_at_ms INTEGER,
+    utc_offset_mins INTEGER,
+    note TEXT,
+    method TEXT,
+    side TEXT,
+    duration_secs INTEGER,
+    contents TEXT,
+    volume_ml INTEGER,
+    is_from_freezer INTEGER CHECK (is_from_freezer IN (0, 1)),
+    PRIMARY KEY (household_id, id),
+    FOREIGN KEY (household_id, baby_id) REFERENCES babies (household_id, id) ON DELETE CASCADE,
+    CHECK (
+      CASE is_deleted
+        WHEN 0 THEN
+          occurred_at_ms IS NOT NULL AND utc_offset_mins IS NOT NULL AND method IS NOT NULL
+        ELSE
+          COALESCE(caregiver_id, occurred_at_ms, utc_offset_mins, note, method, side,
+                   duration_secs, contents, volume_ml, is_from_freezer) IS NULL
+      END
+    )
+  ) STRICT;
+  CREATE INDEX feedings_by_baby ON feedings (household_id, baby_id, occurred_at_ms);
+  CREATE UNIQUE INDEX feedings_by_change ON feedings (household_id, change_number);
+  CREATE INDEX feedings_by_caregiver ON feedings (caregiver_id);
+
+  CREATE TABLE breast_timers (
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    baby_id TEXT NOT NULL,
+    side TEXT NOT NULL,
+    has_switched_side INTEGER NOT NULL CHECK (has_switched_side IN (0, 1)),
+    started_at_ms INTEGER NOT NULL,
+    utc_offset_mins INTEGER NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (household_id, id),
+    FOREIGN KEY (household_id, baby_id) REFERENCES babies (household_id, id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX breast_timers_by_baby ON breast_timers (household_id, baby_id);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
-export const MIGRATIONS = [ACCOUNTS_AND_HOUSEHOLDS];
+export const MIGRATIONS = [ACCOUNTS_AND_HOUSEHOLDS, BABIES_AND_FEEDINGS];
 
 const versionRowSchema = z.object({ user_version: z.int() });
 

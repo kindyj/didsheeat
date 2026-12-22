@@ -8,6 +8,8 @@ declare module 'express' {
     readonly body: unknown;
     /** A `:name` in the path gives a string, a `*name` an array of its segments. */
     readonly params: Record<string, string | string[]>;
+    /** What follows the `?`. A name given twice has an array of its values. */
+    readonly query: Record<string, string | string[] | undefined>;
     readonly socket: { readonly remoteAddress?: string | undefined };
     /** The value of a header, by its name in any case. */
     get(header: string): string | undefined;
@@ -40,6 +42,7 @@ declare module 'express' {
   export interface Router extends RequestHandler {
     get(path: string, ...handlers: RequestHandler[]): this;
     post(path: string, ...handlers: RequestHandler[]): this;
+    put(path: string, ...handlers: RequestHandler[]): this;
     patch(path: string, ...handlers: RequestHandler[]): this;
     delete(path: string, ...handlers: RequestHandler[]): this;
     use(...handlers: (RequestHandler | ErrorRequestHandler)[]): this;
