@@ -32,6 +32,11 @@ export function TextInput(props: TextInputProps) {
   return <WebTextInput {...props} />;
 }
 
+/** Draws nothing: react-native-web fetches a picture through the browser's `Image`. */
+export function Image() {
+  return null;
+}
+
 export const AppState = {
   currentState: 'active' as AppStateStatus,
   addEventListener(_event: 'change', listener: (state: AppStateStatus) => void) {

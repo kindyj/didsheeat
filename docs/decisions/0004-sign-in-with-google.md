@@ -1,6 +1,6 @@
 # Signing in with Google
 
-Issue #39. The website has it first. This file covers the server; the button and the return page are a later change.
+Issue #39. The website has it first.
 
 ## Decided by Josh (2026-12-22)
 
@@ -30,6 +30,15 @@ The authorization code flow, with PKCE, a nonce and the client secret, per [1], 
 - **Signing in with a password and with Google spend one allowance** of attempts for each network.
 - **It is off until `GOOGLE_CLIENT_ID` is set:** the route then answers 404. See `docs/hosting.md`.
 
+## The website's half
+
+- **The website asks the server for the client id:** `GET /api/sign-in/google` answers it, or null while this is off, and the button is then not shown. So one setting turns both halves on, and no build holds the id. The answer is public and costs no query, so it has no attempt limit.
+- **`client/src/browser/` is the port for the browser:** random bytes, SHA-256, the tab's storage, the address, and leaving for another site. The iPhone app has none, so it has no button.
+- **The return page takes the query out of the address before anything else,** whether or not it goes on. It does so in the browser, and in the router, which holds a copy and writes addresses from it.
+- **The three secrets of a trip are removed as they are read,** so they serve once at most, however the trip ends.
+- **The return page is served with `Referrer-Policy: no-referrer`,** so no request it makes names its address, per [1] and RFC 9700, section 4.2.4 [3].
+- **The button follows Google's branding guidelines [8]** with Google's own logo file, unchanged, served by us as `client/public/google-g.png`. Its words are in the device's font and not Google Sans, which would be one more file for everybody to load.
+
 ## Where this is narrower than the decision
 
 - **An existing account is joined only when Google runs the mailbox:** an address ending in `@gmail.com`, or an id token with `hd`, per [5]. For any other address that already has an account the answer is 409, asking for the password. Such an address can still start a new account with Google.
@@ -44,3 +53,4 @@ The authorization code flow, with PKCE, a nonce and the client secret, per [1], 
 - [5] https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
 - [6] https://developers.google.com/identity/siwg/best-practices
 - [7] Sudhodanan and Paverd, 2022, section 6.2: https://arxiv.org/abs/2205.10174
+- [8] https://developers.google.com/identity/branding-guidelines, whose logo file is https://developers.google.com/static/identity/images/g-logo.png

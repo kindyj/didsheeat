@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { createApi, type Api } from '@/api';
 import { createSession, type Session, type SessionStatus } from '@/auth/session';
 import { createSignOuts, type SignOuts } from '@/auth/sign-outs';
+import { browserFor, type Browser } from '@/browser';
 import { systemDevice, type Device } from '@/device';
 import { createKeptChoice, storageFor, type KeptChoice, type TextStorage } from '@/storage';
 import { readThemeName, type ThemeName } from '@/theme/palettes';
@@ -14,6 +15,8 @@ export interface Services {
   session: Session;
   sign_outs: SignOuts;
   device: Device;
+  /** The browser the website runs in. The iPhone app has none. */
+  browser: Browser | undefined;
   /** What the caregiver chose on this device. */
   theme_name: KeptChoice<ThemeName>;
   display_units: KeptChoice<DisplayUnits>;
@@ -28,10 +31,16 @@ interface ServicesOptions {
   base_url: string;
   storage: TextStorage;
   device: Device;
+  browser?: Browser | undefined;
   send?: typeof fetch;
 }
 
-export function createServices({ storage, device, ...options }: ServicesOptions): Services {
+export function createServices({
+  storage,
+  device,
+  browser,
+  ...options
+}: ServicesOptions): Services {
   const session = createSession(storage);
   // An answer means the server can be reached, so it is time to send what is waiting.
   const api = createApi({ ...options, session, onAnswer: () => void sign_outs.sendAll() });
@@ -41,6 +50,7 @@ export function createServices({ storage, device, ...options }: ServicesOptions)
     session,
     sign_outs,
     device,
+    browser,
     theme_name: createKeptChoice<ThemeName>({
       storage,
       key: 'theme',
@@ -75,6 +85,7 @@ export const ServicesContext = createContext(
     base_url: process.env.EXPO_PUBLIC_API_URL ?? default_base_url,
     storage: storageFor(Platform.OS),
     device: systemDevice,
+    browser: browserFor(Platform.OS),
   }),
 );
 

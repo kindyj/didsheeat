@@ -54,9 +54,19 @@ test('the code goes to Google with its verifier and the page it was sent back to
   assert.deepEqual(google.grants, [{ code, code_verifier, redirect_uri }]);
 });
 
-test('without Google in the settings there is no such route', async (t) => {
+test('anybody may read the client id, and nothing else of the settings', async (t) => {
+  const { server } = await serverWithGoogle(t);
+  const response = await server.api('GET', '/sign-in/google');
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { client_id: ADAS_CLAIMS.aud });
+});
+
+test('without Google in the settings there is no client id, and no signing in with it', async (t) => {
   const server = await startTestServer();
   t.after(server.stop);
+  const setup = await server.api('GET', '/sign-in/google');
+  assert.equal(setup.status, 200);
+  assert.deepEqual(await setup.json(), { client_id: null });
   const response = await signInWithGoogle(server);
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { error: 'Not found.' });

@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { createSession } from '@/auth';
 import { createServices, loadKept, ServicesContext } from '@/services';
+import type { Browser } from '@/browser';
 import type { TextStorage } from '@/storage';
 import { memoryStorage } from './memory-storage';
 import { app_state_listeners, shown_buttons, shown_inputs } from './react-native';
@@ -26,6 +27,8 @@ interface Opening {
   /** What answers in place of `replies`. */
   server?: Pick<ReturnType<typeof recordedServer>, 'requests' | 'send'>;
   storage?: TextStorage;
+  /** The browser tab, whose address gives the screen its parameters. Without one it is the iPhone app. */
+  browser?: Browser & { address: string };
   /** Leaves loading the session to the screen, as when the app has just been opened. */
   is_app_start?: boolean;
   /** Shows the screen as the router does when a sign-in opens the guard in front of it. */
@@ -43,6 +46,7 @@ export async function openScreen(
     replies = [],
     server = recordedServer(...replies),
     storage = memoryStorage(),
+    browser,
     is_app_start = false,
     is_brought_by_guard = false,
   }: Opening = {},
@@ -53,10 +57,19 @@ export async function openScreen(
   if (token !== undefined) await createSession(storage).start(token);
   const { requests, send } = server;
   const device = stillDevice();
-  const services = createServices({ base_url: 'https://example.test', storage, device, send });
+  const services = createServices({
+    base_url: 'https://example.test',
+    storage,
+    device,
+    browser,
+    send,
+  });
   if (!is_app_start) await loadKept(services);
   router_stub.visited.length = 0;
-  router_stub.setParams(fragment === undefined ? {} : { '#': fragment });
+  router_stub.setParams({
+    ...(browser && Object.fromEntries(new URL(browser.address).searchParams)),
+    ...(fragment !== undefined && { '#': fragment }),
+  });
   router_stub.setFocused(true, is_brought_by_guard);
 
   const container = smallContainer();
@@ -79,6 +92,8 @@ export async function openScreen(
     setFocused: (is_focused: boolean) => settle(() => router_stub.setFocused(is_focused)),
     /** Waits for what was let go, such as a held answer. */
     catchUp: () => settle(() => {}),
+    /** The parameters the router holds now, and would write into the address. */
+    params: () => Object.entries(router_stub.params).filter(([, held]) => held !== undefined),
     /** What follows the `#` in the address now. */
     fragment: () => router_stub.params['#'],
     openFragment: (new_fragment: string) =>
