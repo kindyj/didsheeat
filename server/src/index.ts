@@ -15,7 +15,7 @@ const { host, port, data_dir, database_path, public_url, visitor_header } = pars
 const database = openSqliteDatabase(resolve(repository_root, database_path));
 migrate(database);
 const mail_folder = resolve(repository_root, data_dir, 'outbox-mail');
-console.log('No mail provider is configured. Messages are written to', mail_folder);
+console.log('No mail provider is configured. Messages are written to outbox-mail/ in DATA_DIR.');
 
 const app = createApp({
   ports: { database, clock: systemClock, mail: fileMail(mail_folder, systemClock) },

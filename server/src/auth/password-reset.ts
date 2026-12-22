@@ -38,7 +38,8 @@ If you did not ask for it, there is nothing to do. Your password has not changed
 /** Sets the password, and signs the caregiver out everywhere. */
 export async function resetPassword(
   { database, clock }: Pick<Ports, 'database' | 'clock'>,
-  { token, password }: { token: string; password: string },
+  token: string,
+  password: string,
 ): Promise<void> {
   const token_hash = hashToken(token);
   // Checked before the slow hash, and again by the write below, since the link works once.

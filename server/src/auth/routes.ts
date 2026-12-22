@@ -81,9 +81,9 @@ export function authRoutes(options: AuthOptions): Router {
   });
 
   router.post('/password-reset/confirm', async (request, response) => {
-    const new_password = parseBody(newPasswordRequestSchema, request.body);
+    const { token, password } = parseBody(newPasswordRequestSchema, request.body);
     countAttempt('password_reset', request);
-    await resetPassword(options, new_password);
+    await resetPassword(options, token, password);
     response.status(204).end();
   });
 
