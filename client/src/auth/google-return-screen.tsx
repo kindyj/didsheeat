@@ -2,9 +2,9 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { RefusedError } from '@/api';
-import { useServices } from '@/services';
+import { useServices, useSessionStatus } from '@/services';
 import { Page, Paragraph, problemWords, TextLink } from '@/ui';
-import { finishTrip, TRIP_NOT_FINISHED } from './google-trip';
+import { finishTrip, RETURN_NOT_VALID, TRIP_NOT_FINISHED } from './google-trip';
 
 interface Failure {
   words: string;
@@ -15,6 +15,7 @@ interface Failure {
 /** The page Google sends the browser back to. It signs in at once, or says why it cannot. */
 export function GoogleReturnScreen() {
   const failure = useGoogleReturn();
+  const is_signed_in = useSessionStatus() === 'signed_in';
   if (!failure) {
     return (
       <Page title="Signing in with Google">
@@ -23,13 +24,25 @@ export function GoogleReturnScreen() {
     );
   }
   return (
-    <Page title="You are not signed in yet">
+    <Page title="Signing in with Google did not finish">
       <Paragraph>{failure.words}</Paragraph>
-      <TextLink href="/sign-in">
-        {failure.needs_password ? 'Sign in with your password' : 'Back to signing in'}
-      </TextLink>
-      {failure.needs_password && <TextLink href="/forgot-password">Forgot your password?</TextLink>}
+      {is_signed_in ? (
+        <TextLink href="/">Did She Eat home</TextLink>
+      ) : (
+        <WaysToSignIn {...failure} />
+      )}
     </Page>
+  );
+}
+
+function WaysToSignIn({ needs_password }: Pick<Failure, 'needs_password'>) {
+  return (
+    <>
+      <TextLink href="/sign-in">
+        {needs_password ? 'Sign in with your password' : 'Back to signing in'}
+      </TextLink>
+      {needs_password && <TextLink href="/forgot-password">Forgot your password?</TextLink>}
+    </>
   );
 }
 
@@ -46,7 +59,7 @@ function useGoogleReturn(): Failure | undefined {
 
     async function signIn() {
       if (!browser) {
-        setFailure({ words: TRIP_NOT_FINISHED, needs_password: false });
+        setFailure({ words: RETURN_NOT_VALID, needs_password: false });
         return;
       }
       // Before anything else, so that neither the address nor the history keeps the code.

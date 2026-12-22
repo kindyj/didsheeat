@@ -61,6 +61,11 @@ test('keeps a text for the tab until it is removed', async (context) => {
   assert.equal(texts.size, 0);
 });
 
+test('takes its random bytes from the browser’s own generator', (context) => {
+  standIn(context, 'crypto', { getRandomValues: (bytes: Uint8Array) => bytes.fill(7) });
+  assert.deepEqual(webBrowser.randomBytes(3), new Uint8Array([7, 7, 7]));
+});
+
 test('makes new random bytes each time, and the SHA-256 of a text', async () => {
   const [first, second] = [webBrowser.randomBytes(32), webBrowser.randomBytes(32)];
   assert.equal(first.length, 32);

@@ -12,6 +12,7 @@ const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
 const TRIP = { state: 's'.repeat(43), nonce: 'n'.repeat(43), code_verifier: 'v'.repeat(43) };
 const CODE = '4/a-code+from_Google';
 const NOT_FINISHED = 'Signing in with Google could not be finished. Try again.';
+const NOT_VALID = 'That sign-in link has already been used or is not valid.';
 
 const setup = (client_id: string | null) => Response.json({ client_id });
 const signedIn = () => Response.json({ token: 'token-1', expires_at_ms: 1 });
@@ -75,6 +76,7 @@ for (const { screen, label } of BUTTONS) {
       client_id: CLIENT_ID,
       redirect_uri: `https://example.test${GOOGLE_RETURN_PATH}`,
       code_challenge_method: 'S256',
+      prompt: 'select_account',
     });
 
     const [kept_state, kept_nonce, code_verifier = ''] = first_kept.split(' ');
@@ -102,27 +104,56 @@ async function keptTrip(): Promise<Map<string, string>> {
   return new Map([[key, `${TRIP.state} ${TRIP.nonce} ${TRIP.code_verifier}`]]);
 }
 
+interface Return {
+  replies?: (Response | Error)[];
+  kept?: Map<string, string>;
+  /** Signs the device in first. */
+  token?: string;
+}
+
+// Without `timeStamp`, which React calls to mark the profiler's timeline, not the console.
+const CONSOLE_WRITERS = [
+  ...['log', 'info', 'debug', 'warn', 'error', 'trace', 'assert', 'dir', 'dirxml', 'table'],
+  ...['group', 'groupCollapsed', 'count', 'time', 'timeEnd', 'timeLog'],
+];
+
+/** Runs a step, and gives the names of the console's writers that were called meanwhile. */
+async function consoleCallsDuring<Outcome>(step: () => Promise<Outcome>) {
+  const own = { ...console };
+  const called: string[] = [];
+  for (const name of CONSOLE_WRITERS) {
+    Object.assign(console, { [name]: () => void called.push(name) });
+  }
+  try {
+    return { outcome: await step(), called };
+  } finally {
+    Object.assign(console, own);
+  }
+}
+
 /** Opens the page Google sends the browser back to, and checks what must hold however it ends. */
-async function comeBack(
-  query: Record<string, string>,
-  { replies = [], kept }: { replies?: (Response | Error)[]; kept?: Map<string, string> } = {},
-) {
+async function comeBack(query: Record<string, string>, { replies = [], kept, token }: Return = {}) {
   const path = `${GOOGLE_RETURN_PATH}?${new URLSearchParams(query)}`;
   const browser = smallBrowser(path, kept ?? (await keptTrip()));
   const { requests, send } = recordedServer(...replies);
   const addresses_when_sent: string[] = [];
   const kept_when_sent: number[] = [];
-  const opened = await openScreen(createElement(GoogleReturnScreen), {
+  const opening = {
     browser,
+    token,
     server: {
       requests,
-      send: (url, init) => {
+      send: ((url, init) => {
         addresses_when_sent.push(browser.address);
         kept_when_sent.push(browser.kept.size);
         return send(url, init);
-      },
+      }) as typeof fetch,
     },
-  });
+  };
+  const { outcome: opened, called } = await consoleCallsDuring(() =>
+    openScreen(createElement(GoogleReturnScreen), opening),
+  );
+  assert.deepEqual(called, []);
 
   const clean_address = `https://example.test${GOOGLE_RETURN_PATH}`;
   assert.equal(browser.address, clean_address);
@@ -142,7 +173,20 @@ async function comeBack(
   return opened;
 }
 
+const NOTHING_KEPT = new Map<string, string>();
 const ANSWER = { state: TRIP.state, code: CODE, scope: 'email openid', authuser: '0' };
+
+test('a signed-in caregiver at a used return address is told so, and shown the way home', async () => {
+  const { text, requests, session } = await comeBack(ANSWER, {
+    kept: NOTHING_KEPT,
+    token: 'token-0',
+  });
+  assert.ok(text().includes(NOT_VALID));
+  assert.ok(text().includes('Did She Eat home'));
+  assert.ok(!text().includes('Back to signing in'));
+  assert.deepEqual(requests, []);
+  assert.equal(session.getToken(), 'token-0');
+});
 
 test('coming back from Google signs in and goes home', async () => {
   const { requests, session, visited } = await comeBack(ANSWER, { replies: [signedIn()] });
@@ -158,13 +202,17 @@ test('coming back from Google signs in and goes home', async () => {
   assert.deepEqual(visited, ['replace /']);
 });
 
-const NOTHING_KEPT = new Map<string, string>();
 const UNSENT = [
-  { name: 'another state', query: { ...ANSWER, state: 'x'.repeat(43) }, words: NOT_FINISHED },
-  { name: 'no state', query: { code: CODE }, words: NOT_FINISHED },
-  { name: 'nothing kept', query: ANSWER, kept: NOTHING_KEPT, words: NOT_FINISHED },
-  { name: 'nothing kept and an empty state', query: { ...ANSWER, state: '' }, kept: NOTHING_KEPT },
-  { name: 'nothing in the address or kept', query: {}, kept: NOTHING_KEPT, words: NOT_FINISHED },
+  { name: 'another state', query: { ...ANSWER, state: 'x'.repeat(43) }, words: NOT_VALID },
+  { name: 'no state', query: { code: CODE }, words: NOT_VALID },
+  { name: 'nothing kept', query: ANSWER, kept: NOTHING_KEPT, words: NOT_VALID },
+  {
+    name: 'nothing kept and an empty state',
+    query: { ...ANSWER, state: '' },
+    kept: NOTHING_KEPT,
+    words: NOT_VALID,
+  },
+  { name: 'nothing in the address or kept', query: {}, kept: NOTHING_KEPT, words: NOT_VALID },
   { name: 'no code', query: { state: TRIP.state }, words: NOT_FINISHED },
   {
     name: 'a cancelled sign-in',
@@ -177,7 +225,7 @@ const UNSENT = [
     words: NOT_FINISHED,
   },
 ];
-for (const { name, query, kept, words = NOT_FINISHED } of UNSENT) {
+for (const { name, query, kept, words } of UNSENT) {
   test(`coming back with ${name} sends nothing and says so`, async () => {
     const { text, requests, session, visited } = await comeBack(
       query as Record<string, string>,
@@ -218,6 +266,6 @@ for (const { name, reply, words } of REFUSED) {
 
 test('the page Google sends the browser back to says so when opened in the iPhone app', async () => {
   const { text, requests } = await openScreen(createElement(GoogleReturnScreen));
-  assert.ok(text().includes(NOT_FINISHED));
+  assert.ok(text().includes(NOT_VALID));
   assert.deepEqual(requests, []);
 });

@@ -12,6 +12,8 @@ const TRIP_KEY = 'trip_to_google';
 const SECRET_BYTES = 32;
 
 export const TRIP_NOT_FINISHED = 'Signing in with Google could not be finished. Try again.';
+/** For an address that does not answer a trip this tab began. */
+export const RETURN_NOT_VALID = 'That sign-in link has already been used or is not valid.';
 const TRIP_CANCELLED = 'You did not sign in with Google. You can try again, or use your password.';
 
 /**
@@ -30,6 +32,7 @@ export async function leaveForGoogle(browser: Browser, client_id: string): Promi
     nonce,
     code_challenge: base64url(await browser.sha256(code_verifier)),
     code_challenge_method: 'S256',
+    prompt: 'select_account',
   });
   // A secret has no spaces in it.
   await browser.tab_storage.write(TRIP_KEY, [state, nonce, code_verifier].join(' '));
@@ -49,7 +52,7 @@ export async function finishTrip(
   await tab_storage.remove(TRIP_KEY);
   const [state, nonce, code_verifier] = kept?.split(' ') ?? [];
 
-  if (!state || query.get('state') !== state) throw new ShownError(TRIP_NOT_FINISHED);
+  if (!state || query.get('state') !== state) throw new ShownError(RETURN_NOT_VALID);
   if (query.get('error') === 'access_denied') throw new ShownError(TRIP_CANCELLED);
   const sign_in = { code: query.get('code'), code_verifier, nonce };
   const parsed = googleSignInRequestSchema.safeParse(sign_in);

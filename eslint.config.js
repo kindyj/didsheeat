@@ -112,6 +112,7 @@ export default defineConfig(
       ...forbid(NETWORK, CLOCK, SQLITE),
     },
   },
+  { files: ['client/src/**'], rules: { 'no-console': 'error' } },
   // The implementations behind the interfaces, each let off its own rule only.
   {
     // The test server's file is here because tests reach the running app over HTTP.

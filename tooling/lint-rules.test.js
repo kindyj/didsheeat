@@ -69,6 +69,14 @@ for (const [code, rule] of FORBIDDEN) {
   });
 }
 
+test('the client writes nothing to the console', async () => {
+  const code = "console.log('words');";
+  for (const path of ['client/src/auth/sign-out.ts', 'client/src/api/request.ts']) {
+    assert.deepEqual(await reportedRules(code, path), ['no-console']);
+  }
+  assert.deepEqual(await reportedRules(code, 'server/src/index.ts'), []);
+});
+
 test('reports a file over 400 lines', async () => {
   assert.deepEqual(await reportedRules('export {};\n'.repeat(400), FEATURE_FILE), []);
   assert.deepEqual(await reportedRules('export {};\n'.repeat(401), FEATURE_FILE), ['max-lines']);
