@@ -1,1 +1,1 @@
-export { HealthScreen as default } from '@/health/health-screen';
+export { HomeScreen as default } from '@/home';

@@ -1,6 +1,13 @@
+export interface RecordedRequest {
+  method: string;
+  url: string;
+  token: string | null;
+  body: unknown;
+}
+
 /** Stands in for `fetch`: gives the replies in order, and keeps what was asked. */
 export function recordedServer(...replies: (Response | Error)[]) {
-  const requests: { method: string; url: string; token: string | null; body: unknown }[] = [];
+  const requests: RecordedRequest[] = [];
   const send: typeof fetch = async (url, init) => {
     requests.push({
       method: init?.method ?? 'GET',

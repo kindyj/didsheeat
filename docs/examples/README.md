@@ -16,10 +16,16 @@ The feedings slice is the shape to copy for a new kind of entry. The reasons beh
 | A case for each request that makes several writes              | `server/src/households/unfinished-writes.test.ts` |
 | Where the routes join the app                                  | `server/src/app.ts`                               |
 
-Feedings have no screens yet. For the client, copy the health slice:
+For the client:
 
-| Step                                                 | File                                  |
-| ---------------------------------------------------- | ------------------------------------- |
-| The client's call, which parses the reply            | `client/src/api/request.ts`           |
-| The screen                                           | `client/src/health/health-screen.tsx` |
-| The address of the screen, which holds no other code | `client/src/app/index.tsx`            |
+| Step                                                                | File                                      |
+| ------------------------------------------------------------------- | ----------------------------------------- |
+| The calls, which parse the replies                                  | `client/src/api/request.ts`               |
+| What is worked out, given the time as an argument                   | `client/src/feedings/feeding-words.ts`    |
+| The form, which keeps what was typed when a save fails              | `client/src/feedings/bottle-form.tsx`     |
+| Sending it, under an id made once                                   | `client/src/feedings/use-feeding-save.ts` |
+| A screen that reads again while it is looked at                     | `client/src/feedings/day-screen.tsx`      |
+| Its tests, against a server in memory and a clock that stands still | `client/src/feedings/day-screen.test.ts`  |
+| The address of the screen, which holds no other code                | `client/src/app/day.tsx`                  |
+
+Every colour comes from `useTheme` in `client/src/theme/`. The app is dark until the caregiver chooses light in Settings, whatever the device is set to.

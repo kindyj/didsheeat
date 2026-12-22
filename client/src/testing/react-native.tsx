@@ -33,6 +33,7 @@ export function TextInput(props: TextInputProps) {
 }
 
 export const AppState = {
+  currentState: 'active' as AppStateStatus,
   addEventListener(_event: 'change', listener: (state: AppStateStatus) => void) {
     app_state_listeners.add(listener);
     return { remove: () => app_state_listeners.delete(listener) };
