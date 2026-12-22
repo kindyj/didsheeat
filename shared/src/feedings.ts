@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-import { deviceMadeIdSchema, instantMsSchema, noteSchema, utcOffsetMinsSchema } from './entries.ts';
+import {
+  deviceMadeIdSchema,
+  durationSecsSchema,
+  instantMsSchema,
+  noteSchema,
+  utcOffsetMinsSchema,
+  volumeMlSchema,
+} from './entries.ts';
 
 const everyFeeding = {
   baby_id: deviceMadeIdSchema,
@@ -15,10 +22,10 @@ const breastFeedingSchema = z.object({
   ...everyFeeding,
   method: z.literal('breast'),
   side: z.enum(['left', 'right', 'both']),
-  duration_secs: z.int().nonnegative(),
+  duration_secs: durationSecsSchema,
 });
 
-const bottle = { ...everyFeeding, method: z.literal('bottle'), volume_ml: z.int().positive() };
+const bottle = { ...everyFeeding, method: z.literal('bottle'), volume_ml: volumeMlSchema };
 
 const bottleFeedingSchema = z.discriminatedUnion('contents', [
   z.object({

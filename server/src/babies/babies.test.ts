@@ -60,6 +60,14 @@ test('the newer of two changes to a baby is kept, whichever arrives last', async
   assert.deepEqual(await listBabies(ada), [{ id, ...renamed }]);
 });
 
+test('another change to a baby in the same millisecond changes nothing', async (t) => {
+  const { ada } = await serverWithAda(t);
+  const id = await addBaby(ada);
+  const response = await ada.api('PUT', `/babies/${id}`, { ...TEST_BABY, name: 'Renamed Baby' });
+  assert.deepEqual(await response.json(), { id, ...TEST_BABY });
+  assert.deepEqual(await listBabies(ada), [{ id, ...TEST_BABY }]);
+});
+
 test('a baby is refused with a bad id, a bad body, or a change from the far future', async (t) => {
   const { ada } = await serverWithAda(t);
   const day_after_next_ms = TEST_NOW_MS + 2 * 24 * 60 * 60 * 1000;

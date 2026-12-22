@@ -3,8 +3,23 @@ import { z } from 'zod';
 /** An id made on the device. Lower-cased, because an iPhone writes a UUID in capitals. */
 export const deviceMadeIdSchema = z.uuid().toLowerCase();
 
-/** A UTC instant. */
-export const instantMsSchema = z.int().nonnegative();
+/** A UTC instant since 2000. The server also refuses one more than a day ahead of its clock. */
+export const instantMsSchema = z.int().min(Date.UTC(2000, 0, 1));
+
+export const LONGEST_DURATION_SECS = 24 * 60 * 60;
+export const durationSecsSchema = z.int().nonnegative().max(LONGEST_DURATION_SECS);
+
+export const volumeMlSchema = z.int().positive().max(2000);
+
+/** One line of text, trimmed, with no control characters. */
+export function textSchema(longest: number) {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(longest)
+    .regex(/^\P{Cc}*$/u, 'Must not contain line breaks or other control characters');
+}
 
 /** Minutes ahead of UTC: -300 in New York in winter. `Date.getTimezoneOffset()` has the other sign. */
 export const utcOffsetMinsSchema = z
@@ -12,7 +27,7 @@ export const utcOffsetMinsSchema = z
   .min(-12 * 60)
   .max(14 * 60);
 
-export const noteSchema = z.string().trim().min(1).max(1000);
+export const noteSchema = textSchema(1000);
 
 /** The path of a route about one baby, entry or timer. */
 export const idPathSchema = z.object({ id: deviceMadeIdSchema });

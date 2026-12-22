@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
-import { deviceMadeIdSchema, instantMsSchema } from './entries.ts';
+import { deviceMadeIdSchema, instantMsSchema, textSchema } from './entries.ts';
 
 /** `PUT /api/babies/:id`, which creates or replaces. */
 export const babyWriteSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: textSchema(100),
   /** A calendar day, such as `2026-01-31`. */
   date_of_birth: z.iso.date().nullable(),
   /** When the caregiver made this change, by their device. The newest change is the one kept. */

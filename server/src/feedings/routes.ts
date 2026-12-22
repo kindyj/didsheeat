@@ -12,7 +12,7 @@ import {
 import { Router } from 'express';
 
 import { signedIn } from '../auth/index.ts';
-import { checkChangeTime } from '../change-time.ts';
+import { checkInstants } from '../instants.ts';
 import type { Ports } from '../ports/index.ts';
 import { parseAddress, parseBody, ReplyError } from '../reply-error.ts';
 import { listBreastTimers, saveBreastTimer, stopBreastTimer } from './breast-timers.ts';
@@ -44,7 +44,7 @@ export function feedingRoutes(ports: Pick<Ports, 'database' | 'clock'>): Router 
     signedIn(ports, (caregiver, request, response) => {
       const { id } = parseAddress(idPathSchema, request.params);
       const feeding = parseBody(feedingWriteSchema, request.body);
-      checkChangeTime(clock, feeding.updated_at_ms);
+      checkInstants(clock, feeding.occurred_at_ms, feeding.updated_at_ms);
       response.json(database.transaction(() => saveFeeding(database, caregiver, id, feeding)));
     }),
   );
@@ -54,7 +54,7 @@ export function feedingRoutes(ports: Pick<Ports, 'database' | 'clock'>): Router 
     signedIn(ports, ({ household_id }, request, response) => {
       const { id } = parseAddress(idPathSchema, request.params);
       const { updated_at_ms } = parseAddress(entryDeletionQuerySchema, request.query);
-      checkChangeTime(clock, updated_at_ms);
+      checkInstants(clock, updated_at_ms);
       const feeding = deleteFeeding(database, household_id, { id, updated_at_ms });
       if (!feeding) throw new ReplyError(404, 'That feeding is not in your household.');
       response.json(feeding);
@@ -74,7 +74,7 @@ export function feedingRoutes(ports: Pick<Ports, 'database' | 'clock'>): Router 
     signedIn(ports, ({ household_id }, request, response) => {
       const { id } = parseAddress(idPathSchema, request.params);
       const timer = parseBody(breastTimerWriteSchema, request.body);
-      checkChangeTime(clock, timer.updated_at_ms);
+      checkInstants(clock, timer.started_at_ms, timer.updated_at_ms);
       response.json(saveBreastTimer(database, household_id, id, timer));
     }),
   );
@@ -84,7 +84,7 @@ export function feedingRoutes(ports: Pick<Ports, 'database' | 'clock'>): Router 
     signedIn(ports, (caregiver, request, response) => {
       const { id } = parseAddress(idPathSchema, request.params);
       const { stopped_at_ms } = parseBody(breastTimerStopSchema, request.body);
-      checkChangeTime(clock, stopped_at_ms);
+      checkInstants(clock, stopped_at_ms);
       const feeding = stopBreastTimer(database, caregiver, { id, stopped_at_ms });
       if (!feeding) throw new ReplyError(404, 'That timer is not in your household.');
       response.json(feeding);

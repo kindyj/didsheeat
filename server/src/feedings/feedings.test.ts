@@ -108,17 +108,20 @@ test('a list holds one baby, from the first instant up to but not including the 
   const { ada, baby_id } = await serverWithBaby(t);
   const other_baby_id = await addBaby(ada);
   const ids: string[] = [];
-  for (const occurred_at_ms of [40, 10, 30, 20]) {
+  for (const occurred_at_ms of [40, 10, 30, 20].map((ms) => TEST_NOW_MS + ms)) {
     const id = randomUUID();
     ids.push(id);
     await ada.api('PUT', `/feedings/${id}`, { ...breastFeeding(baby_id), occurred_at_ms });
   }
   await ada.api('PUT', `/feedings/${randomUUID()}`, {
     ...breastFeeding(other_baby_id),
-    occurred_at_ms: 20,
+    occurred_at_ms: TEST_NOW_MS + 20,
   });
 
-  const listed = await listFeedings(ada, baby_id, { from_ms: 10, until_ms: 30 });
+  const listed = await listFeedings(ada, baby_id, {
+    from_ms: TEST_NOW_MS + 10,
+    until_ms: TEST_NOW_MS + 30,
+  });
 
   assert.deepEqual(
     listed.map(({ id }) => id),
@@ -126,13 +129,15 @@ test('a list holds one baby, from the first instant up to but not including the 
   );
 });
 
-test('a feeding is refused for an unknown baby, a bad body or a far-future change', async (t) => {
+test('a feeding is refused for an unknown baby, a bad body or a far-future time', async (t) => {
   const { server, ada, baby_id } = await serverWithBaby(t);
   const path = `/feedings/${randomUUID()}`;
   const day_after_next_ms = TEST_NOW_MS + 2 * 24 * 60 * 60 * 1000;
   assert.equal((await ada.api('PUT', path, breastFeeding(randomUUID()))).status, 404);
   assert.equal((await ada.api('PUT', path, { baby_id })).status, 400);
   assert.equal((await ada.api('PUT', path, breastFeeding(baby_id, day_after_next_ms))).status, 400);
+  const future_feeding = { ...breastFeeding(baby_id), occurred_at_ms: day_after_next_ms };
+  assert.equal((await ada.api('PUT', path, future_feeding)).status, 400);
   assert.equal(
     (await ada.api('GET', `/feedings?baby_id=${randomUUID()}&from_ms=0&until_ms=1`)).status,
     404,

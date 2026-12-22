@@ -31,6 +31,7 @@ export {
   entryDeletionQuerySchema,
   entryRangeQuerySchema,
   idPathSchema,
+  LONGEST_DURATION_SECS,
 } from './entries.ts';
 export {
   feedingChangesSchema,

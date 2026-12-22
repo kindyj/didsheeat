@@ -35,7 +35,7 @@ test('a device catches up on what is new, edited and deleted since it last read'
   await ada.api('DELETE', `/feedings/${deleted_id}?updated_at_ms=${TEST_NOW_MS + 1}`);
   await ada.api('PUT', `/feedings/${edited_id}`, breastFeeding(baby_id, TEST_NOW_MS + 1));
   // Logged offline long ago, and only now received.
-  await ada.api('PUT', `/feedings/${new_id}`, breastFeeding(baby_id, 1000));
+  await ada.api('PUT', `/feedings/${new_id}`, breastFeeding(baby_id, TEST_NOW_MS - 1_000_000));
 
   const second = await readChanges(ada, first.next_since);
   assert.deepEqual(

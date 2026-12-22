@@ -1,5 +1,6 @@
 import {
   breastTimerSchema,
+  LONGEST_DURATION_SECS,
   type BreastTimer,
   type BreastTimerWrite,
   type FeedingOrMarker,
@@ -85,6 +86,11 @@ export function stopBreastTimer(
     if (!timer) return findFeeding(database, household_id, id);
 
     const { baby_id, side, has_switched_side, started_at_ms, utc_offset_mins } = timer;
+    // The device that stops it may have a clock behind the one that started it.
+    const duration_secs = Math.max(0, Math.round((stopped_at_ms - started_at_ms) / 1000));
+    if (duration_secs > LONGEST_DURATION_SECS) {
+      throw new ReplyError(400, 'A feeding lasts at most 24 hours. Choose an earlier end.');
+    }
     const feeding = saveFeeding(database, caregiver, id, {
       baby_id,
       occurred_at_ms: started_at_ms,
@@ -93,8 +99,7 @@ export function stopBreastTimer(
       updated_at_ms: stopped_at_ms,
       method: 'breast',
       side: has_switched_side ? 'both' : side,
-      // The device that stops it may have a clock behind the one that started it.
-      duration_secs: Math.max(0, Math.round((stopped_at_ms - started_at_ms) / 1000)),
+      duration_secs,
     });
     database.run('DELETE FROM breast_timers WHERE household_id = ? AND id = ?', household_id, id);
     return feeding;

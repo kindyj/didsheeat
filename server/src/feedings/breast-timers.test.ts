@@ -45,6 +45,14 @@ test('switching side is remembered, and an older start does not undo it', async 
   assert.deepEqual(await listTimers(ada), [{ id, ...switched(baby_id), has_switched_side: true }]);
 });
 
+test('another change to a timer in the same millisecond changes nothing', async (t) => {
+  const { ada, baby_id, path, id } = await serverWithTimer(t);
+  await ada.api('PUT', path, { ...breastTimer(baby_id), side: 'right' });
+  assert.deepEqual(await listTimers(ada), [
+    { id, ...breastTimer(baby_id), has_switched_side: false },
+  ]);
+});
+
 test('stopping writes the feeding, and stopping again answers with the same one', async (t) => {
   const { server, bob, ada, baby_id, path, id } = await serverWithTimer(t);
   const stop = { stopped_at_ms: TEST_NOW_MS + 90_400 };
@@ -92,6 +100,22 @@ test('a stop by a device whose clock is behind writes no time, not a negative on
   assert.match(await response.text(), /"duration_secs":0/);
 });
 
+test('a timer stops at 24 hours at the latest, and is still there to stop earlier', async (t) => {
+  const { server, ada, path } = await serverWithTimer(t);
+  const day_ms = 24 * 60 * 60 * 1000;
+  // So that the server does not take the stop for a time in the future.
+  server.clock.advance(day_ms);
+
+  const refused = await ada.api('PUT', `${path}/stop`, {
+    stopped_at_ms: TEST_NOW_MS + day_ms + 1000,
+  });
+
+  assert.equal(refused.status, 400);
+  assert.equal((await listTimers(ada)).length, 1);
+  const stopped = await ada.api('PUT', `${path}/stop`, { stopped_at_ms: TEST_NOW_MS + day_ms });
+  assert.match(await stopped.text(), /"duration_secs":86400/);
+});
+
 test('a feeding already saved under the id of a timer is kept when it stops', async (t) => {
   const { ada, baby_id, path, id } = await serverWithTimer(t);
   await ada.api('PUT', `/feedings/${id}`, breastFeeding(baby_id, TEST_NOW_MS + 2000));
@@ -109,6 +133,8 @@ test('a timer is refused for an unknown baby or a far-future change, and a stop 
   assert.equal((await ada.api('PUT', `${new_path}/stop`, stop)).status, 404);
   const late_start = { ...breastTimer(baby_id), updated_at_ms: far_future_ms };
   assert.equal((await ada.api('PUT', new_path, late_start)).status, 400);
+  const future_start = { ...breastTimer(baby_id), started_at_ms: far_future_ms };
+  assert.equal((await ada.api('PUT', new_path, future_start)).status, 400);
   const late_stop = { stopped_at_ms: far_future_ms };
   assert.equal((await ada.api('PUT', `${path}/stop`, late_stop)).status, 400);
   assert.equal((await listTimers(ada)).length, 1);
