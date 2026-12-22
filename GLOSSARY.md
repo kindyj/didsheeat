@@ -13,6 +13,8 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **from the freezer** | A bottle whose breast milk had been frozen: `is_from_freezer`.                                             | thawed, stash bottle              |
 | **breast timer**     | A breast feeding under way: the side in use and when it started. Stopping it writes the feeding.           | nursing session, stopwatch        |
 | **pumping**          | A caregiver expressing milk: `volume_ml` for each side and a duration. It belongs to no baby.              | expression, pump session          |
+| **frozen**           | How much of a pumping was put in the freezer: `frozen_volume_ml`.                                          | stashed, stored, saved            |
+| **pumping timer**    | A pumping under way: when it started. Stopping it writes the pumping.                                      | pump session, stopwatch           |
 | **diaper**           | A diaper change: wet, dirty or both.                                                                       | nappy, change, potty              |
 | **weigh-in**         | A baby's weight at a moment, in `weight_grams`.                                                            | weight, measurement, growth       |
 | **outbox**           | The entries saved on the device that the server has not confirmed yet. Sending one twice leaves one entry. | queue, sync list, pending, drafts |

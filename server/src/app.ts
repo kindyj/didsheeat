@@ -6,11 +6,14 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import { attemptCounter } from './auth/index.ts';
 import { authRoutes } from './auth/routes.ts';
 import { babyRoutes } from './babies/routes.ts';
+import { diaperRoutes } from './diapers/routes.ts';
 import { feedingRoutes } from './feedings/routes.ts';
 import { healthRoutes } from './health/routes.ts';
 import { householdRoutes } from './households/routes.ts';
 import type { Ports } from './ports/index.ts';
+import { pumpingRoutes } from './pumpings/routes.ts';
 import { ReplyError } from './reply-error.ts';
+import { weighInRoutes } from './weigh-ins/routes.ts';
 
 interface AppOptions {
   ports: Ports;
@@ -41,6 +44,9 @@ export function createApp({
   app.use('/api', householdRoutes({ ...ports, public_url, countAttempt }));
   app.use('/api', babyRoutes(ports));
   app.use('/api', feedingRoutes(ports));
+  app.use('/api', diaperRoutes(ports));
+  app.use('/api', pumpingRoutes(ports));
+  app.use('/api', weighInRoutes(ports));
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found.' });
   });

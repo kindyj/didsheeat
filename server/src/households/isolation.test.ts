@@ -7,8 +7,12 @@ import {
   bottleFeeding,
   breastFeeding,
   breastTimer,
+  partlyFrozenPumping,
+  pumpingTimer,
   TEST_BABY,
   TEST_NOW_MS,
+  weighIn,
+  wetDiaper,
 } from '../testing/entries.ts';
 import { householdTables } from '../testing/schema-walk.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
@@ -28,6 +32,10 @@ const SEEDED_IDS = {
   baby_id: 'aaaaaaaa-1111-4111-8111-111111111111',
   feeding_id: 'aaaaaaaa-2222-4222-8222-222222222222',
   breast_timer_id: 'aaaaaaaa-3333-4333-8333-333333333333',
+  diaper_id: 'aaaaaaaa-4444-4444-8444-444444444444',
+  pumping_id: 'aaaaaaaa-5555-4555-8555-555555555555',
+  pumping_timer_id: 'aaaaaaaa-6666-4666-8666-666666666666',
+  weigh_in_id: 'aaaaaaaa-7777-4777-8777-777777777777',
 };
 const LATER_MS = TEST_NOW_MS + 1000;
 
@@ -45,6 +53,14 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
     ada.api('PUT', `/feedings/${SEEDED_IDS.feeding_id}`, breastFeeding(SEEDED_IDS.baby_id)),
   breast_timers: ({ ada }) =>
     ada.api('PUT', `/breast-timers/${SEEDED_IDS.breast_timer_id}`, breastTimer(SEEDED_IDS.baby_id)),
+  diapers: ({ ada }) =>
+    ada.api('PUT', `/diapers/${SEEDED_IDS.diaper_id}`, wetDiaper(SEEDED_IDS.baby_id)),
+  pumpings: ({ ada }) =>
+    ada.api('PUT', `/pumpings/${SEEDED_IDS.pumping_id}`, partlyFrozenPumping()),
+  pumping_timers: ({ ada }) =>
+    ada.api('PUT', `/pumping-timers/${SEEDED_IDS.pumping_timer_id}`, pumpingTimer()),
+  weigh_ins: ({ ada }) =>
+    ada.api('PUT', `/weigh-ins/${SEEDED_IDS.weigh_in_id}`, weighIn(SEEDED_IDS.baby_id)),
 };
 
 interface RouteCase {
@@ -120,7 +136,59 @@ const ROUTES: RouteCase[] = [
     body: () => ({ stopped_at_ms: LATER_MS }),
     status: 404,
   },
+  {
+    method: 'GET',
+    path: '/diapers?baby_id=:baby_id&from_ms=0&until_ms=9000000000000',
+    status: 404,
+  },
+  { method: 'GET', path: '/diapers/changes?since=0', status: 200 },
+  {
+    method: 'PUT',
+    path: '/diapers/:diaper_id',
+    body: () => wetDiaper(SEEDED_IDS.baby_id, LATER_MS),
+    status: 404,
+  },
+  { method: 'DELETE', path: `/diapers/:diaper_id?updated_at_ms=${LATER_MS}`, status: 404 },
+  {
+    method: 'GET',
+    path: '/weigh-ins?baby_id=:baby_id&from_ms=0&until_ms=9000000000000',
+    status: 404,
+  },
+  { method: 'GET', path: '/weigh-ins/changes?since=0', status: 200 },
+  {
+    method: 'PUT',
+    path: '/weigh-ins/:weigh_in_id',
+    body: () => weighIn(SEEDED_IDS.baby_id, LATER_MS),
+    status: 404,
+  },
+  { method: 'DELETE', path: `/weigh-ins/:weigh_in_id?updated_at_ms=${LATER_MS}`, status: 404 },
+  { method: 'GET', path: '/pumpings?from_ms=0&until_ms=9000000000000', status: 200 },
+  { method: 'GET', path: '/pumpings/changes?since=0', status: 200 },
+  {
+    // A pumping has no baby to refuse, so Eve gets one of her own with that id, and a timer below.
+    method: 'PUT',
+    path: '/pumpings/:pumping_id',
+    body: () => ({ ...partlyFrozenPumping(LATER_MS), note: null }),
+    status: 200,
+  },
+  { method: 'DELETE', path: `/pumpings/:pumping_id?updated_at_ms=${LATER_MS}`, status: 404 },
+  { method: 'GET', path: '/pumping-timers', status: 200 },
+  {
+    method: 'PUT',
+    path: '/pumping-timers/:pumping_timer_id',
+    body: () => ({ ...pumpingTimer(), updated_at_ms: LATER_MS }),
+    status: 200,
+  },
+  {
+    method: 'PUT',
+    path: '/pumping-timers/:pumping_timer_id/stop',
+    body: () => ({ stopped_at_ms: LATER_MS }),
+    status: 404,
+  },
 ];
+
+/** The notes the seeds wrote. */
+const SEEDED_NOTES = ['a breast note', 'a diaper note', 'a pumping note', 'a weigh-in note'];
 
 async function startNeighbours(t: TestContext): Promise<Neighbours> {
   const server = await startTestServer();
@@ -175,7 +243,9 @@ for (const { method, path, body, status } of ROUTES) {
 
     assert.equal(response.status, status);
     const reply = await response.text();
-    const recorded = [TEST_BABY.name, 'a breast note', SEEDED_IDS.feeding_id];
+    // Eve's own answer may name an id she sent.
+    const unsent_ids = Object.values(SEEDED_IDS).filter((id) => !target.includes(id));
+    const recorded = [TEST_BABY.name, ...SEEDED_NOTES, SEEDED_IDS.feeding_id, ...unsent_ids];
     for (const secret of [ada.household_id, ada.id, ada.email, bob.id, bob.email, ...recorded]) {
       assert.ok(!reply.includes(secret), reply);
     }
