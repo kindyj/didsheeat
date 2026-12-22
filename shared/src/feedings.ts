@@ -3,20 +3,14 @@ import { z } from 'zod';
 import {
   deviceMadeIdSchema,
   durationSecsSchema,
-  instantMsSchema,
-  noteSchema,
-  utcOffsetMinsSchema,
+  entryMarkerSchema,
+  everyChangesReply,
+  everyEntry,
+  savedEntrySchema,
   volumeMlSchema,
 } from './entries.ts';
 
-const everyFeeding = {
-  baby_id: deviceMadeIdSchema,
-  occurred_at_ms: instantMsSchema,
-  utc_offset_mins: utcOffsetMinsSchema,
-  note: noteSchema.nullable(),
-  /** When the caregiver made this change, by their device. The newest change is the one kept. */
-  updated_at_ms: instantMsSchema,
-};
+const everyFeeding = { ...everyEntry, baby_id: deviceMadeIdSchema };
 
 const breastFeedingSchema = z.object({
   ...everyFeeding,
@@ -42,23 +36,9 @@ export const feedingWriteSchema = z.discriminatedUnion('method', [
   bottleFeedingSchema,
 ]);
 
-export const feedingSchema = z.intersection(
-  feedingWriteSchema,
-  z.object({
-    id: deviceMadeIdSchema,
-    is_deleted: z.literal(false),
-    /** Who logged it. Null once they delete their account; they may also have left the household. */
-    caregiver_id: z.uuid().nullable(),
-  }),
-);
+export const feedingSchema = z.intersection(feedingWriteSchema, savedEntrySchema);
 
-/** The marker that stays when a feeding is deleted, so that other devices delete it too. */
-export const deletedFeedingSchema = z.object({
-  id: deviceMadeIdSchema,
-  is_deleted: z.literal(true),
-  baby_id: deviceMadeIdSchema,
-  updated_at_ms: instantMsSchema,
-});
+const deletedFeedingSchema = entryMarkerSchema.extend({ baby_id: deviceMadeIdSchema });
 
 /** What the server holds after a `PUT` or `DELETE`: this write, or the one it kept instead. */
 export const feedingOrMarkerSchema = z.union([feedingSchema, deletedFeedingSchema]);
@@ -69,9 +49,7 @@ export const feedingListSchema = z.object({ feedings: z.array(feedingSchema) });
 /** `GET /api/feedings/changes`, in the order the server received them. */
 export const feedingChangesSchema = z.object({
   feedings: z.array(feedingOrMarkerSchema),
-  /** The `since` of the next read. */
-  next_since: z.int().nonnegative(),
-  has_more: z.boolean(),
+  ...everyChangesReply,
 });
 
 export type FeedingWrite = z.infer<typeof feedingWriteSchema>;

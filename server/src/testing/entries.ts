@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import type { BabyWrite, BreastTimerWrite, FeedingWrite } from '@didsheeat/shared';
+import type {
+  BabyWrite,
+  BreastTimerWrite,
+  DiaperWrite,
+  FeedingWrite,
+  PumpingTimerWrite,
+  PumpingWrite,
+  WeighInWrite,
+} from '@didsheeat/shared';
 
 import type { TestCaregiver } from './caregivers.ts';
 import { TEST_NOW } from './test-server.ts';
@@ -56,4 +64,44 @@ export function breastTimer(baby_id: string): BreastTimerWrite {
     utc_offset_mins: -300,
     updated_at_ms: TEST_NOW_MS,
   };
+}
+
+export function wetDiaper(baby_id: string, updated_at_ms = TEST_NOW_MS): DiaperWrite {
+  return {
+    baby_id,
+    occurred_at_ms: TEST_NOW_MS,
+    utc_offset_mins: -300,
+    note: 'a diaper note',
+    updated_at_ms,
+    is_wet: true,
+    is_dirty: false,
+  };
+}
+
+export function weighIn(baby_id: string, updated_at_ms = TEST_NOW_MS): WeighInWrite {
+  return {
+    baby_id,
+    occurred_at_ms: TEST_NOW_MS,
+    utc_offset_mins: -300,
+    note: 'a weigh-in note',
+    updated_at_ms,
+    weight_grams: 4200,
+  };
+}
+
+export function partlyFrozenPumping(updated_at_ms = TEST_NOW_MS): PumpingWrite {
+  return {
+    occurred_at_ms: TEST_NOW_MS,
+    utc_offset_mins: -300,
+    note: 'a pumping note',
+    updated_at_ms,
+    left_volume_ml: 80,
+    right_volume_ml: 70,
+    frozen_volume_ml: 100,
+    duration_secs: 1200,
+  };
+}
+
+export function pumpingTimer(): PumpingTimerWrite {
+  return { started_at_ms: TEST_NOW_MS, utc_offset_mins: -300, updated_at_ms: TEST_NOW_MS };
 }

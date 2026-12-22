@@ -92,29 +92,47 @@ test('every table holding household data is deleted with its household', () => {
   assert.deepEqual(tablesNotDeletedWithHousehold(migratedDatabase()), []);
 });
 
-const FEEDING_CONTENTS = {
+const EVERY_ENTRYS_CONTENTS = {
   caregiver_id: "'c'",
   occurred_at_ms: '1',
   utc_offset_mins: '0',
   note: "'a note'",
-  method: "'breast'",
-  side: "'left'",
-  duration_secs: '1',
-  contents: "'formula'",
-  volume_ml: '1',
-  is_from_freezer: '0',
+};
+const CONTENTS: Record<string, Record<string, string>> = {
+  feedings: {
+    ...EVERY_ENTRYS_CONTENTS,
+    method: "'breast'",
+    side: "'left'",
+    duration_secs: '1',
+    contents: "'formula'",
+    volume_ml: '1',
+    is_from_freezer: '0',
+  },
+  diapers: { ...EVERY_ENTRYS_CONTENTS, is_wet: '0', is_dirty: '0' },
+  pumpings: {
+    ...EVERY_ENTRYS_CONTENTS,
+    left_volume_ml: '0',
+    right_volume_ml: '0',
+    frozen_volume_ml: '1',
+    duration_secs: '0',
+  },
+  weigh_ins: { ...EVERY_ENTRYS_CONTENTS, weight_grams: '1' },
 };
 
-test('the marker of a deleted feeding may hold no contents', () => {
-  const database = databaseWithCaregiver();
-  database.exec(`
-    INSERT INTO babies VALUES ('h', 'b', 'Test Baby', NULL, 1, 1);
-    INSERT INTO feedings (household_id, id, baby_id, updated_at_ms, change_number, is_deleted)
-      VALUES ('h', 'f', 'b', 1, 1, 1);`);
-  for (const [column, value] of Object.entries(FEEDING_CONTENTS)) {
-    assert.throws(() => database.run(`UPDATE feedings SET ${column} = ${value}`), /CHECK/, column);
-  }
-});
+for (const [table, contents] of Object.entries(CONTENTS)) {
+  test(`the marker of a deleted entry in ${table} may hold no contents`, () => {
+    const database = databaseWithCaregiver();
+    const [baby_column, baby_value] = table === 'pumpings' ? ['', ''] : ['baby_id,', "'b',"];
+    database.exec(`
+      INSERT INTO babies VALUES ('h', 'b', 'Test Baby', NULL, 1, 1);
+      INSERT INTO ${table} (household_id, id, ${baby_column} updated_at_ms, change_number, is_deleted)
+        VALUES ('h', 'e', ${baby_value} 1, 1, 1);`);
+    for (const [column, value] of Object.entries(contents)) {
+      const fill = () => database.run(`UPDATE ${table} SET ${column} = ${value}`);
+      assert.throws(fill, /CHECK/, column);
+    }
+  });
+}
 
 const BAD_TABLES = {
   'has no reference': 'household_id TEXT NOT NULL',

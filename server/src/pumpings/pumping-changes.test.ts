@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test, type TestContext } from 'node:test';
+
+import { pumpingChangesSchema } from '@didsheeat/shared';
+
+import { addCaregiver, type TestCaregiver } from '../testing/caregivers.ts';
+import { partlyFrozenPumping, TEST_NOW_MS } from '../testing/entries.ts';
+import { startTestServer } from '../testing/test-server.ts';
+import { CHANGES_PER_REPLY } from './pumpings.ts';
+
+async function serverWithCaregiver(t: TestContext) {
+  const server = await startTestServer();
+  t.after(server.stop);
+  const ada = addCaregiver(server, 'ada@example.test');
+  return { server, ada };
+}
+
+async function readChanges(caregiver: TestCaregiver, since: number) {
+  const response = await caregiver.api('GET', `/pumpings/changes?since=${since}`);
+  return pumpingChangesSchema.parse(await response.json());
+}
+
+test('a device catches up on what is new, edited and deleted since it last read', async (t) => {
+  const { ada } = await serverWithCaregiver(t);
+  const [edited_id, deleted_id, untouched_id, new_id] = Array.from({ length: 4 }, () =>
+    randomUUID(),
+  );
+  for (const id of [edited_id, deleted_id, untouched_id]) {
+    await ada.api('PUT', `/pumpings/${id}`, partlyFrozenPumping());
+  }
+  const first = await readChanges(ada, 0);
+  assert.equal(first.pumpings.length, 3);
+
+  await ada.api('DELETE', `/pumpings/${deleted_id}?updated_at_ms=${TEST_NOW_MS + 1}`);
+  await ada.api('PUT', `/pumpings/${edited_id}`, partlyFrozenPumping(TEST_NOW_MS + 1));
+  // Logged offline long ago, and only now received.
+  await ada.api('PUT', `/pumpings/${new_id}`, partlyFrozenPumping(TEST_NOW_MS - 1_000_000));
+
+  const second = await readChanges(ada, first.next_since);
+  assert.deepEqual(
+    second.pumpings.map(({ id, is_deleted }) => ({ id, is_deleted })),
+    [
+      { id: deleted_id, is_deleted: true },
+      { id: edited_id, is_deleted: false },
+      { id: new_id, is_deleted: false },
+    ],
+  );
+  assert.deepEqual(await readChanges(ada, second.next_since), {
+    pumpings: [],
+    next_since: second.next_since,
+    has_more: false,
+  });
+});
+
+test('a long history comes in several replies, with nothing missed or repeated', async (t) => {
+  const { ada } = await serverWithCaregiver(t);
+  const sent_ids = Array.from({ length: CHANGES_PER_REPLY + 1 }, () => randomUUID());
+  for (const id of sent_ids) await ada.api('PUT', `/pumpings/${id}`, partlyFrozenPumping());
+
+  const first = await readChanges(ada, 0);
+  const second = await readChanges(ada, first.next_since);
+
+  assert.deepEqual([first.has_more, second.has_more], [true, false]);
+  assert.deepEqual(
+    [...first.pumpings, ...second.pumpings].map(({ id }) => id),
+    sent_ids,
+  );
+});
+
+test('a catch-up read needs a whole number', async (t) => {
+  const { ada } = await serverWithCaregiver(t);
+  assert.equal((await ada.api('GET', '/pumpings/changes')).status, 400);
+  assert.equal((await ada.api('GET', '/pumpings/changes?since=yesterday')).status, 400);
+});

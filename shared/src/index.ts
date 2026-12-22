@@ -30,9 +30,23 @@ export {
   type BreastTimerWrite,
 } from './breast-timers.ts';
 export {
+  diaperChangesSchema,
+  diaperListSchema,
+  diaperOrMarkerSchema,
+  diaperSchema,
+  diaperWriteSchema,
+  type Diaper,
+  type DiaperChanges,
+  type DiaperList,
+  type DiaperOrMarker,
+  type DiaperWrite,
+} from './diapers.ts';
+export { fluidOuncesFromMl, poundsAndOuncesFromGrams } from './display-units.ts';
+export {
   entryChangesQuerySchema,
   entryDeletionQuerySchema,
   entryRangeQuerySchema,
+  householdRangeQuerySchema,
   idPathSchema,
   LONGEST_DURATION_SECS,
 } from './entries.ts';
@@ -59,3 +73,36 @@ export {
   type AcceptInvitationRequest,
   type Household,
 } from './households.ts';
+export {
+  pumpingTimerListSchema,
+  pumpingTimerSchema,
+  pumpingTimerStopSchema,
+  pumpingTimerWriteSchema,
+  type PumpingTimer,
+  type PumpingTimerList,
+  type PumpingTimerWrite,
+} from './pumping-timers.ts';
+export {
+  pumpingChangesSchema,
+  pumpingListSchema,
+  pumpingOrMarkerSchema,
+  pumpingSchema,
+  pumpingWriteSchema,
+  type Pumping,
+  type PumpingChanges,
+  type PumpingList,
+  type PumpingOrMarker,
+  type PumpingWrite,
+} from './pumpings.ts';
+export {
+  weighInChangesSchema,
+  weighInListSchema,
+  weighInOrMarkerSchema,
+  weighInSchema,
+  weighInWriteSchema,
+  type WeighIn,
+  type WeighInChanges,
+  type WeighInList,
+  type WeighInOrMarker,
+  type WeighInWrite,
+} from './weigh-ins.ts';
