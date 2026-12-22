@@ -120,6 +120,7 @@ const ALLOWED_CODE = [
   ['server/src/testing/test-server.ts', NETWORK_CODE],
   ['server/src/ports/system-clock.ts', CLOCK_CODE],
   ['server/src/ports/sqlite-database.ts', SQLITE_CODE],
+  ['server/src/ports/resend-mail.ts', NETWORK_CODE],
   // Neighbours of those files, which are let off nothing.
   ['client/src/health/health-screen.tsx', []],
   ['client/src/app/index.tsx', []],

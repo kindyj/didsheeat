@@ -120,4 +120,5 @@ export default defineConfig(
   },
   { files: ['server/src/ports/system-clock.ts'], rules: forbid(NETWORK, SQLITE) },
   { files: ['server/src/ports/sqlite-database.ts'], rules: forbid(NETWORK, CLOCK) },
+  { files: ['server/src/ports/resend-mail.ts'], rules: forbid(CLOCK, SQLITE) },
 );
