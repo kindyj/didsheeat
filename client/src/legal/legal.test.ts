@@ -44,6 +44,8 @@ for (const { route, screen, component, words } of PAGES) {
     const page = renderToStaticMarkup(createElement(screen));
     assert.ok(page.includes(words.title));
     assert.ok(page.includes(BUILDING_NOTICE));
+    assert.ok(page.includes('run by Joshua Kindy, an individual in Michigan'));
+    assert.ok(page.includes('You must be at least 13 to have an account.'));
     assert.ok(page.includes(`In effect from ${EFFECTIVE_DATE}`));
     for (const { heading } of words.sections) {
       assert.ok(page.includes(`>${heading}<`), `section not shown: ${heading}`);

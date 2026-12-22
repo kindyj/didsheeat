@@ -2,7 +2,9 @@ import {
   BUILDING_NOTICE,
   CONTACT_EMAIL,
   COVERAGE,
+  MINIMUM_AGE,
   OPERATOR,
+  SERVICE_END,
   type LegalDocument,
 } from './document.ts';
 
@@ -25,6 +27,7 @@ export const TERMS_OF_USE: LegalDocument = {
       heading: 'Who may use it',
       paragraphs: [
         'Did She Eat is for parents and other caregivers. Only record a baby you care for, and only invite people who should see that baby’s records.',
+        MINIMUM_AGE,
         'Keep your password private, and tell us if you think someone else is using your account. You are responsible for what you do with it, and for what others do if you share your password.',
       ],
     },
@@ -58,6 +61,7 @@ export const TERMS_OF_USE: LegalDocument = {
       heading: 'Ending your use',
       paragraphs: [
         'You can stop at any time and delete your account in Settings. The person who has been in a household longest can remove the others. We may suspend or close an account that breaks these terms or puts the service or other people at risk, and we may end the service.',
+        SERVICE_END,
       ],
     },
     {

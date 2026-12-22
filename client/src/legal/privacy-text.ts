@@ -2,7 +2,9 @@ import {
   BUILDING_NOTICE,
   CONTACT_EMAIL,
   COVERAGE,
+  MINIMUM_AGE,
   OPERATOR,
+  SERVICE_END,
   type LegalDocument,
 } from './document.ts';
 
@@ -18,7 +20,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Who can see it: the people in your household. The one person who runs Did She Eat can technically read it too, and so can the companies that carry it for us (see below).',
         'Do we sell it? No. There are no ads and no tracking.',
         'How to delete it: Settings, then “Delete account”. If someone else is in your household, the baby’s records stay with them.',
-        `Who we are: one person, not a company. Write to ${CONTACT_EMAIL}.`,
+        `Who we are: Joshua Kindy, one person, not a company. Write to ${CONTACT_EMAIL}.`,
       ],
     },
     {
@@ -63,6 +65,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'On your device',
       paragraphs: [
         'The app keeps a copy of entries on your device so you can keep logging when the connection is poor. If you remove the iPhone app or clear your browser’s storage before they are sent, those entries can be lost. Anyone who can use your unlocked device may be able to see them.',
+        'The website keeps the code that keeps you signed in in your browser’s storage on your device; that is not a cookie.',
       ],
     },
     {
@@ -75,7 +78,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'What the person running it can read',
       paragraphs: [
-        'Did She Eat is run by one person. That person is technically able to read what you record, because it is not locked with a key only you hold. They look only when it is needed to fix a problem, keep the service safe, answer a request from you, or obey the law.',
+        'Did She Eat is run by one person. He is technically able to read what you record, because it is not locked with a key only you hold. He looks only when it is needed to fix a problem, keep the service safe, answer a request from you, or obey the law.',
       ],
     },
     {
@@ -105,8 +108,18 @@ export const PRIVACY_POLICY: LegalDocument = {
         'When you delete an entry, its contents are erased. We keep only a marker saying it was deleted, so your other devices remove it too.',
         'Deleted information can remain in our backups for up to 30 days, and is then gone.',
         'Deleting your account does not erase copies already saved on other people’s devices.',
-        `If you cannot do this yourself, write to ${CONTACT_EMAIL}.`,
       ],
+    },
+    {
+      heading: 'Copies, corrections and deletion',
+      paragraphs: [
+        `There is no way to download your records yet. If you need a copy, write to ${CONTACT_EMAIL}.`,
+        `To ask for a copy of your information, a correction or deletion, write to ${CONTACT_EMAIL}.`,
+      ],
+    },
+    {
+      heading: 'If the service ends',
+      paragraphs: [SERVICE_END],
     },
     {
       heading: 'Legal demands and security',
@@ -118,7 +131,8 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'Children',
       paragraphs: [
-        'Did She Eat is for parents and other caregivers and is not directed at children. It holds information about babies, entered by the people who care for them. Babies have no account.',
+        'Did She Eat is for parents and other caregivers and is not directed at children. It holds information about babies, entered by the people who care for them.',
+        MINIMUM_AGE,
       ],
     },
     {
@@ -136,17 +150,6 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'Contact',
       paragraphs: [`Questions or requests about your information go to ${CONTACT_EMAIL}.`],
-    },
-    {
-      heading: 'Not settled yet',
-      paragraphs: ['These are still being decided, and this page will say before accounts open:'],
-      bullets: [
-        'What happens to your records if the service closes or changes hands, and how much notice you get.',
-        'Whether you can download your records.',
-        'The minimum age for an account.',
-        'Whether we email you about important changes.',
-        'How quickly we answer a request for a copy, a correction or deletion.',
-      ],
     },
   ],
 };
