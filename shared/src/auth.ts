@@ -39,4 +39,7 @@ export const newPasswordRequestSchema = z.object({
   password: newPasswordSchema,
 });
 
+export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
+export type Credentials = z.infer<typeof credentialsSchema>;
+export type NewPasswordRequest = z.infer<typeof newPasswordRequestSchema>;
 export type SessionReply = z.infer<typeof sessionReplySchema>;

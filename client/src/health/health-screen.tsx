@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { api } from '@/api';
+import { SignOutButton } from '@/auth';
 import { LegalLinks } from '@/legal';
+import { useServices } from '@/services';
 
 const MESSAGES = {
   checking: 'Checking the server…',
@@ -11,6 +12,7 @@ const MESSAGES = {
 };
 
 export function HealthScreen() {
+  const { api } = useServices();
   const [status, setStatus] = useState<keyof typeof MESSAGES>('checking');
 
   useEffect(() => {
@@ -22,7 +24,7 @@ export function HealthScreen() {
     return () => {
       is_mounted = false;
     };
-  }, []);
+  }, [api]);
 
   return (
     <View style={styles.screen}>
@@ -31,6 +33,7 @@ export function HealthScreen() {
           Did She Eat
         </Text>
         <Text accessibilityLiveRegion="polite">{MESSAGES[status]}</Text>
+        <SignOutButton />
       </View>
       <LegalLinks />
     </View>

@@ -1,12 +1,50 @@
 /**
  * Stands in, under tsconfig.test.json, for the packages a screen imports that only run inside an
- * app. React Native itself is replaced there by react-native-web, which renders in Node.
+ * app. React Native itself is replaced there by `react-native.tsx`.
  */
 import type { ReactNode } from 'react';
 
 export function Link({ href, children }: { href: string; children: ReactNode }) {
   return <a href={href}>{children}</a>;
 }
+
+/** The address's parameters, for a test to set, and where a screen asked to go. */
+export const router_stub: { params: Record<string, string>; visited: string[] } = {
+  params: {},
+  visited: [],
+};
+
+export function useLocalSearchParams() {
+  return router_stub.params;
+}
+
+export function useRouter() {
+  return {
+    push: (href: string) => router_stub.visited.push(`push ${href}`),
+    replace: (href: string) => router_stub.visited.push(`replace ${href}`),
+  };
+}
+
+/** Shows the names of the screens that can be reached, and where the others lead. */
+export function Stack({ children }: { children: ReactNode }) {
+  return <ul>{children}</ul>;
+}
+
+Stack.Screen = function Screen({ name }: { name: string }) {
+  return <li>{name}</li>;
+};
+
+Stack.Protected = function Protected({
+  guard,
+  redirectTo,
+  children,
+}: {
+  guard: boolean;
+  redirectTo: string;
+  children: ReactNode;
+}) {
+  return guard ? children : <li>blocked, go to {redirectTo}</li>;
+};
 
 export function StatusBar() {
   return null;
