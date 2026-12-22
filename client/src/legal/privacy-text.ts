@@ -1,5 +1,6 @@
 import {
-  BUILDING_NOTICE,
+  ACCOUNT_DELETION,
+  AVAILABILITY_NOTICE,
   CONTACT_EMAIL,
   COVERAGE,
   MINIMUM_AGE,
@@ -10,7 +11,7 @@ import {
 
 export const PRIVACY_POLICY: LegalDocument = {
   title: 'Privacy policy',
-  intro: [BUILDING_NOTICE],
+  intro: [AVAILABILITY_NOTICE],
   sections: [
     {
       heading: 'The short version',
@@ -19,7 +20,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'What we keep: your email address, your baby’s name, their birth date if you add it, and what you log.',
         'Who can see it: the people in your household. The one person who runs Did She Eat can technically read it too, and so can the companies that carry it for us (see below).',
         'Do we sell it? No. There are no ads and no tracking.',
-        'How to delete it: Settings, then “Delete account”. If someone else is in your household, the baby’s records stay with them.',
+        'How to delete it: go to Settings and choose “Delete my account”, or write to us. If someone else is in your household, the baby’s records stay with them.',
         `Who we are: Joshua Kindy, one person, not a company. Write to ${CONTACT_EMAIL}.`,
       ],
     },
@@ -36,17 +37,17 @@ export const PRIVACY_POLICY: LegalDocument = {
       bullets: [
         'Your email address.',
         'Your password, scrambled so that nobody, including us, can read it back.',
-        'A baby’s name and, if you choose to give it, date of birth.',
-        'Feeding entries: breast (side and duration) or bottle (breast milk or formula, and the amount).',
-        'Pumping entries: the amount from each side and the duration.',
+        'A baby’s name, their date of birth if you choose to give it, when the baby was added and when these details were last changed.',
+        'Feeding entries: breast (side and duration) or bottle (breast milk, formula or fortified breast milk, the amount, and whether the milk came from the freezer).',
+        'Pumping entries: the amount from each side, how much was frozen, and the duration.',
         'Diaper entries: wet, dirty or both.',
         'Weigh-in entries: the baby’s weight.',
         'Any note you add to an entry.',
-        'With each entry: when it happened, when it was last changed and which caregiver recorded it.',
-        'Your time zone’s difference from standard time, so “today” is right for you.',
-        'Feeding and pumping timers while they are running.',
-        'Your household: which caregivers are in it, when it was created, when each caregiver joined and whether it shows metric or US units.',
-        'The email addresses of people you invite.',
+        'With each entry: when it happened, which baby it is about (except for pumping), when it was last changed and which caregiver recorded it.',
+        'With each entry and timer: your time zone’s difference from standard time, so “today” is right for you.',
+        'Feeding and pumping timers while they are running: when each one started and, for a feeding, which baby and which side.',
+        'Your household: which caregivers are in it, when it was created, when each caregiver joined, and a setting for metric or US units.',
+        'The email address of each person you invite, and that you invited them.',
         'A scrambled code that keeps you signed in, and scrambled codes for confirmation, password-reset and invitation links.',
       ],
       closing: [
@@ -63,9 +64,14 @@ export const PRIVACY_POLICY: LegalDocument = {
     },
     {
       heading: 'On your device',
-      paragraphs: [
-        'The app keeps a copy of entries on your device so you can keep logging when the connection is poor. If you remove the iPhone app or clear your browser’s storage before they are sent, those entries can be lost. Anyone who can use your unlocked device may be able to see them.',
-        'The website keeps the code that keeps you signed in in your browser’s storage on your device; that is not a cookie.',
+      paragraphs: ['The app keeps these on your device:'],
+      bullets: [
+        'The code that keeps you signed in. If you sign out without a connection, it stays until our server has been told.',
+        'Choices you make in the app: dark or light, ounces or millilitres, and which baby you last switched to.',
+      ],
+      closing: [
+        'The website keeps them in your browser’s storage; that is not a cookie.',
+        'The app does not save your entries on your device, so it needs a connection to load them and to save new ones. Anyone who can use your unlocked device may be able to see your household’s records.',
       ],
     },
     {
@@ -103,17 +109,17 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'Deleting your account',
       paragraphs: [
-        'To delete your account, go to Settings, then “Delete account”.',
-        'Deleting your account removes your email address, scrambled password and sign-ins. If other caregivers remain, the household and everything recorded in it, including entries you made, stay with them. Entries you logged that stay with the household no longer show who logged them. If you were the only caregiver, the household and all its entries are deleted. The same happens if you are the only caregiver and you accept an invitation to join another household; the app asks you to confirm first.',
+        ACCOUNT_DELETION,
+        'Deleting your account removes your email address, scrambled password and sign-ins. If other caregivers remain, the household and everything recorded in it, including entries you made, stay with them. Entries you logged that stay with the household no longer show who logged them. If you were the only caregiver, the household and everything recorded in it are deleted. The same happens if you are the only caregiver and you accept an invitation to join another household; the app asks you to confirm first.',
         'When you delete an entry, its contents are erased. We keep only a marker saying it was deleted, so your other devices remove it too.',
         'Deleted information can remain in our backups for up to 30 days, and is then gone.',
-        'Deleting your account does not erase copies already saved on other people’s devices.',
+        'Deleting your account does not erase copies other people have made for themselves, such as a screenshot.',
       ],
     },
     {
       heading: 'Copies, corrections and deletion',
       paragraphs: [
-        `There is no way to download your records yet. If you need a copy, write to ${CONTACT_EMAIL}.`,
+        'There is no way to download your records yet.',
         `To ask for a copy of your information, a correction or deletion, write to ${CONTACT_EMAIL}.`,
       ],
     },
