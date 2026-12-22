@@ -3,22 +3,40 @@ import { join } from 'node:path';
 
 import express, { type ErrorRequestHandler, type Express } from 'express';
 
+import { attemptCounter } from './auth/index.ts';
+import { authRoutes } from './auth/routes.ts';
 import { healthRoutes } from './health/routes.ts';
+import { householdRoutes } from './households/routes.ts';
 import type { Ports } from './ports/index.ts';
+import { ReplyError } from './reply-error.ts';
 
 interface AppOptions {
   ports: Ports;
   /** The folder holding the client's web export. Its page is read once, here. */
   web_dir: string;
+  /** Where people open the site, with no slash at the end. Links in mail start with it. */
+  public_url: string;
+  /** The header holding the visitor's address. Without one it is the connection's. */
+  visitor_header?: string | undefined;
   log_error: (error: unknown) => void;
 }
 
-export function createApp({ ports, web_dir, log_error }: AppOptions): Express {
+export function createApp({
+  ports,
+  web_dir,
+  public_url,
+  visitor_header,
+  log_error,
+}: AppOptions): Express {
   const page = readFileSync(join(web_dir, 'index.html'), 'utf8');
   const app = express();
   app.disable('x-powered-by');
 
+  const countAttempt = attemptCounter({ clock: ports.clock, visitor_header });
+  app.use('/api', express.json());
   app.use('/api', healthRoutes(ports));
+  app.use('/api', authRoutes({ ...ports, public_url, countAttempt, log_error }));
+  app.use('/api', householdRoutes({ ...ports, public_url, countAttempt }));
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found.' });
   });
@@ -38,6 +56,12 @@ function replyToError(log_error: AppOptions['log_error']): ErrorRequestHandler {
   return (error, _request, response, next) => {
     if (response.headersSent) {
       next(error);
+      return;
+    }
+    if (error instanceof ReplyError) {
+      const { status, message, retry_after_secs } = error;
+      if (retry_after_secs !== undefined) response.set('Retry-After', String(retry_after_secs));
+      response.status(status).json({ error: message });
       return;
     }
     const status = clientErrorStatus(error);

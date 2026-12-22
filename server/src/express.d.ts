@@ -4,18 +4,32 @@ declare module 'express' {
 
   export interface Request {
     readonly path: string;
+    /** The parsed JSON, or undefined when the request carried none. */
+    readonly body: unknown;
+    /** A `:name` in the path gives a string, a `*name` an array of its segments. */
+    readonly params: Record<string, string | string[]>;
+    readonly socket: { readonly remoteAddress?: string | undefined };
+    /** The value of a header, by its name in any case. */
+    get(header: string): string | undefined;
   }
 
   export interface Response {
     readonly headersSent: boolean;
     status(code: number): this;
+    set(header: string, value: string): this;
     json(body: unknown): this;
     type(content_type: string): this;
     send(body: string): this;
+    end(): this;
   }
 
   export type NextFunction = (error?: unknown) => void;
-  export type RequestHandler = (request: Request, response: Response, next: NextFunction) => void;
+  /** Express passes a rejected promise to the error handler. */
+  export type RequestHandler = (
+    request: Request,
+    response: Response,
+    next: NextFunction,
+  ) => void | Promise<void>;
   export type ErrorRequestHandler = (
     error: unknown,
     request: Request,
@@ -25,6 +39,9 @@ declare module 'express' {
 
   export interface Router extends RequestHandler {
     get(path: string, ...handlers: RequestHandler[]): this;
+    post(path: string, ...handlers: RequestHandler[]): this;
+    patch(path: string, ...handlers: RequestHandler[]): this;
+    delete(path: string, ...handlers: RequestHandler[]): this;
     use(...handlers: (RequestHandler | ErrorRequestHandler)[]): this;
     use(path: string, ...handlers: RequestHandler[]): this;
   }
@@ -38,6 +55,7 @@ declare module 'express' {
 
   interface CreateExpress {
     (): Express;
+    json(): RequestHandler;
     static(root: string, options?: { index?: boolean }): RequestHandler;
   }
   const express: CreateExpress;
