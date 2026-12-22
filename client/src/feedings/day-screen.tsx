@@ -55,9 +55,12 @@ function Day({ baby, switcher }: { baby: Baby; switcher: ReactNode }) {
       {!feedings && !problem && <Paragraph>Loading…</Paragraph>}
       {feedings && <Paragraph>{dayTotalsText(feedings, units)}</Paragraph>}
       <View>
-        {feedings?.toReversed().map((feeding) => (
-          <FeedingRow key={feeding.id} feeding={feeding} onPress={() => setEditing(feeding)} />
-        ))}
+        {feedings &&
+          [...feedings]
+            .reverse()
+            .map((feeding) => (
+              <FeedingRow key={feeding.id} feeding={feeding} onPress={() => setEditing(feeding)} />
+            ))}
       </View>
     </Page>
   );
