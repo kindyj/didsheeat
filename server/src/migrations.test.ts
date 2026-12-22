@@ -92,6 +92,30 @@ test('every table holding household data is deleted with its household', () => {
   assert.deepEqual(tablesNotDeletedWithHousehold(migratedDatabase()), []);
 });
 
+const FEEDING_CONTENTS = {
+  caregiver_id: "'c'",
+  occurred_at_ms: '1',
+  utc_offset_mins: '0',
+  note: "'a note'",
+  method: "'breast'",
+  side: "'left'",
+  duration_secs: '1',
+  contents: "'formula'",
+  volume_ml: '1',
+  is_from_freezer: '0',
+};
+
+test('the marker of a deleted feeding may hold no contents', () => {
+  const database = databaseWithCaregiver();
+  database.exec(`
+    INSERT INTO babies VALUES ('h', 'b', 'Test Baby', NULL, 1, 1);
+    INSERT INTO feedings (household_id, id, baby_id, updated_at_ms, change_number, is_deleted)
+      VALUES ('h', 'f', 'b', 1, 1, 1);`);
+  for (const [column, value] of Object.entries(FEEDING_CONTENTS)) {
+    assert.throws(() => database.run(`UPDATE feedings SET ${column} = ${value}`), /CHECK/, column);
+  }
+});
+
 const BAD_TABLES = {
   'has no reference': 'household_id TEXT NOT NULL',
   'does not cascade': 'household_id TEXT NOT NULL REFERENCES households (id)',

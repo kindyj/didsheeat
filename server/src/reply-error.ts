@@ -17,7 +17,19 @@ export function parseBody<Schema extends z.ZodType>(
   schema: Schema,
   body: unknown,
 ): z.output<Schema> {
-  const parsed = schema.safeParse(body);
+  return parseSent(schema, body);
+}
+
+/** Reads the parameters in a request's path, or in its query, in the same way. */
+export function parseAddress<Schema extends z.ZodType>(
+  schema: Schema,
+  parameters: unknown,
+): z.output<Schema> {
+  return parseSent(schema, parameters);
+}
+
+function parseSent<Schema extends z.ZodType>(schema: Schema, sent: unknown): z.output<Schema> {
+  const parsed = schema.safeParse(sent);
   if (parsed.success) return parsed.data;
   const [issue] = parsed.error.issues;
   throw new ReplyError(400, [issue?.path.join('.'), issue?.message].filter(Boolean).join(': '));

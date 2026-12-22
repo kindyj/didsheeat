@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 
 import { addCaregiver, mailedToken, type TestCaregiver } from '../testing/caregivers.ts';
+import { addBaby, breastTimer, TEST_NOW_MS } from '../testing/entries.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
 interface WriteCase {
@@ -72,6 +74,15 @@ const CASES: WriteCase[] = [
       await server.api('POST', '/password-reset', { body: { email: ada.email } });
       const body = { token: mailedToken(server, ada.email), password: 'new-password' };
       return () => server.api('POST', '/password-reset/confirm', { body });
+    },
+  },
+  {
+    name: 'stopping a breast timer',
+    failing_write: /^DELETE FROM breast_timers/,
+    async prepare({ ada }) {
+      const path = `/breast-timers/${randomUUID()}`;
+      await ada.api('PUT', path, breastTimer(await addBaby(ada)));
+      return () => ada.api('PUT', `${path}/stop`, { stopped_at_ms: TEST_NOW_MS + 1000 });
     },
   },
 ];
