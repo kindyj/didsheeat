@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/api';
+import { LegalLinks } from '@/legal';
 
 const MESSAGES = {
   checking: 'Checking the server…',
@@ -25,15 +26,19 @@ export function HealthScreen() {
 
   return (
     <View style={styles.screen}>
-      <Text accessibilityRole="header" style={styles.title}>
-        Did She Eat
-      </Text>
-      <Text accessibilityLiveRegion="polite">{MESSAGES[status]}</Text>
+      <View style={styles.status}>
+        <Text accessibilityRole="header" style={styles.title}>
+          Did She Eat
+        </Text>
+        <Text accessibilityLiveRegion="polite">{MESSAGES[status]}</Text>
+      </View>
+      <LegalLinks />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
+  screen: { flex: 1, padding: 24 },
+  status: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
   title: { fontSize: 28, fontWeight: '600' },
 });
