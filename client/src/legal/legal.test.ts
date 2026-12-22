@@ -155,7 +155,7 @@ test('the privacy policy names everything that is stored', () => {
   for (const field of fields) assert.ok(list.includes(field), `not named: ${field}`);
 });
 
-test('the privacy policy names everything kept on the device, and no entries', () => {
+test('the privacy policy names everything kept on the device', () => {
   const words = privacySection('On your device');
   const kept = [
     'the code that keeps you signed in',
@@ -163,7 +163,7 @@ test('the privacy policy names everything kept on the device, and no entries', (
     'dark or light',
     'ounces or millilitres',
     'which baby you last switched to',
-    'does not save your entries on your device',
+    'does not save your entries for use without a connection',
   ];
   for (const field of kept) assert.ok(words.includes(field), `not named: ${field}`);
 });

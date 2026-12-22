@@ -45,7 +45,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Any note you add to an entry.',
         'With each entry: when it happened, which baby it is about (except for pumping), when it was last changed and which caregiver recorded it.',
         'With each entry and timer: your time zone’s difference from standard time, so “today” is right for you.',
-        'Feeding and pumping timers while they are running: when each one started and, for a feeding, which baby and which side.',
+        'Feeding and pumping timers while they are running: when each one started and was last changed and, for a feeding, which baby, which side and whether you switched sides.',
         'Your household: which caregivers are in it, when it was created, when each caregiver joined, and a setting for metric or US units.',
         'The email address of each person you invite, and that you invited them.',
         'A scrambled code that keeps you signed in, and scrambled codes for confirmation, password-reset and invitation links.',
@@ -71,7 +71,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       ],
       closing: [
         'The website keeps them in your browser’s storage; that is not a cookie.',
-        'The app does not save your entries on your device, so it needs a connection to load them and to save new ones. Anyone who can use your unlocked device may be able to see your household’s records.',
+        'The app does not save your entries for use without a connection, so it needs one to load them and to save new ones. Anyone who can use your unlocked device may be able to see your household’s records.',
       ],
     },
     {
