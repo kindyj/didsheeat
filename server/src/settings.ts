@@ -8,6 +8,11 @@ const VISITOR_HEADER_RULE = 'VISITOR_HEADER must be the name of one request head
 const RESEND_API_KEY_RULE = 'RESEND_API_KEY must be a Resend key, which starts with re_';
 const MAIL_FROM_RULE =
   'MAIL_FROM must be an email address, alone or as Name <address>, such as Did She Eat <no-reply@example.com>';
+const GOOGLE_CLIENT_ID_RULE =
+  'GOOGLE_CLIENT_ID must be a Google client id, which ends with .apps.googleusercontent.com';
+const GOOGLE_CLIENT_SECRET_RULE =
+  'GOOGLE_CLIENT_SECRET must be a Google client secret: 20 or more letters, digits, - and _';
+const GOOGLE_PAIR_RULE = 'GOOGLE_CLIENT_SECRET must be set before GOOGLE_CLIENT_ID is';
 
 const settingsSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
@@ -45,11 +50,28 @@ const settingsSchema = z.object({
       MAIL_FROM_RULE,
     )
     .default('Did She Eat <no-reply@mail.didsheeat.com>'),
+  /** The website's client id at Google, a public value. With it people can sign in with Google. */
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .regex(/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/, GOOGLE_CLIENT_ID_RULE)
+    .optional(),
+  /** Secret. Belongs to that client id. Google documents no form for it, so only its letters count. */
+  GOOGLE_CLIENT_SECRET: z
+    .string()
+    .regex(/^[\w-]{20,}$/, GOOGLE_CLIENT_SECRET_RULE)
+    .optional(),
 });
 
 /** Reads the settings `.env.example` lists, and throws naming any that is not usable. */
 export function parseSettings(environment: Record<string, string | undefined>) {
-  const parsed = settingsSchema.safeParse(environment);
+  const parsed = settingsSchema
+    .refine(
+      ({ GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET }) => !GOOGLE_CLIENT_ID || GOOGLE_CLIENT_SECRET,
+      {
+        error: GOOGLE_PAIR_RULE,
+      },
+    )
+    .safeParse(environment);
   if (!parsed.success) throw new Error(`Settings: ${z.prettifyError(parsed.error)}`);
   const {
     HOST,
@@ -60,6 +82,8 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     VISITOR_HEADER,
     RESEND_API_KEY,
     MAIL_FROM,
+    GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET,
   } = parsed.data;
   return {
     host: HOST,
@@ -70,5 +94,9 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     visitor_header: VISITOR_HEADER,
     resend_api_key: RESEND_API_KEY,
     mail_from: MAIL_FROM,
+    google:
+      GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+        ? { client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET }
+        : undefined,
   };
 }

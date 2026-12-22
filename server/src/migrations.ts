@@ -212,11 +212,20 @@ const DIAPERS_PUMPINGS_AND_WEIGH_INS = `
   CREATE INDEX weigh_ins_by_caregiver ON weigh_ins (caregiver_id);
 `;
 
+/** A caregiver's Google account, by the id Google gives it. Nothing else of it is kept but the address. */
+const GOOGLE_IDENTITIES = `
+  CREATE TABLE google_identities (
+    google_account_id TEXT PRIMARY KEY,
+    caregiver_id TEXT NOT NULL UNIQUE REFERENCES caregivers (id) ON DELETE CASCADE
+  ) STRICT;
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
   BABIES_AND_FEEDINGS,
   DIAPERS_PUMPINGS_AND_WEIGH_INS,
+  GOOGLE_IDENTITIES,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

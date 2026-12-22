@@ -35,7 +35,10 @@ If you did not ask for it, there is nothing to do. Your password has not changed
   });
 }
 
-/** Sets the password, and signs the caregiver out everywhere. */
+/**
+ * Sets the password, and signs the caregiver out everywhere. Whoever opened the link holds the
+ * mailbox now, so a Google account added before that has to earn its place again.
+ */
 export async function resetPassword(
   { database, clock }: Pick<Ports, 'database' | 'clock'>,
   token: string,
@@ -54,6 +57,7 @@ export async function resetPassword(
       caregiver_id,
     );
     database.run('DELETE FROM password_resets WHERE caregiver_id = ?', caregiver_id);
+    database.run('DELETE FROM google_identities WHERE caregiver_id = ?', caregiver_id);
     database.run('DELETE FROM sessions WHERE caregiver_id = ?', caregiver_id);
   });
 }

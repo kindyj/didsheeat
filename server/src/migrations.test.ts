@@ -88,6 +88,73 @@ test('a migration another process has just made is not made again', async (t) =>
   assert.equal(second.get('PRAGMA user_version')?.user_version, MIGRATIONS.length);
 });
 
+/** Every row the tables of an earlier schema can hold for one household, and a sign-up. */
+const ROWS_BEFORE_GOOGLE = `
+  INSERT INTO households VALUES ('h', 'us', 1);
+  INSERT INTO caregivers VALUES ('c', 'h', 'ada@example.com', 'hash', 1);
+  INSERT INTO caregivers VALUES ('d', 'h', 'bob@example.com', 'hash', 2);
+  INSERT INTO sign_ups VALUES ('t1', 'eve@example.com', 'hash', 9);
+  INSERT INTO sessions VALUES ('t2', 'c', 9);
+  INSERT INTO password_resets VALUES ('t3', 'c', 9);
+  INSERT INTO invitations VALUES ('t4', 'h', 'c', 'eve@example.com', 9);
+  INSERT INTO babies VALUES ('h', 'b', 'Test Baby', NULL, 1, 1);
+  INSERT INTO breast_timers VALUES ('h', 'e', 'b', 'left', 0, 1, 0, 1);
+  INSERT INTO pumping_timers VALUES ('h', 'e', 1, 0, 1);
+  INSERT INTO feedings (household_id, id, baby_id, updated_at_ms, change_number, caregiver_id,
+      occurred_at_ms, utc_offset_mins, method, side, duration_secs)
+    VALUES ('h', 'e', 'b', 1, 1, 'c', 1, 0, 'breast', 'left', 60);
+  INSERT INTO diapers (household_id, id, baby_id, updated_at_ms, change_number, caregiver_id,
+      occurred_at_ms, utc_offset_mins, is_wet, is_dirty)
+    VALUES ('h', 'e', 'b', 1, 1, 'c', 1, 0, 1, 0);
+  INSERT INTO pumpings (household_id, id, updated_at_ms, change_number, caregiver_id,
+      occurred_at_ms, utc_offset_mins, duration_secs)
+    VALUES ('h', 'e', 1, 1, 'c', 1, 0, 60);
+  INSERT INTO weigh_ins (household_id, id, baby_id, updated_at_ms, change_number, caregiver_id,
+      occurred_at_ms, utc_offset_mins, weight_grams)
+    VALUES ('h', 'e', 'b', 1, 1, 'c', 1, 0, 4200);`;
+const MIGRATIONS_BEFORE_GOOGLE = 3;
+
+test('adding Google identities to a database in use keeps every row as it was', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-database-'));
+  const path = join(folder, 'test.db');
+  const everyRow = (database: Database) =>
+    database
+      .all("SELECT name, sql FROM sqlite_schema WHERE type = 'table' ORDER BY name")
+      .filter(({ name }) => name !== 'google_identities')
+      .map(({ name, sql }) => ({ sql, rows: database.all(`SELECT * FROM ${String(name)}`) }));
+  const earlier = openSqliteDatabase(path);
+  migrate(earlier, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_GOOGLE));
+  earlier.exec(ROWS_BEFORE_GOOGLE);
+  const before = everyRow(earlier);
+  assert.ok(before.every(({ rows }) => rows.length > 0));
+  earlier.close();
+
+  const database = openSqliteDatabase(path);
+  t.after(async () => {
+    database.close();
+    await rm(folder, { recursive: true });
+  });
+  migrate(database);
+
+  assert.deepEqual(everyRow(database), before);
+  database.run("INSERT INTO google_identities VALUES ('g', 'c')");
+  database.run("DELETE FROM caregivers WHERE id = 'c'");
+  assert.deepEqual(database.all('SELECT * FROM google_identities'), []);
+});
+
+test('a Google account belongs to one caregiver, and a caregiver has one at most', () => {
+  const database = databaseWithCaregiver();
+  database.run("INSERT INTO caregivers VALUES ('d', 'h', 'bob@example.test', 'hash', 1)");
+  const add = (google_account_id: string, caregiver_id: string) =>
+    database.run('INSERT INTO google_identities VALUES (?, ?)', google_account_id, caregiver_id);
+
+  add('g', 'c');
+
+  assert.throws(() => add('g', 'd'), /UNIQUE/);
+  assert.throws(() => add('another', 'c'), /UNIQUE/);
+  assert.throws(() => add('another', 'nobody'), /FOREIGN KEY/);
+});
+
 test('every table holding household data is deleted with its household', () => {
   assert.deepEqual(tablesNotDeletedWithHousehold(migratedDatabase()), []);
 });
