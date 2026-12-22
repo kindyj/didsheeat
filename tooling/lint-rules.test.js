@@ -64,7 +64,7 @@ const FORBIDDEN = [
 ];
 
 for (const [code, rule] of FORBIDDEN) {
-  test(`reports ${code.replace('\n', ' ')}`, async () => {
+  test(`reports ${code.replaceAll('\n', ' ')}`, async () => {
     assert.deepEqual(await reportedRules(code, FEATURE_FILE), [rule]);
   });
 }
