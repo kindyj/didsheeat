@@ -20,12 +20,16 @@ For the client:
 
 | Step                                                                | File                                      |
 | ------------------------------------------------------------------- | ----------------------------------------- |
-| The calls, which parse the replies                                  | `client/src/api/request.ts`               |
+| The calls, which parse the replies                                  | `client/src/api/entry-calls.ts`           |
+| What every kind shares: saving, editing, deleting, timers, a row    | `client/src/entries/`                     |
 | What is worked out, given the time as an argument                   | `client/src/feedings/feeding-words.ts`    |
 | The form, which keeps what was typed when a save fails              | `client/src/feedings/bottle-form.tsx`     |
 | Sending it, under an id made once                                   | `client/src/feedings/use-feeding-save.ts` |
-| A screen that reads again while it is looked at                     | `client/src/feedings/day-screen.tsx`      |
-| Its tests, against a server in memory and a clock that stands still | `client/src/feedings/day-screen.test.ts`  |
+| A button that logs an entry with no form                            | `client/src/diapers/log-diaper.tsx`       |
+| Its place among the day's entries                                   | `client/src/timeline/day-entries.tsx`     |
+| A screen that reads again while it is looked at                     | `client/src/timeline/day-screen.tsx`      |
+| Its tests, against a server in memory and a clock that stands still | `client/src/timeline/day-screen.test.ts`  |
 | The address of the screen, which holds no other code                | `client/src/app/day.tsx`                  |
+| Naming a screen that needs a caregiver, or it is open to everybody  | `client/src/app/_layout.tsx`              |
 
 Every colour comes from `useTheme` in `client/src/theme/`. The app is dark until the caregiver chooses light in Settings, whatever the device is set to.

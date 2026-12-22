@@ -1,1 +1,1 @@
-export { DayScreen as default } from '@/feedings';
+export { DayScreen as default } from '@/timeline';
