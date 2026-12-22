@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import express, { type ErrorRequestHandler, type Express } from 'express';
 
 import { healthRoutes } from './health/routes.ts';
@@ -5,12 +8,13 @@ import type { Ports } from './ports/index.ts';
 
 interface AppOptions {
   ports: Ports;
-  /** The folder holding the client's web export. */
+  /** The folder holding the client's web export. Its page is read once, here. */
   web_dir: string;
   log_error: (error: unknown) => void;
 }
 
 export function createApp({ ports, web_dir, log_error }: AppOptions): Express {
+  const page = readFileSync(join(web_dir, 'index.html'), 'utf8');
   const app = express();
   app.disable('x-powered-by');
 
@@ -20,10 +24,9 @@ export function createApp({ ports, web_dir, log_error }: AppOptions): Express {
   });
 
   app.use(express.static(web_dir, { index: false }));
-  // The export is a single page that reads the path itself. `root` keeps express
-  // from refusing the file when a folder above web_dir starts with a dot.
+  // The export is a single page that reads the path itself.
   app.get('/{*path}', (_request, response) => {
-    response.sendFile('index.html', { root: web_dir });
+    response.type('html').send(page);
   });
 
   app.use(replyToError(log_error));

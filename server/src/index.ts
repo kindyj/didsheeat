@@ -19,7 +19,7 @@ const app = createApp({
   log_error: console.error,
 });
 
-app.listen(port, host, (error) => {
+const server = app.listen(port, host, (error) => {
   if (error) throw error;
-  console.log(`Did She Eat is listening on http://${host}:${port}`);
+  console.log('Did She Eat is listening on', server.address());
 });

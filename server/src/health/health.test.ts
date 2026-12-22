@@ -22,7 +22,7 @@ test('answers ok with the time from the clock', async (t) => {
 test('fails when the database does not answer', async (t) => {
   const closed_database = openSqliteDatabase(':memory:');
   closed_database.close();
-  const server = await startTestServer({ ports: { database: closed_database } });
+  const server = await startTestServer({ database: closed_database });
   t.after(server.stop);
 
   const response = await server.request('/api/health');

@@ -10,7 +10,8 @@ declare module 'express' {
     readonly headersSent: boolean;
     status(code: number): this;
     json(body: unknown): this;
-    sendFile(path: string, options: { root: string }): void;
+    type(content_type: string): this;
+    send(body: string): this;
   }
 
   export type NextFunction = (error?: unknown) => void;

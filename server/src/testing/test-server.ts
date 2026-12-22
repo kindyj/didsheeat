@@ -1,4 +1,5 @@
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 
 import { createApp } from '../app.ts';
 import { fixedClock } from '../ports/fixed-clock.ts';
@@ -8,17 +9,12 @@ import { openSqliteDatabase } from '../ports/sqlite-database.ts';
 
 export const TEST_NOW = '2026-01-02T03:04:05.000Z';
 
-interface TestServerOptions {
-  ports?: Partial<Ports>;
-  web_dir?: string;
-}
-
 /** The whole app on a free port of this machine, with an in-memory database and a fixed clock. */
-export async function startTestServer({ ports, web_dir }: TestServerOptions = {}) {
+export async function startTestServer(ports: Partial<Ports> = {}) {
   const database = openSqliteDatabase(':memory:');
   const app = createApp({
     ports: { database, clock: fixedClock(TEST_NOW), mail: memoryMail(), ...ports },
-    web_dir: web_dir ?? import.meta.dirname,
+    web_dir: join(import.meta.dirname, 'web-export'),
     log_error: () => {},
   });
   const server = app.listen(0, '127.0.0.1');

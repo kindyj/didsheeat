@@ -6,6 +6,7 @@ Traps already hit in this repository. Read before acting; add one as a rule, the
 - **The `overrides` on `plist` and `minimatch` replace vulnerable versions that Expo's build tools ask for.** Dependency review blocks a pull request without them. When upgrading Expo, remove them and run `npm audit`; put back only what it still reports.
 - **Import a file in `server/` or `shared/` with its `.ts` extension, never `.js`.** Metro bundles `shared/` from source and does not map `./health.js` to `health.ts`.
 - **Send a file with `response.sendFile(name, { root })`, not an absolute path.** Express answers 404 for an absolute path with a dot folder anywhere in it, and a Claude Code worktree lives under `.claude/`.
+- **Run `npm run build:web` before `npm start`, and restart the server after building again.** It reads `client/dist/index.html` once as it starts, and does not start without it.
 - **Keep `web.output` in `client/app.json` at `single`.** The Expo template's `server` output puts no `index.html` at the top of `client/dist`, which is the file the server sends for every screen.
 - **A column or property may not be named `data`, `info`, `temp`, `result`, `utils`, `manager`, `process` or `handle` either.** `id-denylist` reports object keys as well as variables. Reading `reply.data` from a library is allowed; rename it when destructuring.
 - **An agent cannot open `.env.example` with its file tools.** The deny rule for `.env.*` in `.claude/settings.json` covers it. The settings are defined in `server/src/settings.ts`.
