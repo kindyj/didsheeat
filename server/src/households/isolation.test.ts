@@ -230,13 +230,18 @@ test('the neighbours have a row in every table that holds household data', async
   }
 });
 
+/** A path from ROUTES with the seeded ids in place of their names. */
+function filledPath(path: string, bob: TestCaregiver) {
+  const ids = Object.entries({ ...SEEDED_IDS, bob_id: bob.id });
+  return ids.reduce((filled, [name, id]) => filled.replace(`:${name}`, id), path);
+}
+
 for (const { method, path, body, status } of ROUTES) {
   test(`${method} ${path}: one household cannot read or change another's`, async (t) => {
     const neighbours = await startNeighbours(t);
     const { server, ada, bob } = neighbours;
     const eve = addCaregiver(server, 'eve@example.test');
-    const ids = Object.entries({ ...SEEDED_IDS, bob_id: bob.id });
-    const target = ids.reduce((filled, [name, id]) => filled.replace(`:${name}`, id), path);
+    const target = filledPath(path, bob);
     const before = rowsOf(server, ada.household_id);
 
     const unsigned = await server.api(method, target, { body: body?.(neighbours) });
@@ -252,5 +257,21 @@ for (const { method, path, body, status } of ROUTES) {
       assert.ok(!reply.includes(secret), reply);
     }
     assert.deepEqual(rowsOf(server, ada.household_id), before);
+  });
+}
+
+for (const { method, path, body } of ROUTES) {
+  test(`${method} ${path}: the answer says no-store, signed in or out`, async (t) => {
+    const neighbours = await startNeighbours(t);
+    const { server, ada, bob } = neighbours;
+    const target = filledPath(path, bob);
+
+    const unsigned = await server.api(method, target, { body: body?.(neighbours) });
+    assert.equal(unsigned.status, 401);
+    assert.equal(unsigned.headers.get('cache-control'), 'no-store');
+
+    const signed = await ada.api(method, target, body?.(neighbours));
+    assert.notEqual(signed.status, 401);
+    assert.equal(signed.headers.get('cache-control'), 'no-store');
   });
 }
