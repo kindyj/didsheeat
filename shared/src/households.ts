@@ -27,3 +27,4 @@ export const acceptInvitationRequestSchema = z.object({
 });
 
 export type Household = z.infer<typeof householdSchema>;
+export type AcceptInvitationRequest = z.infer<typeof acceptInvitationRequestSchema>;

@@ -2,3 +2,10 @@
 declare module 'react-dom/server' {
   export function renderToStaticMarkup(node: import('react').ReactNode): string;
 }
+
+declare module 'react-dom/client' {
+  export function createRoot(container: unknown): {
+    render(node: import('react').ReactNode): void;
+    unmount(): void;
+  };
+}
