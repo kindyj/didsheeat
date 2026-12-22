@@ -18,7 +18,7 @@ The site runs on Azure App Service behind Cloudflare. Set up on 2026-12-22.
 | MX, TXT | `send.mail`              | Resend's bounce address and SPF                                                 | no      |
 | CNAME   | `rsend.mail`             | Resend                                                                          | no      |
 
-- **Every answer under `/api` carries `Cache-Control: no-store`,** set in one place in `server/src/app.ts`. The website's own files do not get it.
+- **Every answer under `/api` carries `Cache-Control: no-store`,** set in one place in `server/src/app.ts`. Of the website's own files only the service worker gets it (`server/src/web-export.ts`).
 - **Never give Cloudflare a rule that caches `/api`.**
 - **Only Cloudflare can reach the app.** The access restrictions in `azure/origin-access.json` allow Cloudflare's published ranges and deny everything else. Test the live site through https://didsheeat.com.
 - **After any change to the app's networking**, this must print 403: `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.azurewebsites.net/`

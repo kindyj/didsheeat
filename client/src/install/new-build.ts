@@ -25,12 +25,12 @@ type Workers = Pick<ServiceWorkerContainer, 'register' | 'addEventListener' | 'c
 
 interface NewBuildOptions {
   workers: Workers;
-  /** The paths of the scripts the open page was loaded with. */
-  open_scripts: string[];
+  /** What the open page says of its own build. */
+  open_build: ShellAnswer;
   reload: () => void;
 }
 
-export function createNewBuild({ workers, open_scripts, reload }: NewBuildOptions): NewBuild {
+export function createNewBuild({ workers, open_build, reload }: NewBuildOptions): NewBuild {
   const listeners = new Set<() => void>();
   let is_ready = false;
   let registration: Promise<ServiceWorkerRegistration | undefined> | undefined;
@@ -39,7 +39,11 @@ export function createNewBuild({ workers, open_scripts, reload }: NewBuildOption
 
   function hearAnswer(answer: unknown) {
     if (!isShellAnswer(answer)) return;
-    is_ready = !answer.page_scripts.every((path) => open_scripts.includes(path));
+    // The worker that answers may be of an older build than the page: after a deploy the page comes
+    // from the server at once, while the last build's worker stays until the new one has its files.
+    is_ready =
+      answer.built_at_ms > open_build.built_at_ms &&
+      !answer.page_scripts.every((path) => open_build.page_scripts.includes(path));
     for (const listener of listeners) listener();
   }
 
@@ -74,6 +78,8 @@ function isShellAnswer(answer: unknown): answer is ShellAnswer {
   return (
     typeof answer === 'object' &&
     answer !== null &&
+    'built_at_ms' in answer &&
+    typeof answer.built_at_ms === 'number' &&
     'page_scripts' in answer &&
     Array.isArray(answer.page_scripts)
   );
@@ -89,7 +95,12 @@ export function newBuildFor(platform: string): NewBuild {
   if (!is_installable) return NO_NEW_BUILD;
   return createNewBuild({
     workers: navigator.serviceWorker,
-    open_scripts: Array.from(document.scripts, ({ src }) => new URL(src, location.href).pathname),
+    open_build: {
+      built_at_ms: Number(
+        document.querySelector('meta[name="built-at-ms"]')?.getAttribute('content'),
+      ),
+      page_scripts: Array.from(document.scripts, ({ src }) => new URL(src, location.href).pathname),
+    },
     reload: () => location.reload(),
   });
 }

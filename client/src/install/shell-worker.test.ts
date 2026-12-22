@@ -4,19 +4,30 @@ import { test } from 'node:test';
 
 import { smallBrowser } from './small-browser.ts';
 
+const BUILT_AT_MS = { one: 1, two: 2, three: 3 };
+
 /** A build's worker, and the site as the server sends it. */
-function aBuild(name: string) {
+function aBuild(name: keyof typeof BUILT_AT_MS) {
+  const built_at_ms = BUILT_AT_MS[name];
   const script = `/_expo/entry-${name}.js`;
   const screen = `/_expo/day-${name}.js`;
   return {
-    shell: { build: name, files: ['/', script, screen, '/icon.png'], page_scripts: [script] },
-    site: { '/': `page of ${script}`, [script]: name, [screen]: name, '/icon.png': name },
+    shell: { built_at_ms, files: ['/', script, screen, '/icon.png'], page_scripts: [script] },
+    site: {
+      '/': `<meta content="${built_at_ms}" /> page ${name}`,
+      [script]: name,
+      [screen]: name,
+      '/icon.png': name,
+    },
   };
 }
 
+const PAGE_ONE = aBuild('one').site['/'];
+const PAGE_TWO = aBuild('two').site['/'];
+
 type Browser = ReturnType<typeof smallBrowser>;
 
-async function installBuild({ network, startWorker }: Browser, name: string) {
+async function installBuild({ network, startWorker }: Browser, name: keyof typeof BUILT_AT_MS) {
   const { shell, site } = aBuild(name);
   network.site = { ...site, '/api/babies': 'a family', '/API/babies': 'a family' };
   const worker = startWorker(shell);
@@ -32,13 +43,13 @@ test('nothing but the files of the build is ever stored', async () => {
   const browser = smallBrowser();
   const worker = await installBuild(browser, 'one');
   const stored = {
-    'app-shell-one': ['/', '/_expo/day-one.js', '/_expo/entry-one.js', '/icon.png'],
+    'app-shell-1': ['/', '/_expo/day-one.js', '/_expo/entry-one.js', '/icon.png'],
   };
   assert.deepEqual(browser.storedPaths(), stored);
 
   browser.network.site['/_expo/other.js'] = 'other';
   assert.equal(await words(worker.ask('/_expo/other.js')), 'other');
-  assert.match((await words(worker.ask('/', { mode: 'navigate' }))) ?? '', /^page of/);
+  assert.match((await words(worker.ask('/', { mode: 'navigate' }))) ?? '', /page one$/);
   assert.equal((await worker.ask('/day', { mode: 'navigate' }))?.status, 404);
   assert.deepEqual(browser.storedPaths(), stored);
 });
@@ -66,11 +77,8 @@ test('without a connection every screen opens, from what was kept', async () => 
   const worker = await installBuild(browser, 'one');
   browser.network.is_down = true;
 
-  assert.equal(await words(worker.ask('/', { mode: 'navigate' })), 'page of /_expo/entry-one.js');
-  assert.equal(
-    await words(worker.ask('/day', { mode: 'navigate' })),
-    'page of /_expo/entry-one.js',
-  );
+  assert.equal(await words(worker.ask('/', { mode: 'navigate' })), PAGE_ONE);
+  assert.equal(await words(worker.ask('/day', { mode: 'navigate' })), PAGE_ONE);
   assert.equal(await words(worker.ask('/_expo/day-one.js')), 'one');
   assert.equal(await words(worker.ask('/icon.png')), 'one');
 });
@@ -84,9 +92,12 @@ test('a page that takes too long is replaced with the kept one', async () => {
   const opening = words(worker.ask('/', { mode: 'navigate' })).then((text) => (page = text));
   await setImmediate();
   assert.equal(page, undefined);
-  browser.passWaits();
+  browser.passWaits(3999);
+  await setImmediate();
+  assert.equal(page, undefined);
+  browser.passWaits(4000);
   await opening;
-  assert.equal(page, 'page of /_expo/entry-one.js');
+  assert.equal(page, PAGE_ONE);
 });
 
 test('a page from the server is preferred, so a new build is seen at once', async () => {
@@ -94,7 +105,7 @@ test('a page from the server is preferred, so a new build is seen at once', asyn
   const worker = await installBuild(browser, 'one');
   browser.network.site = aBuild('two').site;
 
-  assert.equal(await words(worker.ask('/', { mode: 'navigate' })), 'page of /_expo/entry-two.js');
+  assert.equal(await words(worker.ask('/', { mode: 'navigate' })), PAGE_TWO);
   assert.equal(await words(worker.ask('/_expo/entry-two.js')), 'two');
 });
 
@@ -104,7 +115,7 @@ test('a new build takes over, and an open page of the last one can still load it
   const worker = await installBuild(browser, 'two');
   browser.network.is_down = true;
 
-  assert.equal(await words(worker.ask('/', { mode: 'navigate' })), 'page of /_expo/entry-two.js');
+  assert.equal(await words(worker.ask('/', { mode: 'navigate' })), PAGE_TWO);
   assert.equal(await words(worker.ask('/icon.png')), 'two');
   assert.equal(await words(worker.ask('/_expo/day-one.js')), 'one');
 });
@@ -114,13 +125,13 @@ test('the build before the last is deleted', async () => {
   await installBuild(browser, 'one');
   await installBuild(browser, 'two');
   await installBuild(browser, 'three');
-  assert.deepEqual(Object.keys(browser.storedPaths()), ['app-shell-two', 'app-shell-three']);
+  assert.deepEqual(Object.keys(browser.storedPaths()), ['app-shell-2', 'app-shell-3']);
 });
 
-test('a build that is deployed again is the newest again', async () => {
+test('a new build is asked of the server past the browser cache, and takes over at once', async () => {
   const browser = smallBrowser();
-  for (const name of ['one', 'two', 'one', 'three']) await installBuild(browser, name);
-  assert.deepEqual(Object.keys(browser.storedPaths()), ['app-shell-one', 'app-shell-three']);
+  await installBuild(browser, 'one');
+  assert.deepEqual(browser.asked, ['files with no-cache', 'skipWaiting', 'claim']);
 });
 
 test('a build that cannot be kept whole is not kept at all', async () => {
@@ -131,12 +142,16 @@ test('a build that cannot be kept whole is not kept at all', async () => {
 
   browser.network.site = { ...site, '/_expo/day-two.js': undefined as unknown as string };
   await assert.rejects(worker.install(), /Request failed/);
-  browser.network.site = { ...site, '/': 'page of /_expo/entry-three.js' };
+  browser.network.site = { ...site, '/': aBuild('three').site['/'] };
   await assert.rejects(worker.install(), /another build/);
-  assert.deepEqual(Object.keys(browser.storedPaths()), ['app-shell-one']);
+  // Only the first build's worker took over.
+  assert.equal(browser.asked.filter((what) => what === 'skipWaiting').length, 1);
+  assert.deepEqual(Object.keys(browser.storedPaths()), ['app-shell-1']);
 });
 
-test('a page that asks is told the scripts of the newest build', async () => {
+test('a page that asks is told when the build was made, and its scripts', async () => {
   const worker = await installBuild(smallBrowser(), 'one');
-  assert.deepEqual(worker.whichBuild(), [{ page_scripts: ['/_expo/entry-one.js'] }]);
+  assert.deepEqual(worker.whichBuild(), [
+    { built_at_ms: 1, page_scripts: ['/_expo/entry-one.js'] },
+  ]);
 });

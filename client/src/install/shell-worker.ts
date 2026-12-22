@@ -7,16 +7,16 @@
 
 /** The files of one build, as listed by `write-shell-worker.ts`. */
 export interface Shell {
-  /** Made from the files' contents, so another build has another one. */
-  build: string;
+  /** When the build was made. Its page says the same, in `<meta name="built-at-ms">`. */
+  built_at_ms: number;
   /** Their paths on the site, `/` for the page. */
   files: string[];
-  /** Those of the files that the page itself names. Any two builds differ in these. */
+  /** Those of the files that the page itself names. A change to any screen changes these. */
   page_scripts: string[];
 }
 
 /** What the worker answers a page that asks which build it keeps. */
-export type ShellAnswer = Pick<Shell, 'page_scripts'>;
+export type ShellAnswer = Pick<Shell, 'built_at_ms' | 'page_scripts'>;
 
 interface Lifetime {
   waitUntil(work: Promise<unknown>): void;
@@ -49,12 +49,12 @@ const CACHE_PREFIX = 'app-shell-';
 const PAGE_WAIT_MS = 4000;
 
 export function startShellWorker(worker: WorkerScope, shell: Shell): void {
-  const cache_name = CACHE_PREFIX + shell.build;
+  const cache_name = CACHE_PREFIX + shell.built_at_ms;
 
   worker.addEventListener('install', (event) => event.waitUntil(keepShell()));
   worker.addEventListener('activate', (event) => event.waitUntil(takeOver()));
   worker.addEventListener('message', ({ source }) =>
-    source?.postMessage({ page_scripts: shell.page_scripts }),
+    source?.postMessage({ built_at_ms: shell.built_at_ms, page_scripts: shell.page_scripts }),
   );
   worker.addEventListener('fetch', (event) => {
     const { request } = event;
@@ -68,8 +68,6 @@ export function startShellWorker(worker: WorkerScope, shell: Shell): void {
 
   /** Keeps every file or, when one is missing, nothing: the build before then stays in use. */
   async function keepShell() {
-    // A build deployed a second time counts as the newest again: the caches keep their order.
-    await worker.caches.delete(cache_name);
     const cache = await worker.caches.open(cache_name);
     try {
       // Asked for again even when the browser holds a copy, which may be of another build.
@@ -77,7 +75,7 @@ export function startShellWorker(worker: WorkerScope, shell: Shell): void {
         new Request(new URL(path, worker.location.origin), { cache: 'no-cache' });
       await cache.addAll(shell.files.map(requestFor));
       const page = await (await cache.match('/'))?.text();
-      if (!shell.page_scripts.every((path) => page?.includes(path))) {
+      if (!page?.includes(`content="${shell.built_at_ms}"`)) {
         throw new Error('The page is of another build than this worker.');
       }
     } catch (error) {

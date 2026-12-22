@@ -1,7 +1,13 @@
-/** Run by `npm run build:web` when Expo has written the website to `client/dist`. */
-import { fileURLToPath } from 'node:url';
+/** Run by `npm run build:web`, with the folder Expo has just written the website to. */
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { WORKER_FILE, writeShellWorker } from './write-shell-worker.ts';
 
-const { build, files } = writeShellWorker(fileURLToPath(new URL('../../dist', import.meta.url)));
-console.log(`Wrote ${WORKER_FILE} for build ${build}, which keeps ${files.length} files.`);
+const [, , export_dir] = process.argv;
+if (export_dir === undefined) throw new Error('Name the folder of the web export.');
+
+// Expo writes the page anew each time, so its own time is that of the build.
+const built_at_ms = Math.floor(statSync(join(export_dir, 'index.html')).mtimeMs);
+const { files } = writeShellWorker(export_dir, built_at_ms);
+console.log(`Wrote ${WORKER_FILE}, which keeps the ${files.length} files of build ${built_at_ms}.`);

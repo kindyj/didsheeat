@@ -9,7 +9,9 @@ const ORIGIN = 'https://site.example.test';
 export function smallBrowser() {
   const stored = new Map<string, Map<string, Response>>();
   const pathOf = ({ url }: { url: string }) => new URL(url).pathname;
-  const waits: (() => void)[] = [];
+  const waits: { callback: () => void; delay_ms: number }[] = [];
+  /** What workers asked of the browser as they were installed and took over. */
+  const asked: string[] = [];
   const network = { site: {} as Site, is_down: false, is_slow: false, sent: [] as string[] };
 
   async function send(path: string): Promise<Response> {
@@ -26,6 +28,7 @@ export function smallBrowser() {
     return {
       match: async (path: string) => files.get(path)?.clone(),
       async addAll(requests: Request[]) {
+        asked.push(...new Set(requests.map(({ cache }) => `files with ${cache}`)));
         const answers = await Promise.all(requests.map((request) => send(pathOf(request))));
         if (answers.some(({ ok }) => !ok)) throw new TypeError('Request failed');
         answers.forEach((answer, index) => {
@@ -50,10 +53,10 @@ export function smallBrowser() {
     const scope = {
       location: { origin: ORIGIN },
       caches,
-      clients: { claim: async () => undefined },
+      clients: { claim: async () => void asked.push('claim') },
       fetch: (request: Request) => send(pathOf(request)),
-      setTimeout: (callback: () => void) => waits.push(callback),
-      skipWaiting: async () => undefined,
+      setTimeout: (callback: () => void, delay_ms: number) => waits.push({ callback, delay_ms }),
+      skipWaiting: async () => void asked.push('skipWaiting'),
       addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
     };
     startShellWorker(scope as unknown as WorkerScope, shell);
@@ -83,10 +86,12 @@ export function smallBrowser() {
   }
 
   return {
+    asked,
     network,
     startWorker,
-    /** Lets every wait that has been started run out. */
-    passWaits: () => waits.splice(0).forEach((callback) => callback()),
+    /** Lets the waits run out that are no longer than this. */
+    passWaits: (passed_ms: number) =>
+      waits.forEach(({ callback, delay_ms }) => delay_ms <= passed_ms && callback()),
     /** What is stored: each cache by name, with the paths in it. */
     storedPaths: () =>
       Object.fromEntries([...stored].map(([name, files]) => [name, [...files.keys()].sort()])),

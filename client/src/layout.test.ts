@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import RootLayout from './app/_layout.tsx';
 import { createSignOuts } from './auth/index.ts';
+import { NO_NEW_BUILD } from './install/index.ts';
 import { PALETTES } from './theme/index.ts';
 import {
   memoryStorage,
@@ -29,6 +30,15 @@ test('a signed-in caregiver opens the app at home, not at the screens for signin
     text(),
     'index day log-bottle log-breast-feeding log-pumping log-weigh-in settings baby blocked, go to  index',
   );
+});
+
+test('the layout looks for a new build of the website, and offers it above the screens', async () => {
+  let watches = 0;
+  const watch = () => void (watches += 1);
+  const new_build = { ...NO_NEW_BUILD, watch, isReady: () => true };
+  const { text } = await openScreen(layout, { new_build, is_app_start: true });
+  assert.equal(watches, 1);
+  assert.match(text(), /^A new version is ready\. Update blocked, go to/);
 });
 
 test('nothing is shown until the device knows whether it is signed in', () => {

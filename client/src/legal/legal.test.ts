@@ -163,6 +163,8 @@ test('the privacy policy names everything kept on the device', () => {
     'dark or light',
     'ounces or millilitres',
     'which baby you last switched to',
+    'the website’s own files (its pages, code and pictures), kept by your browser',
+    'they hold none of your records',
     'does not save your entries for use without a connection',
   ];
   for (const field of kept) assert.ok(words.includes(field), `not named: ${field}`);

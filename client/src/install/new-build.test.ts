@@ -7,13 +7,16 @@ import { openScreen } from '../testing/index.ts';
 import { NewBuildNotice } from './index.ts';
 import { createNewBuild, newBuildFor, NO_NEW_BUILD } from './new-build.ts';
 
+const ONE = { built_at_ms: 1, page_scripts: ['/_expo/entry-one.js'] };
+const TWO = { built_at_ms: 2, page_scripts: ['/_expo/entry-two.js'] };
+
 /** The browser's side: which build its worker keeps, and which one the site has now. */
-function smallWorkers({ is_refused = false } = {}) {
+function smallWorkers({ is_refused = false, open_build = ONE } = {}) {
   const listeners = new Map<string, (event: object) => void>();
   const seen = { registered: [] as unknown[], updates: 0, reloads: 0 };
-  const site = { page_scripts: ['/_expo/entry-one.js'], is_down: false };
-  const answer = (page_scripts: unknown) =>
-    listeners.get('message')?.(new MessageEvent('message', { ['data']: { page_scripts } }));
+  const site = { ...ONE, is_down: false };
+  const answer = (build: unknown) =>
+    listeners.get('message')?.(new MessageEvent('message', { ['data']: build }));
   const workers = {
     controller: null as { postMessage(): void } | null,
     async register(...asked: unknown[]) {
@@ -32,13 +35,14 @@ function smallWorkers({ is_refused = false } = {}) {
   };
   /** The worker of the site's build starts to answer for the page. */
   function takeOver() {
-    const { page_scripts } = site;
-    workers.controller = { postMessage: () => answer(page_scripts) };
+    const { built_at_ms, page_scripts } = site;
+    workers.controller = { postMessage: () => answer({ built_at_ms, page_scripts }) };
     listeners.get('controllerchange')?.({});
   }
   const new_build = createNewBuild({
     workers: workers as unknown as ServiceWorkerContainer,
-    open_scripts: ['/_expo/entry-one.js', '/cdn-cgi/other.js'],
+    // A page may hold a script that is not the build's, put there on its way.
+    open_build: { ...open_build, page_scripts: [...open_build.page_scripts, '/other.js'] },
     reload: () => (seen.reloads += 1),
   });
   return { new_build, seen, site, takeOver, answer };
@@ -63,7 +67,7 @@ test('an open app hears of a new build when it returns to the front, and updates
   assert.equal(seen.updates, 1);
   assert.equal(text(), '');
 
-  site.page_scripts = ['/_expo/entry-two.js'];
+  Object.assign(site, TWO);
   await changeAppState('background');
   assert.equal(seen.updates, 1);
   await changeAppState('active');
@@ -76,6 +80,29 @@ test('an open app hears of a new build when it returns to the front, and updates
 test('a page that is already of the new build says nothing when its worker takes over', async () => {
   const { new_build, takeOver } = smallWorkers();
   const { text, catchUp } = await openScreen(createElement(NewBuildNotice), { new_build });
+  takeOver();
+  await catchUp();
+  assert.equal(text(), '');
+});
+
+test('a page of the newest build says nothing while the last build’s worker is still there', async () => {
+  const { new_build, site, takeOver } = smallWorkers({ open_build: TWO });
+  takeOver();
+  const { text, changeAppState } = await openScreen(createElement(NewBuildNotice), { new_build });
+  assert.equal(text(), '');
+  // The new worker cannot be installed, so the old one goes on answering.
+  await changeAppState('active');
+  assert.equal(text(), '');
+
+  Object.assign(site, TWO);
+  await changeAppState('active');
+  assert.equal(text(), '');
+});
+
+test('a build made again from the same screens is not offered', async () => {
+  const { new_build, site, takeOver } = smallWorkers();
+  const { text, catchUp } = await openScreen(createElement(NewBuildNotice), { new_build });
+  site.built_at_ms = 2;
   takeOver();
   await catchUp();
   assert.equal(text(), '');
@@ -96,11 +123,25 @@ test('an answer in another shape is ignored', () => {
   const { new_build, answer } = smallWorkers();
   new_build.watch();
   answer('entry-two.js');
-  answer(undefined);
+  answer({ page_scripts: TWO.page_scripts });
+  answer({ built_at_ms: 2 });
   assert.equal(new_build.isReady(), false);
 });
 
-test('there is no worker on an iPhone, nor while the site is being developed', () => {
-  assert.equal(newBuildFor('ios'), NO_NEW_BUILD);
+test('only a production build of the website has a worker', async (t) => {
+  await openScreen(createElement(NewBuildNotice));
+  const { NODE_ENV } = process.env;
+  const setMode = (mode = '') => Object.assign(process.env, { NODE_ENV: mode });
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {} });
+  Object.assign(document, { scripts: [] });
+  t.after(() => {
+    setMode(NODE_ENV);
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+  });
+
+  setMode('development');
   assert.equal(newBuildFor('web'), NO_NEW_BUILD);
+  setMode('production');
+  assert.equal(newBuildFor('ios'), NO_NEW_BUILD);
+  assert.notEqual(newBuildFor('web'), NO_NEW_BUILD);
 });

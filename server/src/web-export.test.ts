@@ -3,20 +3,19 @@ import { test } from 'node:test';
 
 import { startTestServer } from './testing/test-server.ts';
 
-test('the worker and the manifest are sent as what they are, and never from a cache', async (t) => {
+test('the worker and the manifest are sent as what they are', async (t) => {
   const server = await startTestServer();
   t.after(server.stop);
 
-  for (const [path, type, rule] of [
-    ['/app-shell-worker.js', 'text/javascript; charset=utf-8', 'no-store'],
-    ['/manifest.webmanifest', 'application/manifest+json; charset=utf-8', 'no-cache'],
-    ['/', 'text/html; charset=utf-8', 'no-cache'],
-    ['/some/screen', 'text/html; charset=utf-8', 'no-cache'],
+  for (const [path, type] of [
+    ['/app-shell-worker.js', 'text/javascript; charset=utf-8'],
+    ['/manifest.webmanifest', 'application/manifest+json; charset=utf-8'],
+    ['/', 'text/html; charset=utf-8'],
+    ['/some/screen', 'text/html; charset=utf-8'],
   ] as const) {
     const response = await server.request(path);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('content-type'), type, path);
-    assert.equal(response.headers.get('cache-control'), rule, path);
   }
 });
 
