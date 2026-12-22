@@ -11,6 +11,11 @@ function databaseWithNumbers() {
   return { database, add, count };
 }
 
+test('a write waits for another process to finish its own', () => {
+  const { database } = databaseWithNumbers();
+  assert.equal(database.get('PRAGMA busy_timeout')?.timeout, 5000);
+});
+
 test('a transaction keeps every write and returns what the work returned', () => {
   const { database, add, count } = databaseWithNumbers();
   const returned = database.transaction(() => {

@@ -110,15 +110,34 @@ test('the database holds neither a password nor a token', async (t) => {
   );
   await server.api('POST', '/password-reset', { body: { email: ADA.email } });
 
-  const tables = ['sign_ups', 'caregivers', 'sessions', 'password_resets'];
+  const invited = 'bob@example.test';
+  await server.api('POST', '/household/invitations', {
+    token: session.token,
+    body: { email: invited },
+  });
+
+  const tables = ['sign_ups', 'caregivers', 'sessions', 'password_resets', 'invitations'];
   const stored = JSON.stringify(
     tables.map((table) => server.database.all(`SELECT * FROM ${table}`)),
   );
   assert.match(stored, /token_hash/);
   const reset_token = mailedToken(server, ADA.email);
-  for (const secret of [ADA.password, session.token, confirmation_token, reset_token]) {
+  const invitation_token = mailedToken(server, invited);
+  const tokens = [session.token, confirmation_token, reset_token, invitation_token];
+  for (const secret of [ADA.password, ...tokens]) {
     assert.ok(!stored.includes(secret));
   }
+});
+
+test('signing in fails when the password changes while it is being checked', async (t) => {
+  const server = await serverWithAda(t);
+  const { database } = server;
+  database.interrupt(/^SELECT id, password_hash/, () => {
+    database.run("UPDATE caregivers SET password_hash = 'changed'");
+  });
+
+  assert.equal((await server.api('POST', '/sign-in', { body: ADA })).status, 401);
+  assert.deepEqual(database.all('SELECT * FROM sessions'), []);
 });
 
 test('signing out ends that session only', async (t) => {

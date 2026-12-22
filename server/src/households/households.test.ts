@@ -67,6 +67,41 @@ test('accepting asks first when it would delete a household, and not when others
   assert.deepEqual(emailsIn(await householdOf(cal)), [cal.email]);
 });
 
+test('joining one household leaves the invitations to and from others alone', async (t) => {
+  const { server, ada } = await serverWithAda(t);
+  const eve = addCaregiver(server, 'eve@example.test');
+  const bob = addCaregiver(server, 'bob@example.test');
+  await eve.api('POST', '/household/invitations', { email: bob.email });
+  const from_eve = mailedToken(server, bob.email);
+  await ada.api('POST', '/household/invitations', { email: bob.email });
+  const from_ada = mailedToken(server, bob.email);
+  await bob.api('POST', '/invitations/accept', { token: from_ada, ...CONFIRMED });
+
+  const response = await bob.api('POST', '/invitations/accept', { token: from_eve });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(emailsIn(await householdOf(eve)), [eve.email, bob.email]);
+});
+
+test('accepting a second invitation to the same household keeps the standing', async (t) => {
+  const { server, ada } = await serverWithAda(t);
+  const bob = addCaregiver(server, 'bob@example.test');
+  await ada.api('POST', '/household/invitations', { email: bob.email });
+  const first = mailedToken(server, bob.email);
+  await ada.api('POST', '/household/invitations', { email: bob.email });
+  const second = mailedToken(server, bob.email);
+  await bob.api('POST', '/invitations/accept', { token: first, ...CONFIRMED });
+  const before = await householdOf(bob);
+  server.clock.advance(1000);
+
+  const response = await bob.api('POST', '/invitations/accept', { token: second });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await householdOf(bob), before);
+  const again = await bob.api('POST', '/invitations/accept', { token: second });
+  assert.equal(again.status, 400);
+});
+
 test('an invitation is for the address it was sent to, and expires', async (t) => {
   const { server, ada } = await serverWithAda(t);
   await ada.api('POST', '/household/invitations', { email: 'bob@example.test' });

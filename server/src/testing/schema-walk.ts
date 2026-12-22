@@ -28,7 +28,10 @@ export function tablesNotDeletedWithHousehold(database: Database): string[] {
     const reached = waiting.filter((table) => {
       const references = referencesOf(database, table);
       return (
-        references.every(({ on_delete }) => ['CASCADE', 'SET NULL'].includes(on_delete)) &&
+        references.every(
+          ({ on_delete, is_required }) =>
+            on_delete === 'CASCADE' || (on_delete === 'SET NULL' && !is_required),
+        ) &&
         references.some(
           ({ to, on_delete, is_required }) =>
             on_delete === 'CASCADE' && is_required && deleted.has(to),

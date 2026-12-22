@@ -5,11 +5,14 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Database } from './database.ts';
 
 const IN_MEMORY = ':memory:';
+/** How long a statement waits for another process to finish writing, before it fails. */
+const BUSY_TIMEOUT_MS = 5000;
 
 /** Opens the database file, creating it and its folder. `:memory:` gives a test its own empty one. */
 export function openSqliteDatabase(path: string): Database {
   if (path !== IN_MEMORY) mkdirSync(dirname(path), { recursive: true });
   const connection = new DatabaseSync(path);
+  connection.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   connection.exec('PRAGMA foreign_keys = ON');
 
   return {

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { migrate } from './migrations.ts';
+import { migrate, MIGRATIONS } from './migrations.ts';
+import type { Database } from './ports/index.ts';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { tablesNotDeletedWithHousehold } from './testing/schema-walk.ts';
 
@@ -18,6 +22,72 @@ test('migrating twice changes nothing and keeps the rows', () => {
   assert.equal(database.all('SELECT id FROM households').length, 1);
 });
 
+const REBUILD_HOUSEHOLDS = `
+  CREATE TABLE new_households (
+    id TEXT PRIMARY KEY,
+    display_units TEXT NOT NULL,
+    created_at_ms INTEGER NOT NULL
+  ) STRICT;
+  INSERT INTO new_households SELECT id, display_units, created_at_ms FROM households;
+  DROP TABLE households;
+  ALTER TABLE new_households RENAME TO households;`;
+
+function databaseWithCaregiver() {
+  const database = migratedDatabase();
+  database.exec(`
+    INSERT INTO households VALUES ('h', 'us', 1);
+    INSERT INTO caregivers VALUES ('c', 'h', 'ada@example.test', 'hash', 1);`);
+  return database;
+}
+
+test('a migration that rebuilds a table keeps the rows that refer to it', () => {
+  const database = databaseWithCaregiver();
+
+  migrate(database, [...MIGRATIONS, REBUILD_HOUSEHOLDS]);
+
+  assert.equal(database.all('SELECT id FROM caregivers').length, 1);
+  database.run('DELETE FROM households');
+  assert.equal(database.all('SELECT id FROM caregivers').length, 0);
+});
+
+test('a migration that leaves a row referring to nothing is undone, and the rules stay on', () => {
+  const database = databaseWithCaregiver();
+
+  assert.throws(
+    () => migrate(database, [...MIGRATIONS, 'DELETE FROM households']),
+    /leaves rows in caregivers/,
+  );
+
+  assert.equal(database.all('SELECT id FROM households').length, 1);
+  assert.equal(database.get('PRAGMA user_version')?.user_version, MIGRATIONS.length);
+  assert.throws(
+    () => database.run("INSERT INTO caregivers VALUES ('d', 'none', 'b@example.test', 'hash', 1)"),
+    /FOREIGN KEY/,
+  );
+});
+
+test('a migration another process has just made is not made again', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-database-'));
+  const path = join(folder, 'test.db');
+  const [first, second] = [openSqliteDatabase(path), openSqliteDatabase(path)];
+  t.after(async () => {
+    first.close();
+    second.close();
+    await rm(folder, { recursive: true });
+  });
+  const migratedMeanwhile: Database = {
+    ...second,
+    transaction(work) {
+      migrate(first);
+      return second.transaction(work);
+    },
+  };
+
+  migrate(migratedMeanwhile);
+
+  assert.equal(second.get('PRAGMA user_version')?.user_version, MIGRATIONS.length);
+});
+
 test('every table holding household data is deleted with its household', () => {
   assert.deepEqual(tablesNotDeletedWithHousehold(migratedDatabase()), []);
 });
@@ -29,6 +99,9 @@ const BAD_TABLES = {
   'blocks the deletion of a caregiver': `
     household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
     caregiver_id TEXT REFERENCES caregivers (id)`,
+  'needs a caregiver it would lose': `
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    caregiver_id TEXT NOT NULL REFERENCES caregivers (id) ON DELETE SET NULL`,
 };
 
 for (const [reason, columns] of Object.entries(BAD_TABLES)) {

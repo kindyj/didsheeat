@@ -50,8 +50,8 @@ export function moveCaregiver(
     ...[old_household_id, id, email],
   );
   database.run(
-    'UPDATE caregivers SET household_id = ?, joined_at_ms = ? WHERE id = ? AND household_id = ?',
-    ...[household_id, now_ms, id, old_household_id],
+    'UPDATE caregivers SET household_id = ?, joined_at_ms = ? WHERE id = ?',
+    ...[household_id, now_ms, id],
   );
   deleteHouseholdIfEmpty(database, old_household_id);
 }

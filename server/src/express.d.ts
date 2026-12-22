@@ -6,7 +6,8 @@ declare module 'express' {
     readonly path: string;
     /** The parsed JSON, or undefined when the request carried none. */
     readonly body: unknown;
-    readonly params: Record<string, string>;
+    /** A `:name` in the path gives a string, a `*name` an array of its segments. */
+    readonly params: Record<string, string | string[]>;
     readonly socket: { readonly remoteAddress?: string | undefined };
     /** The value of a header, by its name in any case. */
     get(header: string): string | undefined;
