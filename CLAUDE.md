@@ -1,0 +1,74 @@
+# Did She Eat
+
+Tracks a baby's feedings, breast pumping, wet and dirty diapers, and weigh-ins, for the website didsheeat.com and an iPhone app. A public product with open sign-up. The repository is public: nothing secret or personal goes in a file, a commit message, a branch name or an issue.
+
+The architecture and the owner's decisions are in `docs/decisions/0001-architecture.md`. Read it before designing anything. A new decision gets its own numbered file beside it.
+
+## Stack
+
+- One npm workspace repo, TypeScript `strict` everywhere, Node 22.
+- `client/`: Expo (React Native) with Expo Router. Its web export is the website. One codebase for both: never add a web-only front end or a separate native app. iPhone only for now; Android is left for later.
+- `server/`: Express on Node's built-in SQLite (`node:sqlite`). It serves the API and the client's web export.
+- `shared/`: zod schemas and the types inferred from them. Client and server both import from here; neither declares an API shape of its own.
+
+## Conventions
+
+- **Organised by feature.** `feedings/`, `pumpings/`, `diapers/`, `weigh-ins/`, `babies/`, `households/`, `auth/` on both sides. A feature folder owns its routes, queries, tests and screens. No `controllers/`, `services/`, `models/` or `utils/` folders.
+- **Files stay short:** aim for 200 lines, never past 400.
+- **All I/O sits behind an interface:** the database, the clock, mail, and the client's one `api` module. Business logic takes these as arguments and never calls `fetch`, `Date.now()` or SQLite directly.
+- **One word per concept,** the same in the schema, the API and the screens. The words are in `GLOSSARY.md`.
+- **A number carries its unit in its name:** `volume_ml`, `weight_grams`, `duration_secs`. Storage is metric integers; ounces and pounds exist only at the screen.
+- **A boolean is an unnegated predicate:** `is_wet`, `has_ended`.
+- **An entry's id is made on the device** (UUID), and every write is idempotent: sending the same entry twice leaves one row. The client's outbox depends on it.
+- **An entry stores a UTC instant and the device's offset in minutes.** The server never decides what day it is for a caregiver.
+- **Every query on a household's data filters by the signed-in household.** A test proves one household cannot read or change another's; extend it for each new table.
+- **A table holding a household's data cascades on delete** from `households` or `caregivers`. Deleting an account takes everything with it (Apple requires in-app deletion).
+- **Sign-in is a bearer token, never a cookie.** Only the token's hash is stored.
+- **Tests come before the implementation,** and a change is one feature slice.
+
+## Prohibited
+
+- `any`, `@ts-ignore`, `eslint-disable`, or a skipped or weakened test.
+- Placeholder names outside a short local scope: `data`, `info`, `temp`, `result`, `utils`, `manager`, `process`, `handle`.
+- A function named like a read (`get*`, `find*`, `calc*`) that writes or sends.
+- Analytics, trackers or any third-party SDK that sees a family's entries. This is a child's health data.
+- Real names, real babies or real entries in tests, seeds, screenshots or prompts. Synthetic data only.
+- A new dependency without the owner's approval. Before proposing one, check its name, maintainer, last publish and known vulnerabilities on the npm registry. Client packages go in with `npx expo install`.
+- A `TODO`, `FIXME` or "for now" comment. File an issue instead.
+- A GitHub Action or Docker image referenced by a tag. Pin the full commit SHA or digest.
+- Creating or editing `ios/` or `android/` by hand. They are generated; configure native behaviour in `client/app.json`.
+
+## Commands
+
+Run from the repository root. These exist once the foundation issue has merged.
+
+- `npm test` runs every workspace's tests.
+- `npm run typecheck` runs `tsc --noEmit` in every workspace.
+- `npm run lint` runs eslint, the formatter check and the import-boundary check.
+- `npm run build:web` exports the client to `client/dist`, which the server serves.
+- `npm start` runs the server on port 3000 and reads `.env` if present. `.env.example` lists every setting.
+
+All four checks must be clean before a change is done.
+
+## Where the owner must write or approve
+
+Auth, anything that reads or deletes personal data, and hosting or DNS are no-go zones for unreviewed AI work: a pull request touching `auth/`, account deletion, household isolation, `azure/` or `scripts/deploy*` gets a second independent review and says so in its body.
+
+## Risks stay in a private register, out of this repository
+
+Everything attached to this repository is public: issues, pull request titles and bodies, review comments, commit messages, branch names, docs, code comments and test names.
+
+- **The test for what is sensitive:** could a stranger use the description to abuse the site, cost the owner money or reach someone else's data? If yes, it is a risk and stays private. If no, it is an ordinary bug or feature and goes on the board. When unsure, treat it as a risk.
+- **Risks and edge-case risks live in `risk-register.md`** in the private repository `kindyj/didsheeat-private`, checked out beside this one at `../didsheeat-private`. Read it before reviewing a pull request or filing anything about security or abuse. A risk listed there is not a finding unless the change makes it worse.
+- **A newly found risk becomes a register row, not an issue,** as it arises. It becomes a board issue only when the owner says it is to be worked on, and that issue, branch and pull request have neutral names and say what to build, not how the gap is used.
+- **Never describe a weakness publicly until its fix is deployed.**
+- **A reviewer returns security findings to the session that launched it,** which records them in the register. The public comment carries the verdict and only what is safe to publish.
+- **If the register is not on the machine, stop and say so.**
+
+## Expo
+
+- **Before using an Expo or Expo Router API, read the docs for the installed SDK** (docs index: https://docs.expo.dev/llms.txt). Expo renames and removes APIs every release, so remembered usage is often wrong.
+
+## Hosting and deploys
+
+`docs/hosting.md` describes the host once it exists. Read it before touching Azure, DNS, an app setting or a deploy. **Ask the owner before every deploy.** No deploy runs unattended.

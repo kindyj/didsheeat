@@ -1,0 +1,27 @@
+node_modules/
+dist/
+.expo/
+
+# Real settings and secrets. Commit .env.example only.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.mobileprovision
+
+# The database and anything else the server writes.
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Generated native projects
+ios/
+android/
+
+.playwright-mcp/
+.DS_Store
+npm-debug.*
