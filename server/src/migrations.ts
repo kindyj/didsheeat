@@ -116,8 +116,108 @@ const BABIES_AND_FEEDINGS = `
   CREATE INDEX breast_timers_by_baby ON breast_timers (household_id, baby_id);
 `;
 
+const DIAPERS_PUMPINGS_AND_WEIGH_INS = `
+  CREATE TABLE diapers (
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    baby_id TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    change_number INTEGER NOT NULL,
+    is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+    caregiver_id TEXT REFERENCES caregivers (id) ON DELETE SET NULL,
+    occurred_at_ms INTEGER,
+    utc_offset_mins INTEGER,
+    note TEXT,
+    is_wet INTEGER CHECK (is_wet IN (0, 1)),
+    is_dirty INTEGER CHECK (is_dirty IN (0, 1)),
+    PRIMARY KEY (household_id, id),
+    FOREIGN KEY (household_id, baby_id) REFERENCES babies (household_id, id) ON DELETE CASCADE,
+    CHECK (
+      CASE is_deleted
+        WHEN 0 THEN
+          occurred_at_ms IS NOT NULL AND utc_offset_mins IS NOT NULL
+          AND is_wet IS NOT NULL AND is_dirty IS NOT NULL
+        ELSE
+          COALESCE(caregiver_id, occurred_at_ms, utc_offset_mins, note, is_wet, is_dirty) IS NULL
+      END
+    )
+  ) STRICT;
+  CREATE INDEX diapers_by_baby ON diapers (household_id, baby_id, occurred_at_ms);
+  CREATE UNIQUE INDEX diapers_by_change ON diapers (household_id, change_number);
+  CREATE INDEX diapers_by_caregiver ON diapers (caregiver_id);
+
+  CREATE TABLE pumpings (
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    change_number INTEGER NOT NULL,
+    is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+    caregiver_id TEXT REFERENCES caregivers (id) ON DELETE SET NULL,
+    occurred_at_ms INTEGER,
+    utc_offset_mins INTEGER,
+    note TEXT,
+    left_volume_ml INTEGER,
+    right_volume_ml INTEGER,
+    frozen_volume_ml INTEGER,
+    duration_secs INTEGER,
+    PRIMARY KEY (household_id, id),
+    CHECK (
+      CASE is_deleted
+        WHEN 0 THEN
+          occurred_at_ms IS NOT NULL AND utc_offset_mins IS NOT NULL AND duration_secs IS NOT NULL
+        ELSE
+          COALESCE(caregiver_id, occurred_at_ms, utc_offset_mins, note, left_volume_ml,
+                   right_volume_ml, frozen_volume_ml, duration_secs) IS NULL
+      END
+    )
+  ) STRICT;
+  CREATE INDEX pumpings_by_time ON pumpings (household_id, occurred_at_ms);
+  CREATE UNIQUE INDEX pumpings_by_change ON pumpings (household_id, change_number);
+  CREATE INDEX pumpings_by_caregiver ON pumpings (caregiver_id);
+
+  CREATE TABLE pumping_timers (
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    started_at_ms INTEGER NOT NULL,
+    utc_offset_mins INTEGER NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (household_id, id)
+  ) STRICT;
+
+  CREATE TABLE weigh_ins (
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    baby_id TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    change_number INTEGER NOT NULL,
+    is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+    caregiver_id TEXT REFERENCES caregivers (id) ON DELETE SET NULL,
+    occurred_at_ms INTEGER,
+    utc_offset_mins INTEGER,
+    note TEXT,
+    weight_grams INTEGER,
+    PRIMARY KEY (household_id, id),
+    FOREIGN KEY (household_id, baby_id) REFERENCES babies (household_id, id) ON DELETE CASCADE,
+    CHECK (
+      CASE is_deleted
+        WHEN 0 THEN
+          occurred_at_ms IS NOT NULL AND utc_offset_mins IS NOT NULL AND weight_grams IS NOT NULL
+        ELSE
+          COALESCE(caregiver_id, occurred_at_ms, utc_offset_mins, note, weight_grams) IS NULL
+      END
+    )
+  ) STRICT;
+  CREATE INDEX weigh_ins_by_baby ON weigh_ins (household_id, baby_id, occurred_at_ms);
+  CREATE UNIQUE INDEX weigh_ins_by_change ON weigh_ins (household_id, change_number);
+  CREATE INDEX weigh_ins_by_caregiver ON weigh_ins (caregiver_id);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
-export const MIGRATIONS = [ACCOUNTS_AND_HOUSEHOLDS, BABIES_AND_FEEDINGS];
+export const MIGRATIONS = [
+  ACCOUNTS_AND_HOUSEHOLDS,
+  BABIES_AND_FEEDINGS,
+  DIAPERS_PUMPINGS_AND_WEIGH_INS,
+];
 
 const versionRowSchema = z.object({ user_version: z.int() });
 

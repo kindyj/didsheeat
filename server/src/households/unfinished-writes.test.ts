@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 
 import { addCaregiver, mailedToken, type TestCaregiver } from '../testing/caregivers.ts';
-import { addBaby, breastTimer, TEST_NOW_MS } from '../testing/entries.ts';
+import { addBaby, breastTimer, pumpingTimer, TEST_NOW_MS } from '../testing/entries.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
 interface WriteCase {
@@ -82,6 +82,15 @@ const CASES: WriteCase[] = [
     async prepare({ ada }) {
       const path = `/breast-timers/${randomUUID()}`;
       await ada.api('PUT', path, breastTimer(await addBaby(ada)));
+      return () => ada.api('PUT', `${path}/stop`, { stopped_at_ms: TEST_NOW_MS + 1000 });
+    },
+  },
+  {
+    name: 'stopping a pumping timer',
+    failing_write: /^DELETE FROM pumping_timers/,
+    async prepare({ ada }) {
+      const path = `/pumping-timers/${randomUUID()}`;
+      await ada.api('PUT', path, pumpingTimer());
       return () => ada.api('PUT', `${path}/stop`, { stopped_at_ms: TEST_NOW_MS + 1000 });
     },
   },

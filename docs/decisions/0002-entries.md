@@ -1,6 +1,6 @@
 # How entries are stored, edited and deleted
 
-Feedings are the first kind of entry. Diapers, pumpings and weigh-ins follow the same rules.
+Feedings, diapers, pumpings and weigh-ins all follow these rules.
 
 ## Decided by Josh (2026-12-22)
 
@@ -20,5 +20,9 @@ Feedings are the first kind of entry. Diapers, pumpings and weigh-ins follow the
 - **Ids are unique within a household,** so the primary key is `(household_id, id)`, and an entry's reference to its baby includes the household.
 - **Catching up goes by `change_number`, not by time.** The server numbers each change in a household as it arrives. An entry made offline arrives with an old `updated_at_ms`, which a cursor made of times would skip.
 - **A running breast timer is not an entry.** It is a row of its own, with no marker. Stopping it writes the feeding under the timer's id and deletes the timer in one transaction, so stopping twice leaves one feeding and a late start is refused.
+- **Each kind of entry numbers its own changes** and has its own `changes` route. A device keeps one `since` for each kind, and a number of one kind is never compared with a number of another.
+- **A pumping timer works as a breast timer does,** with no side to switch and no baby.
+- **A pumping's volumes may be null, meaning not measured,** because stopping a timer writes the pumping before anyone has read the bottles. Zero means that side gave nothing.
+- **A pumping records how much of it was frozen,** in `frozen_volume_ml`: null for none, and never more than the two sides together.
 - **Several timers may run for one baby at once.** Two caregivers who both press start get two timers and then two feedings, and nothing is lost.
 - **The kinds of a feeding are listed in `shared/`, not in a `CHECK`,** which SQLite cannot change without rebuilding the table.
