@@ -12,3 +12,6 @@ Traps already hit in this repository. Read before acting; add one as a rule, the
 - **An agent cannot open `.env.example` with its file tools.** The deny rule for `.env.*` in `.claude/settings.json` covers it. The settings are defined in `server/src/settings.ts`.
 - **Git hooks are set for the whole clone.** `npm install` in one worktree writes `core.hooksPath` for all of them, and a commit then needs `gitleaks` on the PATH.
 - **Lint reads names, not values, so some ways around the I/O rules pass it.** Watch for these in review: a renamed global (`const D = Date; D.now()`), a name built at run time (`globalThis[name]`), `process.hrtime()`, `navigator.sendBeacon()`, starting another program, and a dependency that does the I/O itself. When adding a package that makes network calls, add its name to `NETWORK.modules` in `eslint.config.js`.
+- **Call `request.get(name)` on the request; never destructure `get` from it.** Express reads the headers through `this`, so a detached `get` throws.
+- **`database.run` runs only the first statement in its text.** Use `database.exec` for several, as a migration does.
+- **Until a mail provider is set up, mail is written to `outbox-mail/` in `DATA_DIR`** (`data/` by default). Open the newest file there to get a confirmation, reset or invitation link when running the server by hand.

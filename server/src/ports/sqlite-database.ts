@@ -18,6 +18,19 @@ export function openSqliteDatabase(path: string): Database {
     run: (sql, ...values) => ({
       changed_rows: Number(connection.prepare(sql).run(...values).changes),
     }),
+    exec: (sql) => connection.exec(sql),
+    transaction(work) {
+      connection.exec('BEGIN IMMEDIATE');
+      try {
+        const returned = work();
+        if (returned instanceof Promise) throw new Error('A transaction must be synchronous.');
+        connection.exec('COMMIT');
+        return returned;
+      } catch (error) {
+        connection.exec('ROLLBACK');
+        throw error;
+      }
+    },
     close: () => connection.close(),
   };
 }
