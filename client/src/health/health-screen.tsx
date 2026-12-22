@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { api } from '@/api';
+
+const MESSAGES = {
+  checking: 'Checking the server…',
+  ok: 'The server is working.',
+  unreachable: 'The server cannot be reached.',
+};
+
+export function HealthScreen() {
+  const [status, setStatus] = useState<keyof typeof MESSAGES>('checking');
+
+  useEffect(() => {
+    let is_mounted = true;
+    api.getHealth().then(
+      () => is_mounted && setStatus('ok'),
+      () => is_mounted && setStatus('unreachable'),
+    );
+    return () => {
+      is_mounted = false;
+    };
+  }, []);
+
+  return (
+    <View style={styles.screen}>
+      <Text accessibilityRole="header" style={styles.title}>
+        Did She Eat
+      </Text>
+      <Text accessibilityLiveRegion="polite">{MESSAGES[status]}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
+  title: { fontSize: 28, fontWeight: '600' },
+});

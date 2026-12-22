@@ -1,0 +1,123 @@
+import { defineConfig, globalIgnores } from 'eslint/config';
+import tseslint from 'typescript-eslint';
+
+const PLACEHOLDER_NAMES = [
+  'data',
+  'info',
+  'temp',
+  'result',
+  'utils',
+  'manager',
+  'process',
+  'handle',
+];
+
+/** What only an implementation behind an interface may touch: by global name, by module, by syntax. */
+const NETWORK = {
+  message: 'Call the server through client/src/api/.',
+  globals: ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'],
+  modules: [
+    'expo/fetch',
+    'undici',
+    ...bothSpellings('http', 'https', 'http2', 'net', 'tls', 'dgram'),
+  ],
+};
+const CLOCK = {
+  message: 'Take the time from the Clock port.',
+  globals: ['performance'],
+  modules: bothSpellings('perf_hooks'),
+  // `Date` itself is allowed, to make a date from a given instant.
+  properties: [{ object: 'Date', property: 'now' }, ...onGlobalObjects('Date')],
+  syntax: [
+    "NewExpression[callee.name='Date'][arguments.length=0]",
+    "CallExpression[callee.name='Date']",
+  ],
+};
+const SQLITE = {
+  message: 'Take the Database port instead.',
+  modules: ['node:sqlite'],
+};
+
+const UNTRACEABLE_IMPORTS = [
+  {
+    selector: "ImportExpression[source.type!='Literal']",
+    message: 'Write the path as a plain string, so that the import rules can read it.',
+  },
+  {
+    selector: 'Identifier[name=/^(createRequire|getBuiltinModule)$/]',
+    message: 'Use import, so that the import rules can read the path.',
+  },
+];
+
+function bothSpellings(...names) {
+  return names.flatMap((name) => [name, `node:${name}`]);
+}
+
+function onGlobalObjects(property) {
+  return ['globalThis', 'window', 'self', 'global'].map((object) => ({ object, property }));
+}
+
+/** The rules that keep the given kinds of I/O out of a file. */
+function forbid(...kinds) {
+  const list = (entries) =>
+    kinds.flatMap((kind) => entries(kind).map((entry) => ({ ...entry, message: kind.message })));
+
+  return {
+    'no-restricted-globals': [
+      'error',
+      ...list(({ globals = [] }) => globals.map((name) => ({ name }))),
+    ],
+    'no-restricted-properties': [
+      'error',
+      ...list(({ globals = [], properties = [] }) => [
+        ...globals.flatMap(onGlobalObjects),
+        ...properties,
+      ]),
+    ],
+    // A type is erased, so importing one reaches nothing.
+    '@typescript-eslint/no-restricted-imports': [
+      'error',
+      { paths: list(({ modules }) => modules.map((name) => ({ name, allowTypeImports: true }))) },
+    ],
+    'no-restricted-syntax': [
+      'error',
+      ...UNTRACEABLE_IMPORTS,
+      ...list(({ modules, syntax = [] }) => [
+        ...modules.map((name) => ({ selector: `ImportExpression[source.value='${name}']` })),
+        ...syntax.map((selector) => ({ selector })),
+      ]),
+    ],
+  };
+}
+
+export default defineConfig(
+  globalIgnores(['**/dist/', '**/.expo/', '**/expo-env.d.ts', '.claude/', 'tooling/fixtures/']),
+  tseslint.configs.recommended,
+  {
+    // Named in full: eslint skips a file whose extension no entry names, without saying so.
+    files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
+    // An eslint-disable comment has no effect, and is itself reported.
+    linterOptions: { noInlineConfig: true },
+    // Declared so that reading process.env is not taken for a variable named `process`.
+    languageOptions: { globals: { ['process']: 'readonly' } },
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        { 'ts-ignore': true, 'ts-expect-error': true, 'ts-nocheck': true },
+      ],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      'id-denylist': ['error', ...PLACEHOLDER_NAMES],
+      'max-lines': ['error', { max: 400 }],
+      ...forbid(NETWORK, CLOCK, SQLITE),
+    },
+  },
+  // The implementations behind the interfaces, each let off its own rule only.
+  {
+    // The test server's file is here because tests reach the running app over HTTP.
+    files: ['client/src/api/**', 'server/src/testing/test-server.ts'],
+    rules: forbid(CLOCK, SQLITE),
+  },
+  { files: ['server/src/ports/system-clock.ts'], rules: forbid(NETWORK, SQLITE) },
+  { files: ['server/src/ports/sqlite-database.ts'], rules: forbid(NETWORK, CLOCK) },
+);
