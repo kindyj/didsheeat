@@ -2,9 +2,10 @@ import type { Feeding } from '@didsheeat/shared';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { clockText } from '@/days';
+import { agoText } from '@/entries';
 import { useChoice, useServices } from '@/services';
 import { useTheme } from '@/theme';
-import { agoText, describeFeeding } from './feeding-words';
+import { describeFeeding } from './feeding-words';
 
 interface LastFeedingProps {
   baby_name: string;

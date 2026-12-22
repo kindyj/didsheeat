@@ -1,23 +1,10 @@
 import {
-  babyListSchema,
-  babySchema,
-  breastTimerListSchema,
-  breastTimerSchema,
   errorReplySchema,
-  feedingListSchema,
-  feedingOrMarkerSchema,
   healthReplySchema,
   householdSchema,
   sessionReplySchema,
   type AcceptInvitationRequest,
-  type Baby,
-  type BabyWrite,
-  type BreastTimer,
-  type BreastTimerWrite,
   type Credentials,
-  type Feeding,
-  type FeedingOrMarker,
-  type FeedingWrite,
   type HealthReply,
   type Household,
   type NewPasswordRequest,
@@ -25,9 +12,10 @@ import {
   type SignUpRequest,
 } from '@didsheeat/shared';
 
+import { createEntryCalls, type EntryCalls } from './entry-calls.ts';
 import { RefusedError, UnreachableError } from './errors.ts';
 
-export interface Api {
+export interface Api extends EntryCalls {
   getHealth(): Promise<HealthReply>;
   signUp(sign_up: SignUpRequest): Promise<void>;
   confirmSignUp(link_token: string): Promise<void>;
@@ -40,20 +28,6 @@ export interface Api {
   getHousehold(): Promise<Household>;
   inviteCaregiver(email: string): Promise<void>;
   deleteAccount(): Promise<void>;
-
-  getBabies(): Promise<Baby[]>;
-  /** This and the other saves take an id made here. Sending one again changes nothing more. */
-  saveBaby(id: string, baby: BabyWrite): Promise<Baby>;
-  /** One baby's feedings from the first instant up to, not including, the second, earliest first. */
-  getFeedings(range: { baby_id: string; from_ms: number; until_ms: number }): Promise<Feeding[]>;
-  /** Answers with what the server now holds, which is another device's change when that is newer. */
-  saveFeeding(id: string, feeding: FeedingWrite): Promise<FeedingOrMarker>;
-  deleteFeeding(id: string, updated_at_ms: number): Promise<FeedingOrMarker>;
-  /** Those running in the household, on whichever device they were started. */
-  getBreastTimers(): Promise<BreastTimer[]>;
-  saveBreastTimer(id: string, timer: BreastTimerWrite): Promise<BreastTimer>;
-  /** Answers with the feeding that takes the timer's place. */
-  stopBreastTimer(id: string, stopped_at_ms: number): Promise<FeedingOrMarker>;
 }
 
 /** What the api needs of this device's session. */
@@ -136,38 +110,7 @@ export function createApi({ base_url, session, onAnswer, send = fetch }: ApiOpti
       await callSignedIn('DELETE', '/account');
     },
 
-    async getBabies() {
-      const response = await callSignedIn('GET', '/babies');
-      return babyListSchema.parse(await response.json()).babies;
-    },
-    async saveBaby(id, baby) {
-      return babySchema.parse(await (await callSignedIn('PUT', `/babies/${id}`, baby)).json());
-    },
-    async getFeedings({ baby_id, from_ms, until_ms }) {
-      const range = `baby_id=${baby_id}&from_ms=${from_ms}&until_ms=${until_ms}`;
-      const response = await callSignedIn('GET', `/feedings?${range}`);
-      return feedingListSchema.parse(await response.json()).feedings;
-    },
-    async saveFeeding(id, feeding) {
-      const response = await callSignedIn('PUT', `/feedings/${id}`, feeding);
-      return feedingOrMarkerSchema.parse(await response.json());
-    },
-    async deleteFeeding(id, updated_at_ms) {
-      const path = `/feedings/${id}?updated_at_ms=${updated_at_ms}`;
-      return feedingOrMarkerSchema.parse(await (await callSignedIn('DELETE', path)).json());
-    },
-    async getBreastTimers() {
-      const response = await callSignedIn('GET', '/breast-timers');
-      return breastTimerListSchema.parse(await response.json()).breast_timers;
-    },
-    async saveBreastTimer(id, timer) {
-      const response = await callSignedIn('PUT', `/breast-timers/${id}`, timer);
-      return breastTimerSchema.parse(await response.json());
-    },
-    async stopBreastTimer(id, stopped_at_ms) {
-      const response = await callSignedIn('PUT', `/breast-timers/${id}/stop`, { stopped_at_ms });
-      return feedingOrMarkerSchema.parse(await response.json());
-    },
+    ...createEntryCalls(callSignedIn),
   };
 }
 

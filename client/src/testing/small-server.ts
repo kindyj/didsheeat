@@ -1,13 +1,35 @@
-import type { Baby, BreastTimer, Feeding } from '@didsheeat/shared';
+import type {
+  Baby,
+  BreastTimer,
+  Diaper,
+  Feeding,
+  Pumping,
+  PumpingTimer,
+  WeighIn,
+} from '@didsheeat/shared';
 
-import { BABY, breastFeeding } from './entries';
+import { BABY, breastFeeding, pumping } from './entries';
 import { noContent, refusal, type RecordedRequest } from './recorded-server';
 
 interface Kept {
   babies: Baby[];
   feedings: Feeding[];
   breast_timers: BreastTimer[];
+  diapers: Diaper[];
+  pumpings: Pumping[];
+  pumping_timers: PumpingTimer[];
+  weigh_ins: WeighIn[];
 }
+
+const EMPTY: Kept = {
+  babies: [BABY],
+  feedings: [],
+  breast_timers: [],
+  diapers: [],
+  pumpings: [],
+  pumping_timers: [],
+  weigh_ins: [],
+};
 
 export const CAREGIVER_ID = '7d3f0c52-6a0e-4a53-9a55-0f6a4a0f7b11';
 
@@ -20,7 +42,7 @@ export function smallServer(first_kept: Partial<Kept> = {}) {
   let held: Promise<void> = Promise.resolve();
   const server = {
     requests,
-    kept: { babies: [BABY], feedings: [], breast_timers: [], ...first_kept } as Kept,
+    kept: { ...structuredClone(EMPTY), ...first_kept },
     /** While set, every request fails with it: an error for no answer, or a response. */
     failure: undefined as (() => Response | Error) | undefined,
     /** Keeps every answer back until the function it returns is called. */
@@ -57,22 +79,16 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
   const [, , kind, id = '', action] = pathname.split('/');
   const sent = { ...(body as object), id };
 
+  if (kind === 'feedings') return answerEntries('feedings', kept.feedings);
+  if (kind === 'diapers') return answerEntries('diapers', kept.diapers);
+  if (kind === 'pumpings') return answerEntries('pumpings', kept.pumpings);
+  if (kind === 'weigh-ins') return answerEntries('weigh_ins', kept.weigh_ins);
+
   switch (`${method} ${kind}${action ? ` ${action}` : ''}`) {
     case 'GET babies':
       return Response.json({ babies: kept.babies });
     case 'PUT babies':
       return Response.json(replace(kept.babies, sent as Baby));
-    case 'GET feedings':
-      return Response.json({ feedings: kept.feedings.filter(isInRange(searchParams)) });
-    case 'PUT feedings':
-      return Response.json(
-        replace(kept.feedings, { ...sent, is_deleted: false, caregiver_id: null } as Feeding),
-      );
-    case 'DELETE feedings': {
-      const [deleted] = remove(kept.feedings, id);
-      const updated_at_ms = Number(searchParams.get('updated_at_ms'));
-      return Response.json({ id, is_deleted: true, baby_id: deleted?.baby_id, updated_at_ms });
-    }
     case 'GET breast-timers':
       return Response.json({ breast_timers: kept.breast_timers });
     case 'PUT breast-timers': {
@@ -95,6 +111,23 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
       });
       return Response.json(replace(kept.feedings, feeding));
     }
+    case 'GET pumping-timers':
+      return Response.json({ pumping_timers: kept.pumping_timers });
+    case 'PUT pumping-timers':
+      return Response.json(replace(kept.pumping_timers, sent as PumpingTimer));
+    case 'PUT pumping-timers stop': {
+      const [timer] = remove(kept.pumping_timers, id);
+      const stopped = kept.pumpings.find((known) => known.id === id);
+      if (!timer) return stopped ? Response.json(stopped) : refusal(404, 'That timer is not here.');
+      const { stopped_at_ms } = body as { stopped_at_ms: number };
+      const timed = pumping({
+        id,
+        occurred_at_ms: timer.started_at_ms,
+        updated_at_ms: stopped_at_ms,
+        duration_secs: Math.round((stopped_at_ms - timer.started_at_ms) / 1000),
+      });
+      return Response.json(replace(kept.pumpings, timed));
+    }
     case 'GET household':
       return Response.json({
         id: '0b9d4f0e-55c1-4c36-8f5e-6a1d5d0a2c22',
@@ -105,7 +138,28 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
     default:
       return noContent();
   }
+
+  /** Reads, saves and deletes work alike for every kind of entry. */
+  function answerEntries<Entry extends Feeding | Diaper | Pumping | WeighIn>(
+    list_name: string,
+    entries: Entry[],
+  ): Response {
+    if (method === 'GET') {
+      return Response.json({ [list_name]: entries.filter(isInRange(searchParams)).sort(byTime) });
+    }
+    if (method === 'PUT') {
+      const saved = { ...sent, is_deleted: false, caregiver_id: null } as unknown as Entry;
+      return Response.json(replace(entries, saved));
+    }
+    const [deleted] = remove(entries, id);
+    const updated_at_ms = Number(searchParams.get('updated_at_ms'));
+    const about = deleted && 'baby_id' in deleted ? { baby_id: deleted.baby_id } : {};
+    return Response.json({ id, is_deleted: true, updated_at_ms, ...about });
+  }
 }
+
+const byTime = (one: { occurred_at_ms: number }, other: { occurred_at_ms: number }) =>
+  one.occurred_at_ms - other.occurred_at_ms;
 
 function replace<Row extends { id: string }>(rows: Row[], row: Row): Row {
   remove(rows, row.id);
@@ -120,6 +174,9 @@ function remove<Row extends { id: string }>(rows: Row[], id: string): Row[] {
 
 function isInRange(query: URLSearchParams) {
   const [from_ms, until_ms] = [Number(query.get('from_ms')), Number(query.get('until_ms'))];
-  return ({ baby_id, occurred_at_ms }: Feeding) =>
-    baby_id === query.get('baby_id') && occurred_at_ms >= from_ms && occurred_at_ms < until_ms;
+  return (entry: { baby_id?: string; occurred_at_ms: number }) =>
+    // A pumping is about no baby.
+    (entry.baby_id ?? null) === query.get('baby_id') &&
+    entry.occurred_at_ms >= from_ms &&
+    entry.occurred_at_ms < until_ms;
 }

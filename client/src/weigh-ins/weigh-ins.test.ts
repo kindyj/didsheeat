@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { createElement } from 'react';
+
+import {
+  BABY,
+  memoryStorage,
+  offline,
+  OPENED_AT_MS,
+  openScreen,
+  smallServer,
+  weighIn,
+} from '../testing/index.ts';
+import { DayScreen } from '../timeline/index.ts';
+import { LogWeighInScreen } from './index.ts';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const open = async (
+  screen: typeof DayScreen,
+  server = smallServer(),
+  storage = memoryStorage(),
+) => ({
+  server,
+  ...(await openScreen(createElement(screen), { token: 'token-1', server, storage })),
+});
+
+test('a weight typed in pounds and ounces is sent in grams', async () => {
+  const { type, press, server, visited } = await open(LogWeighInScreen);
+  await type('Pounds', '7');
+  await type('Ounces', '8.5');
+  await press('Save weigh-in');
+  const [saved] = server.writes();
+  assert.match(saved?.url ?? '', /\/api\/weigh-ins\/[0-9a-f-]{36}$/);
+  assert.deepEqual(saved?.body, {
+    baby_id: BABY.id,
+    weight_grams: 3416,
+    occurred_at_ms: OPENED_AT_MS,
+    utc_offset_mins: 0,
+    note: null,
+    updated_at_ms: OPENED_AT_MS,
+  });
+  assert.deepEqual(visited, ['dismissTo /']);
+});
+
+test('a caregiver who chose metric units types kilograms', async () => {
+  const storage = memoryStorage(new Map([['display_units', 'metric']]));
+  const { type, press, server } = await open(LogWeighInScreen, smallServer(), storage);
+  await type('Weight in kg', '3.45');
+  await press('Save weigh-in');
+  assert.equal(server.kept.weigh_ins[0]?.weight_grams, 3450);
+});
+
+test('what is not a weight is not sent, and a save that fails can be sent again', async () => {
+  const { text, type, press, server } = await open(LogWeighInScreen);
+  await press('Save weigh-in');
+  assert.ok(text().includes('Enter whole pounds'));
+  await type('Pounds', '7');
+  await type('Ounces', '17');
+  await press('Save weigh-in');
+  assert.ok(text().includes('ounces below 16'));
+  assert.deepEqual(server.writes(), []);
+
+  await type('Ounces', '7');
+  server.failure = offline;
+  await press('Save weigh-in');
+  assert.ok(text().includes('cannot be reached'));
+  server.failure = undefined;
+  await press('Save weigh-in');
+  assert.equal(server.writes()[1]?.url, server.writes()[0]?.url);
+  assert.equal(server.kept.weigh_ins.length, 1);
+});
+
+test('the weigh-ins before are listed below the form, the newest first, and can be changed', async () => {
+  const weigh_ins = [
+    weighIn({ occurred_at_ms: OPENED_AT_MS - 20 * DAY_MS, weight_grams: 3175 }),
+    weighIn({
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      occurred_at_ms: OPENED_AT_MS - 2 * DAY_MS,
+      weight_grams: 3416,
+    }),
+  ];
+  const { text, press, type, server, visited } = await open(
+    LogWeighInScreen,
+    smallServer({ weigh_ins }),
+  );
+  assert.ok(text().indexOf('7 lb 8.5 oz') < text().indexOf('7 lb 0 oz'));
+  assert.ok(text().includes('Wed, Dec 31') && text().includes('Sat, Dec 13'));
+
+  await press('Wed, Dec 31');
+  await type('Ounces', '9');
+  await press('Save changes');
+  assert.ok(server.writes()[0]?.url.endsWith('bbbbbbbbbbbb'));
+  assert.deepEqual(visited, []);
+  assert.ok(text().includes('7 lb 9 oz'));
+});
+
+test('a weigh-in is changed and deleted from the day', async () => {
+  const server = smallServer({ weigh_ins: [weighIn({ weight_grams: 3416, note: 'Clinic' })] });
+  const { text, press, type } = await open(DayScreen, server);
+  assert.ok(text().includes('Weighed 7 lb 8.5 oz') && text().includes('Clinic'));
+  await press('3:10 am');
+  await type('Note (optional)', '');
+  await press('Save changes');
+  assert.deepEqual(server.writes()[0]?.body, {
+    baby_id: BABY.id,
+    weight_grams: 3416,
+    occurred_at_ms: OPENED_AT_MS,
+    utc_offset_mins: 0,
+    note: null,
+    updated_at_ms: OPENED_AT_MS + 1,
+  });
+  await press('3:10 am');
+  await press('Delete this weigh-in');
+  await press('Delete for good');
+  assert.ok(!text().includes('Weighed'));
+});
