@@ -31,19 +31,28 @@ az rest --method patch --output none \
 
 ## Settings
 
-Configuration lives in the app's settings on Azure, not in the repository. `server/src/settings.ts` defines what the server reads.
+Configuration lives in the app's settings on Azure, not in the repository. `server/src/settings.ts` defines what the server reads; a setting it does not read yet does no harm.
 
-| Setting                          | What it is for                                                                                                 |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `HOST`                           | The address the server listens on. It must accept connections from outside the container.                      |
-| `DATABASE_PATH`                  | The database file. It must be under `/home/data`: a deploy empties the app's own folder, `/home/site/wwwroot`. |
-| `SCM_DO_BUILD_DURING_DEPLOYMENT` | Must be off. The zip is already built.                                                                         |
-| `PUBLIC_URL`, `VISITOR_HEADER`   | Set ahead of the accounts work (#3).                                                                           |
-| `SQLITE_JOURNAL`                 | The journal mode the database must use.                                                                        |
+Required before the first deploy. `scripts/deploy.sh` refuses to run while one of these is wrong:
 
-Azure sets `PORT` itself. `scripts/deploy.sh` refuses to run while `HOST`, `DATABASE_PATH` or `SCM_DO_BUILD_DURING_DEPLOYMENT` is wrong.
+| Setting                          | Value                     | Why                                                                                                                                 |
+| -------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `HOST`                           | `0.0.0.0`                 | The default accepts connections only from inside the container.                                                                     |
+| `DATA_DIR`                       | `/home/data`              | The folder for everything the server writes. A deploy empties the app's own folder, `/home/site/wwwroot`, so it must be outside it. |
+| `DATABASE_PATH`                  | `/home/data/didsheeat.db` | The database file. It overrides the one in `DATA_DIR`.                                                                              |
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false`                   | The zip is already built.                                                                                                           |
 
-- **Never turn on SQLite's WAL mode here.** `/home` is a network disk, and WAL needs shared memory that a network disk cannot give. The server sets no journal mode, so SQLite uses its default, a rollback journal, which works.
+Also set:
+
+| Setting          | What it is for                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `PUBLIC_URL`     | Where people open the site. Links in mail start with it. Read from the accounts work (#3) on.    |
+| `VISITOR_HEADER` | The header in which Cloudflare names the visitor's address. Read from the accounts work (#3) on. |
+| `SQLITE_JOURNAL` | The journal mode the database must use. Not read yet: #21.                                       |
+
+Azure sets `PORT` itself.
+
+- **Never turn on SQLite's WAL mode here.** `/home` is a network disk, and WAL needs shared memory that a network disk cannot give. The server sets no journal mode, so SQLite uses its default, a rollback journal. That has not been observed on this host yet.
 - **List setting names only, never values:** `az webapp config appsettings list -g didsheeat -n didsheeat --query "[].name"`
 - **Pass `--output none` to `az webapp config appsettings set`,** so it never prints settings back.
 - **Never pass a key on a command line.** It lands in shell history. Read it from a hidden prompt or a file outside any repository.
@@ -54,10 +63,10 @@ Azure sets `PORT` itself. `scripts/deploy.sh` refuses to run while `HOST`, `DATA
 
 1. Refuses unless on `main`, with nothing uncommitted, at the same commit as GitHub.
 2. Refuses while the plan's five-minute average `MemoryPercentage` is 85% or more, or a setting above is wrong.
-3. Runs `npm ci`, which replaces `node_modules`, then the four checks.
-4. Builds the zip with `scripts/deploy-package.sh`, unpacks it, and starts the server from it on this PC.
-5. Uploads it, then waits for `https://didsheeat.scm.azurewebsites.net/api/deployments` to report status 4, which is success.
-6. Waits for https://didsheeat.com to show the new commit in its `<meta name="commit">` tag, then checks `/api/health` and that the direct address still answers 403.
+3. Exports that commit to a temporary folder and works only there: `npm ci`, the four checks, and the web build.
+4. Builds the zip with `scripts/deploy-package.sh`, unpacks it, and starts the server from it on this PC. CI does this step too, on Linux.
+5. Repeats the first check, so nothing is uploaded if the checkout or `main` has moved. Then uploads the zip, then waits for `https://didsheeat.scm.azurewebsites.net/api/deployments` to report status 4, which is success.
+6. Waits for https://didsheeat.com to show the new build in its `<meta name="build">` tag, which is the commit and the time it was packaged, then checks `/api/health` and that the direct address still answers 403.
 
 **Do not deploy within 5 minutes of changing a setting.** The change restarts the app and its deploy service, which cuts off a deploy sent meanwhile.
 
@@ -67,14 +76,15 @@ The zip holds the server compiled to JavaScript, its production packages, and `c
 
 - Azure's build would run `npm install` for the whole workspace, Expo's build tools included, on a plan shared with other sites.
 - npm links `shared/` into `node_modules`, and a zip cannot carry a link. The packaging puts a compiled copy there instead.
-- What was started on this PC is what runs on the host. That holds only while every server package is plain JavaScript, so packaging fails on a compiled one.
+- What was started from the zip on this PC and in CI is what runs on the host. That holds only while every server package is plain JavaScript, so packaging fails on a compiled one.
 
 A package the running server imports belongs in `dependencies` in `server/package.json` or `shared/package.json`. Anything else is left out of the zip.
 
 ## Not in place yet
 
 - The first deploy. Until then the site shows Azure's default page.
-- `scripts/deploy.sh` has only been run with `--dry-run`: the upload and the steps after it are untested.
+- `scripts/deploy.sh` has only been run with `--dry-run` and against stand-ins: the real upload and the steps after it are untested.
 - The server reading `SQLITE_JOURNAL`: #21.
+- Node 24 LTS (#20). The web app runs `NODE|22-lts` until that lands.
 - Database backups: #11.
 - Real email: #12, and its key on the host: #17.

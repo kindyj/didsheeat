@@ -25,13 +25,23 @@ case "${1:-}" in
     ;;
 esac
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-# Any command that fails without a message of its own.
-trap 'echo "DEPLOY FAILED at line $LINENO of scripts/deploy.sh" >&2' ERR
+
+work=""
+explained=false
+finish() {
+  local code=$?
+  if [ -n "$work" ]; then rm -rf "$work/source" "$work/index"; fi
+  if [ $code -ne 0 ] && ! $explained; then
+    echo "DEPLOY FAILED: a command above stopped with an error." >&2
+  fi
+}
+trap finish EXIT
 
 step() { printf '\n== %s\n' "$*"; }
 
 fail() {
   echo "DEPLOY FAILED: $*" >&2
+  explained=true
   exit 1
 }
 
@@ -40,6 +50,7 @@ refusals=0
 refuse() {
   if ! $dry_run; then
     echo "REFUSED: $*" >&2
+    explained=true
     exit 1
   fi
   echo "WOULD REFUSE: $*" >&2
@@ -60,103 +71,140 @@ newest_deployment() {
   azure rest --url "$DEPLOYMENTS" --resource "https://management.azure.com/" --query "$1"
 }
 
-step "The code"
-[ "$(git rev-parse --abbrev-ref HEAD)" = main ] ||
-  refuse "not on main. Only reviewed, merged code is deployed."
-[ -z "$(git status --porcelain)" ] || refuse "there are uncommitted changes."
-git fetch --quiet origin main
-[ "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" ] ||
-  refuse "HEAD is not the same commit as main on GitHub."
-commit="$(git rev-parse HEAD)"
-echo "Commit $commit"
+# Sets `commit` the first time. After that the checkout must still be at it.
+commit=""
+check_code() {
+  local branch changes head
+  branch="$(git rev-parse --abbrev-ref HEAD)"
+  changes="$(git status --porcelain)"
+  head="$(git rev-parse HEAD)"
+  git fetch --quiet origin main
+  commit="${commit:-$head}"
+  [ "$branch" = main ] || refuse "not on main. Only reviewed, merged code is deployed."
+  [ -z "$changes" ] || refuse "there are uncommitted changes."
+  [ "$head" = "$commit" ] || refuse "the checkout moved from $commit to $head during the deploy."
+  [ "$(git rev-parse FETCH_HEAD)" = "$commit" ] ||
+    refuse "$commit is not the same commit as main on GitHub."
+}
 
-step "The shared plan's memory"
-plan_id="$(azure appservice plan show -g "$PLAN_GROUP" -n "$PLAN" --query id)"
-memory="$(azure monitor metrics list --resource "$plan_id" --metric MemoryPercentage \
-  --interval PT5M --aggregation Average \
-  --query "value[0].timeseries[0].data[?average!=null] | [-1].average")"
-if ! [[ "$memory" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
-  refuse "could not read the memory use of $PLAN."
-elif awk -v used="$memory" -v limit="$MEMORY_LIMIT" 'BEGIN { exit !(used >= limit) }'; then
-  refuse "$PLAN is using $memory% of its memory; the limit for a deploy is $MEMORY_LIMIT%."
-else
-  echo "$PLAN: $memory% over five minutes (limit $MEMORY_LIMIT%)"
-fi
+# Whether the exported files are still what the commit holds.
+source_is_unchanged() {
+  GIT_INDEX_FILE="$work/index" git read-tree "$commit" &&
+    GIT_INDEX_FILE="$work/index" git --work-tree="$work/source" diff --quiet "$commit" --
+}
 
-step "The host's settings"
-[ "$(setting HOST)" = 0.0.0.0 ] ||
-  refuse "HOST must be 0.0.0.0, or Azure cannot reach the server."
-[[ "$(setting DATABASE_PATH)" == /home/data/* ]] ||
-  refuse "DATABASE_PATH must be under /home/data. A deploy empties the app's own folder."
-[ "$(setting SCM_DO_BUILD_DURING_DEPLOYMENT)" = false ] ||
-  refuse "SCM_DO_BUILD_DURING_DEPLOYMENT must be false. The zip is already built."
-[ -z "$(azure webapp config show -g "$GROUP" -n "$APP" --query appCommandLine)" ] ||
-  refuse "the web app has a startup command. The zip's package.json starts the server."
-[ "$(status_of "$DIRECT/")" = 403 ] || refuse "$DIRECT did not answer 403."
-echo "Checked"
+# All of it is in a function so that bash has read the whole file before the first
+# step: switching branch part way cannot change the script that is running.
+main() {
+  step "The code"
+  check_code
+  echo "Commit $commit"
 
-step "Checks"
-npm ci --no-audit --no-fund
-npm test
-npm run typecheck
-npm run lint
-# Built without client/.env, which may point the site at a developer's own server,
-# and without Metro's cache, which may hold a build that did.
-env -u EXPO_PUBLIC_API_URL EXPO_NO_DOTENV=1 npm run build:web --workspace client -- --clear
-
-step "Package"
-work="$(cygpath -m "$(mktemp -d)")"
-bash scripts/deploy-package.sh "$work"
-[ -z "$(git status --porcelain)" ] || refuse "the checks or the build changed a committed file."
-
-if $dry_run; then
-  step "Dry run finished: nothing was uploaded"
-  echo "The zip is $work/app.zip"
-  [ "$refusals" -eq 0 ] || fail "a real deploy would have been refused for $refusals reason(s), listed above"
-  exit 0
-fi
-
-step "Upload"
-before="$(newest_deployment '[0].id')"
-az webapp deploy -g "$GROUP" -n "$APP" --src-path "$work/app.zip" --type zip --clean true \
-  --async true --track-status false --only-show-errors --output none
-
-step "Azure's record of the deploy"
-outcome=""
-deadline=$((SECONDS + 600))
-while [ $SECONDS -lt $deadline ]; do
-  # The deploy service restarts now and then, so one failed read is not an answer.
-  latest="$(newest_deployment '[0].[id, to_string(status)]' | tr '\n' ' ')" || latest=""
-  read -r id status _ <<<"$latest" || true
-  if [ -n "${id:-}" ] && [ "$id" != "$before" ]; then
-    echo "Deployment $id: status $status"
-    case "$status" in
-      4) outcome=ok && break ;;
-      3) fail "Azure reports the deployment failed. Its log: $DEPLOYMENTS/$id/log" ;;
-    esac
+  step "The shared plan's memory"
+  plan_id="$(azure appservice plan show -g "$PLAN_GROUP" -n "$PLAN" --query id)"
+  memory="$(azure monitor metrics list --resource "$plan_id" --metric MemoryPercentage \
+    --interval PT5M --aggregation Average \
+    --query "value[0].timeseries[0].data[?average!=null] | [-1].average")"
+  if ! [[ "$memory" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+    refuse "could not read the memory use of $PLAN."
+  elif awk -v used="$memory" -v limit="$MEMORY_LIMIT" 'BEGIN { exit !(used >= limit) }'; then
+    refuse "$PLAN is using $memory% of its memory; the limit for a deploy is $MEMORY_LIMIT%."
+  else
+    echo "$PLAN: $memory% over five minutes (limit $MEMORY_LIMIT%)"
   fi
-  sleep 10
-done
-[ "$outcome" = ok ] || fail "Azure did not report success within 10 minutes: $DEPLOYMENTS"
 
-step "The site, through Cloudflare"
-live=""
-deadline=$((SECONDS + 300))
-while [ $SECONDS -lt $deadline ]; do
-  page="$(curl -s --max-time 20 "$SITE/")" || page=""
-  if [[ "$page" == *"$commit"* ]]; then
-    live=yes
-    break
+  step "The host's settings"
+  [ "$(setting HOST)" = 0.0.0.0 ] ||
+    refuse "HOST must be 0.0.0.0, or Azure cannot reach the server."
+  # A deploy empties the app's own folder, so nothing it writes may be there.
+  [ "$(setting DATA_DIR)" = /home/data ] || refuse "DATA_DIR must be /home/data."
+  [ "$(setting DATABASE_PATH)" = /home/data/didsheeat.db ] ||
+    refuse "DATABASE_PATH must be /home/data/didsheeat.db."
+  [ "$(setting SCM_DO_BUILD_DURING_DEPLOYMENT)" = false ] ||
+    refuse "SCM_DO_BUILD_DURING_DEPLOYMENT must be false. The zip is already built."
+  startup="$(azure webapp config show -g "$GROUP" -n "$APP" --query appCommandLine)" ||
+    fail "could not read the web app's startup command."
+  [ -z "$startup" ] ||
+    refuse "the web app has a startup command. The zip's package.json starts the server."
+  [ "$(status_of "$DIRECT/")" = 403 ] || refuse "$DIRECT did not answer 403."
+  echo "Checked"
+
+  step "Checks, on a fresh copy of the commit"
+  work="$(mktemp -d)"
+  if command -v cygpath >/dev/null; then work="$(cygpath -m "$work")"; fi
+  mkdir "$work/source" "$work/package"
+  git archive --format=tar "$commit" | tar -x -C "$work/source"
+  (
+    cd "$work/source"
+    npm ci --no-audit --no-fund
+    npm test
+    npm run typecheck
+    npm run lint
+    # A developer's own address may be set here, and Metro's cache may hold a build that used it.
+    env -u EXPO_PUBLIC_API_URL npm run build:web --workspace client -- --clear
+  )
+  source_is_unchanged || fail "the checks or the build changed a committed file."
+
+  step "Package"
+  bash "$work/source/scripts/deploy-package.sh" "$commit" "$work/package"
+  build_id="$(cat "$work/package/build-id")"
+  [[ "$build_id" == "$commit"-* ]] || fail "the package is build $build_id, not commit $commit."
+
+  step "The code again, just before the upload"
+  check_code
+
+  if $dry_run; then
+    step "Dry run finished: nothing was uploaded"
+    echo "The zip is $work/package/app.zip"
+    [ "$refusals" -eq 0 ] || fail "a real deploy would have been refused for $refusals reason(s), listed above"
+    return
   fi
-  sleep 10
-done
-[ -n "$live" ] || fail "$SITE is not running $commit after 5 minutes."
-health="$(curl -sS --fail --max-time 20 "$SITE/api/health")" || fail "$SITE/api/health did not answer."
-[[ "$health" == *'"status":"ok"'* ]] || fail "$SITE/api/health answered: $health"
-echo "$health"
 
-direct="$(status_of "$DIRECT/")"
-[ "$direct" = 403 ] || fail "the site is live, but $DIRECT answered $direct and must answer 403."
-rm -rf "$work"
+  step "Upload"
+  before="$(newest_deployment '[0].id')"
+  az webapp deploy -g "$GROUP" -n "$APP" --src-path "$work/package/app.zip" --type zip --clean true \
+    --async true --track-status false --only-show-errors --output none
 
-step "Deployed $commit to $SITE"
+  step "Azure's record of the deploy"
+  outcome=""
+  deadline=$((SECONDS + 600))
+  while [ $SECONDS -lt $deadline ]; do
+    # The deploy service restarts now and then, so one failed read is not an answer.
+    latest="$(newest_deployment '[0].[id, to_string(status)]' | tr '\n' ' ')" || latest=""
+    read -r id status _ <<<"$latest" || true
+    if [ -n "${id:-}" ] && [ "$id" != "$before" ]; then
+      echo "Deployment $id: status $status"
+      case "$status" in
+        4) outcome=ok ;;
+        3) fail "Azure reports the deployment failed. Its log: $DEPLOYMENTS/$id/log" ;;
+      esac
+    fi
+    if [ "$outcome" = ok ]; then break; fi
+    sleep 10
+  done
+  [ "$outcome" = ok ] || fail "Azure did not report success within 10 minutes: $DEPLOYMENTS"
+
+  step "The site, through Cloudflare"
+  live=""
+  deadline=$((SECONDS + 300))
+  while [ $SECONDS -lt $deadline ]; do
+    page="$(curl -s --max-time 20 "$SITE/")" || page=""
+    if [[ "$page" == *"$build_id"* ]]; then
+      live=yes
+      break
+    fi
+    sleep 10
+  done
+  [ -n "$live" ] || fail "$SITE is not running build $build_id after 5 minutes."
+  health="$(curl -sS --fail --max-time 20 "$SITE/api/health")" || fail "$SITE/api/health did not answer."
+  [[ "$health" == *'"status":"ok"'* ]] || fail "$SITE/api/health answered: $health"
+  echo "$health"
+
+  direct="$(status_of "$DIRECT/")"
+  [ "$direct" = 403 ] || fail "the site is live, but $DIRECT answered $direct and must answer 403."
+  rm -rf "$work"
+
+  step "Deployed $commit to $SITE"
+}
+
+main; exit
