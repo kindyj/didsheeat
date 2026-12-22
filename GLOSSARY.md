@@ -17,6 +17,7 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **pumping timer**    | A pumping under way: when it started. Stopping it writes the pumping.                                      | pump session, stopwatch           |
 | **diaper**           | A diaper change: wet, dirty or both.                                                                       | nappy, change, potty              |
 | **weigh-in**         | A baby's weight at a moment, in `weight_grams`.                                                            | weight, measurement, growth       |
+| **timeline**         | Everything recorded on one day, every kind in one list by time.                                            | feed, history, activity           |
 | **outbox**           | The entries saved on the device that the server has not confirmed yet. Sending one twice leaves one entry. | queue, sync list, pending, drafts |
 | **marker**           | What stays of a deleted entry so that other devices delete it too. It holds none of the contents.          | tombstone, trash                  |
 | **change number**    | The order in which a household's entries reached the server. A device catches up from the last it read.    | version, revision, timestamp      |

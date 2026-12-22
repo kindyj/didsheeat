@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { GOOGLE_RETURN_PATH } from '@didsheeat/shared';
@@ -258,11 +259,20 @@ for (const { name, reply, words } of REFUSED) {
     assert.equal(requests.length, 1);
     assert.ok(text().includes(words));
     assert.equal(text().includes('Sign in with your password'), name === '409');
+    assert.equal(text().includes('Forgot your password?'), name === '409');
     assert.equal(text().includes('Back to signing in'), name !== '409');
     assert.equal(session.getStatus(), 'signed_out');
     assert.deepEqual(visited, []);
   });
 }
+
+test('the address Google sends the browser back to shows the return screen', () => {
+  const route_file = new URL(`../app${GOOGLE_RETURN_PATH}.tsx`, import.meta.url);
+  assert.equal(
+    readFileSync(route_file, 'utf8').trim(),
+    "export { GoogleReturnScreen as default } from '@/auth';",
+  );
+});
 
 test('the page Google sends the browser back to says so when opened in the iPhone app', async () => {
   const { text, requests } = await openScreen(createElement(GoogleReturnScreen));

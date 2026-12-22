@@ -166,7 +166,7 @@ test('the privacy policy names everything kept on the device', () => {
     'dark or light',
     'ounces or millilitres',
     'which baby you last switched to',
-    'three random codes, kept in that browser tab only',
+    'three random codes, kept in that browser tab only. they are removed when google sends you back to finish signing in, or when you close the tab.',
     'does not save your entries for use without a connection',
   ];
   for (const field of kept) assert.ok(words.includes(field), `not named: ${field}`);
@@ -177,12 +177,31 @@ test('the privacy policy says what Google is asked for and what it learns', () =
   const said = [
     'only for your email address and the number that identifies your google account',
     'we store both',
-    'google learns that you signed in to did she eat',
+    'google learns that you are signing in to did she eat, even if you do not finish',
+    'whether it has verified that address and whether it belongs to a work or school account. we use that to sign you in and do not keep it',
+    'the two are joined: your old password stops working, every device that was signed in is signed out, and we email you',
+    'doing that removes the google link until you next sign in with google, which ends that password again',
+    'only for gmail addresses and for google work or school addresses',
+    'if any other address already has an account here, you sign in with your password',
     'we do not send google anything you record',
   ];
   for (const phrase of said) assert.ok(words.includes(phrase), `not said: ${phrase}`);
   assert.ok(privacySection('Deleting your account').includes('google account number'));
-  assert.ok(privacySection('Companies that help run the service').includes('sign in with google'));
+  const companies = privacySection('Companies that help run the service');
+  assert.ok(
+    companies.includes('your email address and the number that identifies your google account'),
+  );
+});
+
+test('both pages say when an account’s password may still be asked for', () => {
+  assert.match(WAYS_TO_SIGN_IN, /you may be able to use your Google account instead/);
+  assert.match(WAYS_TO_SIGN_IN, /already has an account here, we may ask for its password/);
+});
+
+test('the terms ask for a password and a Google account to be kept safe', () => {
+  const words = JSON.stringify(TERMS_OF_USE);
+  assert.ok(words.includes('Keep your password private. If you sign in with Google, keep'));
+  assert.ok(words.includes('someone else is using your Did She Eat account'));
 });
 
 test('both pages say when a sole caregiver’s entries are deleted', () => {

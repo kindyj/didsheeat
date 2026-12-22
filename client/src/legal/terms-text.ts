@@ -31,7 +31,7 @@ export const TERMS_OF_USE: LegalDocument = {
         'Did She Eat is for parents and other caregivers. Only record a baby you care for, and only invite people who should see that baby’s records.',
         MINIMUM_AGE,
         WAYS_TO_SIGN_IN,
-        'Keep your password private, and your Google account if you sign in with it. Tell us if you think someone else is using your account. You are responsible for what you do with it, and for what others do if you share your password.',
+        'Keep your password private. If you sign in with Google, keep your Google account secure too. Tell us if you think someone else is using your Did She Eat account. You are responsible for what you do with that account, and for what others do if you share your password.',
       ],
     },
     {

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
 import { readPastWhen, whenAt, WhenField } from '@/days';
+import { NoteField, readNote } from '@/entries';
 import { useChoice, useServices } from '@/services';
 import { readVolume, UNIT_NAMES, volumeNumber } from '@/units';
 import { Button, ChoiceRow, Problem, ShownError, TextField } from '@/ui';
-import { NoteField, readNote } from './note-field';
 import { useFeedingSave, type FeedingFormProps } from './use-feeding-save';
 
 const CONTENTS = [

@@ -100,10 +100,10 @@ export async function openScreen(
       settle(() => router_stub.setParams({ '#': new_fragment })),
     changeAppState: (state: AppStateStatus) =>
       settle(() => app_state_listeners.forEach((listener) => listener(state))),
+    field: findField,
     type(label: string, text: string) {
-      const input = [...shown_inputs].find((shown) => shown.accessibilityLabel === label);
-      assert.ok(input?.onChangeText, `a field labelled ${label}`);
-      const { onChangeText } = input;
+      const { onChangeText } = findField(label);
+      assert.ok(onChangeText, `a field to type in labelled ${label}`);
       return settle(() => onChangeText(text));
     },
     press(label: string) {
@@ -113,6 +113,13 @@ export async function openScreen(
       return settle(button.onPress as () => void);
     },
   };
+}
+
+/** What a field on the page was given. */
+function findField(label: string) {
+  const input = [...shown_inputs].find((shown) => shown.accessibilityLabel === label);
+  assert.ok(input, `a field labelled ${label}`);
+  return input;
 }
 
 /** Does something, and waits until the page and the server have caught up with it. */

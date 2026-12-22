@@ -61,8 +61,11 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Signing in with Google',
       paragraphs: [
         WAYS_TO_SIGN_IN,
-        'If you choose Google, your browser goes to Google’s own page, where Google’s privacy policy and cookies apply. Google learns that you signed in to Did She Eat. We do not send Google anything you record.',
+        'If you choose Google, your browser goes to Google’s own page, where Google’s privacy policy and cookies apply. Google learns that you are signing in to Did She Eat, even if you do not finish. We do not send Google anything you record.',
         'We ask Google only for your email address and the number that identifies your Google account, and we store both. We do not ask for your name, your photo, your contacts or anything else in your Google account.',
+        'Google also tells us whether it has verified that address and whether it belongs to a work or school account. We use that to sign you in and do not keep it.',
+        'If you already have an account with a password and sign in with a Google account at the same address, the two are joined: your old password stops working, every device that was signed in is signed out, and we email you to say so. You can set a new password with “Forgot your password?”; doing that removes the Google link until you next sign in with Google, which ends that password again.',
+        'We join accounts this way only for Gmail addresses and for Google work or school addresses. If any other address already has an account here, you sign in with your password.',
       ],
     },
     {
@@ -78,7 +81,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       bullets: [
         'The code that keeps you signed in. If you sign out without a connection, it stays until our server has been told.',
         'Choices you make in the app: dark or light, ounces or millilitres, and which baby you last switched to.',
-        'While you sign in with Google: three random codes, kept in that browser tab only until you come back from Google or close the tab.',
+        'While you sign in with Google: three random codes, kept in that browser tab only. They are removed when Google sends you back to finish signing in, or when you close the tab.',
       ],
       closing: [
         'The website keeps them in your browser’s storage; that is not a cookie.',
@@ -106,7 +109,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Cloudflare sits between your device and our server and protects the site. What you send is encrypted on the way, but Cloudflare can technically read it as it passes through, including entries and your password as you sign in. Some of its servers are outside the United States.',
         'Resend sends our email using Amazon Web Services. It receives the address and the message and keeps a copy for a limited time (30 days when this was written).',
         'If you email us, your message is handled by Google, which provides our mailbox.',
-        'If you sign in with Google, Google confirms to us who you are (see “Signing in with Google”).',
+        'If you sign in with Google, Google tells us your email address and the number that identifies your Google account (see “Signing in with Google”).',
       ],
       closing: [
         'Microsoft Azure and Cloudflare also see your IP address and what kind of browser or device you use, and may keep logs of it. Our server also uses your IP address, held briefly in memory, to limit repeated attempts to sign in, sign up, reset a password or send invitations.',

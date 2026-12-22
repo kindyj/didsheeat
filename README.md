@@ -50,3 +50,5 @@ It asks for the key at a hidden prompt. Never set a key with a bare `az webapp c
 ## License
 
 AGPL-3.0. See [`LICENSE`](LICENSE).
+
+The Google logo in `client/public/google-g.png` belongs to Google and is not covered by that licence. Google's terms for using it: https://developers.google.com/identity/branding-guidelines
