@@ -25,3 +25,11 @@ android/
 .playwright-mcp/
 .DS_Store
 npm-debug.*
+
+# Written by Expo when it starts or exports
+expo-env.d.ts
+*.tsbuildinfo
+
+# Claude Code: worktrees and one person's settings
+.claude/worktrees/
+.claude/settings.local.json

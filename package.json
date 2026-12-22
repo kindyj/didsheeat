@@ -1,0 +1,42 @@
+{
+  "name": "didsheeat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tracks a baby's feedings, breast pumping, diapers and weigh-ins.",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22.13 <23"
+  },
+  "workspaces": [
+    "client",
+    "server",
+    "shared"
+  ],
+  "scripts": {
+    "prepare": "node tooling/install-hooks.js",
+    "test": "node --test \"tooling/*.test.js\" && npm test --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "eslint --max-warnings 0 . && prettier --check . && depcruise client server shared",
+    "format": "prettier --write .",
+    "build:web": "npm run build:web --workspace client",
+    "start": "tsx --env-file-if-exists=.env server/src/index.ts"
+  },
+  "devDependencies": {
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "@types/node": "^26.6.12"
+  },
+  "overrides": {
+    "simple-plist": {
+      "plist": "^5.2.2"
+    },
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.21"
+    }
+  }
+}

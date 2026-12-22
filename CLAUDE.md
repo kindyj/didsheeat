@@ -2,7 +2,7 @@
 
 Tracks a baby's feedings, breast pumping, wet and dirty diapers, and weigh-ins, for the website didsheeat.com and an iPhone app. A public product with open sign-up. The repository is public: nothing secret or personal goes in a file, a commit message, a branch name or an issue.
 
-The architecture and the owner's decisions are in `docs/decisions/0001-architecture.md`. Read it before designing anything. A new decision gets its own numbered file beside it.
+The architecture and the owner's decisions are in `docs/decisions/0001-architecture.md`. Read it before designing anything. A new decision gets its own numbered file beside it. Read `GOTCHAS.md` before acting: it lists traps already hit here. The slice to copy for a new feature is in `docs/examples/README.md`.
 
 ## Stack
 
@@ -40,12 +40,13 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 
 ## Commands
 
-Run from the repository root. These exist once the foundation issue has merged.
+Run from the repository root.
 
-- `npm test` runs every workspace's tests.
+- `npm test` runs the tests in `tooling/` that prove the lint and import rules fire, then every workspace's tests.
 - `npm run typecheck` runs `tsc --noEmit` in every workspace.
 - `npm run lint` runs eslint, the formatter check and the import-boundary check.
 - `npm run build:web` exports the client to `client/dist`, which the server serves.
+- `npm run format` rewrites files the way the formatter check wants them.
 - `npm start` runs the server on port 3000 and reads `.env` if present. `.env.example` lists every setting.
 
 All four checks must be clean before a change is done.
