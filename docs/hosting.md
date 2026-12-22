@@ -52,6 +52,17 @@ Also set:
 | ---------------- | ---------------------------------------------------------- |
 | `SQLITE_JOURNAL` | The journal mode the database must use. Not read yet: #21. |
 
+Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.sh` does not check them.
+
+| Setting                | What it is                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_SECRET` | Secret. The client secret of the website's client at Google. Set it with `scripts/set-key.ps1 Google`.                    |
+| `GOOGLE_CLIENT_ID`     | The website's client id at Google, a public value (issue #39). It turns signing in with Google on; without it, it is off. |
+
+- **Set `GOOGLE_CLIENT_SECRET` first, then `GOOGLE_CLIENT_ID`.** Each change restarts the app, and the server does not start with the id alone. Remove the id to turn it off again.
+- **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Google`, which asks for it at a hidden prompt. How Google shows and replaces a secret: https://support.google.com/cloud/answer/15549257, read 2026-12-22.
+- **Before the id is set, the website's client at Google must have `https://didsheeat.com/google-sign-in` as an authorised redirect URI.** The server names that address from `PUBLIC_URL`, and it must match exactly.
+
 Azure sets `PORT` itself.
 
 - **Never turn on SQLite's WAL mode here.** `/home` is a network disk, and WAL needs shared memory that a network disk cannot give. The server sets no journal mode, so SQLite uses its default, a rollback journal. That has not been observed on this host yet.

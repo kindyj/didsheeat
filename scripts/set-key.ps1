@@ -1,7 +1,8 @@
-# Puts an API key into the settings of the live web app on Azure. Run it yourself, with
+# Puts a provider's key into the settings of the live web app on Azure. Run it yourself, with
 # PowerShell 7 and signed in to Azure, as its own process:
 #
 #     pwsh -NoProfile -File scripts/set-key.ps1 Resend
+#     pwsh -NoProfile -File scripts/set-key.ps1 Google
 #
 # The key is typed or pasted at a hidden prompt. It reaches the Azure CLI through a pipe, so it is
 # never on screen, on disk, in a command line or in shell history. Saving it restarts the app: do
@@ -9,7 +10,7 @@
 
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('Resend')]
+    [ValidateSet('Resend', 'Google')]
     [string]$Provider
 )
 
@@ -19,8 +20,14 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 $group = 'didsheeat'
 $app = 'didsheeat'
-$setting = 'RESEND_API_KEY'
-$key_shape = '\Are_[A-Za-z0-9_]+\z'
+# Google documents no form for its secret, so any 20 or more of these characters are taken.
+$providers = @{
+    Resend = @{ setting = 'RESEND_API_KEY'; what = 'Resend API key'; shape = '\Are_[A-Za-z0-9_]+\z'; form = 'which starts with re_' }
+    Google = @{ setting = 'GOOGLE_CLIENT_SECRET'; what = 'Google client secret'; shape = '\A[A-Za-z0-9_-]{20,}\z'; form = 'which is 20 or more letters, digits, - and _' }
+}
+$setting = $providers[$Provider].setting
+$what = $providers[$Provider].what
+$key_shape = $providers[$Provider].shape
 
 # On Windows az is a .cmd file, which an AutoRun line in the registry can break, so its python.exe
 # is started directly. That is all the .cmd file does.
@@ -37,12 +44,12 @@ if ($IsWindows) {
 & $az @az_start account show --output none
 if ($LASTEXITCODE -ne 0) { throw 'Sign in to Azure first, with: az login. Nothing was changed.' }
 
-$typed = Read-Host -Prompt "$Provider API key (hidden)" -AsSecureString
+$typed = Read-Host -Prompt "$what (hidden)" -AsSecureString
 try {
     $key = [System.Net.NetworkCredential]::new('', $typed).Password.Trim()
-    if (-not $key) { throw 'The key was empty. Nothing was changed.' }
+    if (-not $key) { throw "The $what was empty. Nothing was changed." }
     if ($key -cnotmatch $key_shape) {
-        throw "That does not look like a $Provider key, which starts with re_. Nothing was changed."
+        throw "That does not look like a $what, $($providers[$Provider].form). Nothing was changed."
     }
 
     Write-Host "Saving $setting on the web app $app..."

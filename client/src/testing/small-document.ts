@@ -62,6 +62,8 @@ class SmallFrame {}
 const small_document = {
   nodeType: 9,
   activeElement: null,
+  /** The page's own element, whose background shows around the app. */
+  documentElement: { style: { backgroundColor: '', colorScheme: '' } },
   createElement: (name: string) => new SmallNode(1, name.toUpperCase()),
   createTextNode: (text: string) => new SmallNode(3, '#text', text),
   addEventListener: () => undefined,

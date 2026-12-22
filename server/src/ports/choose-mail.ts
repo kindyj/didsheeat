@@ -1,7 +1,8 @@
 import type { Clock } from './clock.ts';
 import { fileMail } from './file-mail.ts';
 import type { Mail } from './mail.ts';
-import { resendMail, type SendRequest } from './resend-mail.ts';
+import { resendMail } from './resend-mail.ts';
+import type { SendRequest } from './send-request.ts';
 
 interface MailOptions {
   resend_api_key: string | undefined;

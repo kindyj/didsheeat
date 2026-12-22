@@ -8,13 +8,21 @@ export function Link({ href, children }: { href: string; children: ReactNode }) 
   return <a href={href}>{children}</a>;
 }
 
-/** The address's parameters, for a test to set, and where a screen asked to go. */
+/** The address's parameters and the screen's focus, for a test to set, and where it asked to go. */
 export const router_stub = {
   params: {} as Record<string, string | undefined>,
   visited: [] as string[],
   listeners: new Set<() => void>(),
+  /** Whether the screen is the one shown, rather than behind another. */
+  is_focused: true,
+  /** Whether it was shown without `useFocusEffect` hearing of it. See `useFocusEffect` below. */
+  is_focus_unheard: false,
   setParams(params: Record<string, string | undefined>) {
     router_stub.params = params;
+    for (const listener of router_stub.listeners) listener();
+  },
+  setFocused(is_focused: boolean, is_focus_unheard = false) {
+    Object.assign(router_stub, { is_focused, is_focus_unheard });
     for (const listener of router_stub.listeners) listener();
   },
 };
@@ -31,15 +39,28 @@ export function useLocalSearchParams() {
   return useSyncExternalStore(subscribe, getParams, getParams);
 }
 
-/** A screen under test is always the focused one. */
-export function useFocusEffect(effect: () => void) {
-  useEffect(effect, [effect]);
+export function useIsFocused() {
+  const isFocused = () => router_stub.is_focused;
+  return useSyncExternalStore(subscribe, isFocused, isFocused);
+}
+
+/**
+ * Runs while the screen is focused, except when a `Stack.Protected` guard has just brought it back.
+ * The router (expo-router 58.1) then sends the focus event before this has subscribed to it, and
+ * still names the old screen when asked, so the effect waits for the next focus.
+ */
+export function useFocusEffect(effect: () => void | (() => void)) {
+  const is_focused = useIsFocused();
+  useEffect(() => {
+    if (is_focused && !router_stub.is_focus_unheard) return effect();
+  }, [effect, is_focused]);
 }
 
 const router = {
   setParams: (params: Record<string, string | undefined>) =>
     router_stub.setParams({ ...router_stub.params, ...params }),
   push: (href: string) => router_stub.visited.push(`push ${href}`),
+  dismissTo: (href: string) => router_stub.visited.push(`dismissTo ${href}`),
   replace: (href: string) => router_stub.visited.push(`replace ${href}`),
 };
 
@@ -74,4 +95,23 @@ export function StatusBar() {
 
 export function useSafeAreaInsets() {
   return { top: 0, right: 0, bottom: 0, left: 0 };
+}
+
+export const DarkTheme = { colors: {} };
+export const DefaultTheme = { colors: {} };
+
+/** The background the router was last told to paint behind its screens. */
+export const router_background = { color: '' };
+
+export function ThemeProvider({
+  value,
+  children,
+}: {
+  value: { colors: { background: string } };
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    router_background.color = value.colors.background;
+  });
+  return children;
 }

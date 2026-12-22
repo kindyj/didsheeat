@@ -4,5 +4,5 @@ import { signOut } from './sign-out';
 
 export function SignOutButton() {
   const services = useServices();
-  return <Form submit_label="Sign out" onSubmit={() => signOut(services)} />;
+  return <Form submit_label="Sign out" tone="plain" onSubmit={() => signOut(services)} />;
 }

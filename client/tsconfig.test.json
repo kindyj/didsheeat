@@ -5,7 +5,9 @@
     "paths": {
       "@/*": ["./src/*"],
       "react-native": ["./src/testing/react-native.tsx"],
+      "expo": ["./src/testing/expo.ts"],
       "expo-router": ["./src/testing/screen-stubs.tsx"],
+      "expo-router/react-navigation": ["./src/testing/screen-stubs.tsx"],
       "expo-secure-store": ["./src/testing/secure-store.ts"],
       "expo-status-bar": ["./src/testing/screen-stubs.tsx"],
       "react-native-safe-area-context": ["./src/testing/screen-stubs.tsx"]

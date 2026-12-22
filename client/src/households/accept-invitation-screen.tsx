@@ -73,7 +73,7 @@ function ConfirmDeletion({ link_token, warning }: { link_token: string; warning:
       <Paragraph>{warning}</Paragraph>
       <Form
         submit_label="Delete it and join"
-        is_destructive
+        tone="danger"
         onSubmit={async () => {
           await api.acceptInvitation({ token: link_token, is_household_deletion_confirmed: true });
           router.replace('/');

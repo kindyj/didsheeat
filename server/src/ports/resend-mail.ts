@@ -1,12 +1,10 @@
 import { z } from 'zod';
 
 import type { Mail } from './mail.ts';
+import { failureName, type SendRequest } from './send-request.ts';
 
 const SEND_URL = 'https://api.resend.com/emails';
 const TIMEOUT_MS = 10_000;
-
-/** The part of `fetch` this needs, so that a test can stand in for the network. */
-export type SendRequest = (url: string, init: RequestInit) => Promise<Response>;
 
 interface ResendOptions {
   api_key: string;
@@ -49,13 +47,6 @@ export function resendMail({ api_key, from, sendRequest = fetch }: ResendOptions
       await response.body?.cancel();
     },
   };
-}
-
-/** Such as ENOTFOUND, which `fetch` puts on the cause of its error, or TimeoutError. */
-function failureName(error: unknown): string {
-  if (!(error instanceof Error)) return 'unknown';
-  const { cause } = error;
-  return cause instanceof Error && 'code' in cause ? String(cause.code) : error.name;
 }
 
 /** Such as `validation_error`. A proxy in between may answer with something other than JSON. */
