@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 
 import { noContent, refusal, openScreen } from '../testing/index.ts';
 import {
@@ -149,8 +150,50 @@ for (const [answer, reply] of [
       replies: [reply],
     });
     await press('Sign out');
+    await setImmediate();
     assert.equal(requests[0]?.url, 'https://example.test/api/sign-out');
     assert.equal(requests[0]?.token, 'Bearer token-1');
     assert.equal(session.getStatus(), 'signed_out');
+  });
+}
+
+test('a sign-out made offline is sent when the next sign-in is answered', async () => {
+  const offline = new TypeError('Failed to fetch');
+  const signed_in = Response.json({ token: 'token-2', expires_at_ms: 1 });
+  const screen = createElement(
+    Fragment,
+    null,
+    createElement(SignOutButton),
+    createElement(SignInScreen),
+  );
+  const { type, press, requests, session } = await openScreen(screen, {
+    token: 'token-1',
+    replies: [offline, signed_in, noContent()],
+  });
+  await press('Sign out');
+  await setImmediate();
+  type('Email address', EMAIL);
+  type('Password', PASSWORD);
+  await press('Sign in');
+  await setImmediate();
+
+  assert.deepEqual(
+    requests.map(({ url, token }) => [url, token]),
+    [
+      ['https://example.test/api/sign-out', 'Bearer token-1'],
+      ['https://example.test/api/sign-in', null],
+      ['https://example.test/api/sign-out', 'Bearer token-1'],
+    ],
+  );
+  assert.equal(session.getToken(), 'token-2');
+});
+
+for (const screen of [ConfirmEmailScreen, ResetPasswordScreen]) {
+  test(`${screen.name} takes the token out of the address`, async () => {
+    const { params, visited } = await openScreen(createElement(screen), {
+      fragment: 'token=link-1',
+    });
+    assert.deepEqual(params, { '#': undefined });
+    assert.deepEqual(visited, []);
   });
 }

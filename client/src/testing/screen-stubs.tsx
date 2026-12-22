@@ -8,9 +8,14 @@ export function Link({ href, children }: { href: string; children: ReactNode }) 
   return <a href={href}>{children}</a>;
 }
 
-/** The address's parameters, for a test to set, and where a screen asked to go. */
-export const router_stub: { params: Record<string, string>; visited: string[] } = {
+/** The address's parameters, for a test to set, what runs on focus, and where a screen went. */
+export const router_stub: {
+  params: Record<string, string | undefined>;
+  focus_effects: (() => void)[];
+  visited: string[];
+} = {
   params: {},
+  focus_effects: [],
   visited: [],
 };
 
@@ -18,8 +23,14 @@ export function useLocalSearchParams() {
   return router_stub.params;
 }
 
+export function useFocusEffect(effect: () => void) {
+  router_stub.focus_effects.push(effect);
+}
+
 export function useRouter() {
   return {
+    setParams: (params: Record<string, string | undefined>) =>
+      Object.assign(router_stub.params, params),
     push: (href: string) => router_stub.visited.push(`push ${href}`),
     replace: (href: string) => router_stub.visited.push(`replace ${href}`),
   };

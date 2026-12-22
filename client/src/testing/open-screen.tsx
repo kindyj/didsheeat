@@ -3,9 +3,7 @@ import assert from 'node:assert/strict';
 import type { ReactElement, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { createApi } from '@/api';
-import { createSession } from '@/auth';
-import { ServicesContext } from '@/services';
+import { createServices, ServicesContext } from '@/services';
 import { memoryStorage } from './memory-storage';
 import { rendered_buttons, rendered_inputs } from './react-native';
 import { recordedServer } from './recorded-server';
@@ -21,7 +19,7 @@ interface Opening {
 }
 
 /**
- * Renders a screen once, as it first appears, and works its controls. Nothing renders again, so a
+ * Renders a screen once, as it first appears, runs what it does on focus, and works its controls. Nothing renders again, so a
  * test looks at what was sent, the session and where the caregiver was taken.
  */
 export async function openScreen(
@@ -29,23 +27,31 @@ export async function openScreen(
   { fragment, token, replies = [] }: Opening = {},
 ) {
   const { requests, send } = recordedServer(...replies);
-  const session = createSession(memoryStorage());
+  const services = createServices({
+    base_url: 'https://example.test',
+    storage: memoryStorage(),
+    send,
+  });
+  const { session } = services;
   await session.load();
   if (token !== undefined) await session.start(token);
-  const api = createApi({ base_url: 'https://example.test', session, send });
 
   router_stub.visited.length = 0;
   router_stub.params = fragment === undefined ? {} : { '#': fragment };
+  router_stub.focus_effects.length = 0;
   rendered_buttons.length = 0;
   rendered_inputs.length = 0;
   const page = renderToStaticMarkup(
-    <ServicesContext.Provider value={{ api, session }}>{screen}</ServicesContext.Provider>,
+    <ServicesContext.Provider value={services}>{screen}</ServicesContext.Provider>,
   );
+  for (const effect of router_stub.focus_effects) effect();
   const inputs = [...rendered_inputs];
   const buttons = [...rendered_buttons];
 
   return {
     page,
+    /** The address's parameters once the screen has settled. */
+    params: router_stub.params,
     requests,
     session,
     visited: router_stub.visited,

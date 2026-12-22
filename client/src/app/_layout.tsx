@@ -1,16 +1,25 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { useServices, useSessionStatus } from '@/services';
 
 export default function RootLayout() {
-  const { session } = useServices();
+  const { session, sign_outs } = useServices();
   const status = useSessionStatus();
 
   useEffect(() => {
     void session.load();
   }, [session]);
+
+  useEffect(() => {
+    void sign_outs.sendAll();
+    const listening = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void sign_outs.sendAll();
+    });
+    return () => listening.remove();
+  }, [sign_outs]);
 
   // Which screens there are depends on the session, so nothing is shown until it is known.
   if (status === 'loading') return null;

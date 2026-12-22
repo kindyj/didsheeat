@@ -2,11 +2,14 @@ import { useState } from 'react';
 
 import { useServices } from '@/services';
 import { Form, Page, Paragraph, TextLink } from '@/ui';
-import { IncompleteLink, useLinkToken } from './mailed-link';
+import { MailedLink } from './mailed-link';
 
 export function ResetPasswordScreen() {
+  return <MailedLink>{(link_token) => <ResetPassword link_token={link_token} />}</MailedLink>;
+}
+
+function ResetPassword({ link_token }: { link_token: string }) {
   const { api, session } = useServices();
-  const link_token = useLinkToken();
   const [is_changed, setIsChanged] = useState(false);
 
   if (is_changed) {
@@ -17,7 +20,6 @@ export function ResetPasswordScreen() {
       </Page>
     );
   }
-  if (!link_token) return <IncompleteLink />;
   return (
     <Page title="Choose a new password">
       <Form

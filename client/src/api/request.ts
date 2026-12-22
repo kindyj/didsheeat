@@ -19,7 +19,8 @@ export interface Api {
   signUp(sign_up: SignUpRequest): Promise<void>;
   confirmSignUp(link_token: string): Promise<void>;
   signIn(credentials: Credentials): Promise<SessionReply>;
-  signOut(): Promise<void>;
+  /** Takes the token, because the device forgets it before the server is asked. */
+  signOut(token: string): Promise<void>;
   requestPasswordReset(email: string): Promise<void>;
   resetPassword(new_password: NewPasswordRequest): Promise<void>;
   acceptInvitation(accepting: AcceptInvitationRequest): Promise<Household>;
@@ -35,12 +36,14 @@ interface TokenHolder {
 interface ApiOptions {
   base_url: string;
   session: TokenHolder;
+  /** Called each time the server answers, whatever it says. */
+  onAnswer?: () => void;
   /** A test passes its own in place of `fetch`. */
   send?: typeof fetch;
 }
 
 /** Calls the server's routes below `base_url`. */
-export function createApi({ base_url, session, send = fetch }: ApiOptions): Api {
+export function createApi({ base_url, session, onAnswer, send = fetch }: ApiOptions): Api {
   async function call(method: string, path: string, body?: unknown, token?: string) {
     const headers = {
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
@@ -54,6 +57,7 @@ export function createApi({ base_url, session, send = fetch }: ApiOptions): Api 
     } catch (cause) {
       throw new UnreachableError(cause);
     }
+    onAnswer?.();
     if (response.ok) return response;
     if (response.status === 401 && token !== undefined) await session.end(token);
     throw new RefusedError(response.status, await readErrorWords(response));
@@ -76,8 +80,8 @@ export function createApi({ base_url, session, send = fetch }: ApiOptions): Api 
     async signIn(credentials) {
       return sessionReplySchema.parse(await (await call('POST', '/sign-in', credentials)).json());
     },
-    async signOut() {
-      await callSignedIn('POST', '/sign-out');
+    async signOut(token) {
+      await call('POST', '/sign-out', undefined, token);
     },
     async requestPasswordReset(email) {
       await call('POST', '/password-reset', { email });

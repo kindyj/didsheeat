@@ -2,12 +2,15 @@ import { useState } from 'react';
 
 import { useServices } from '@/services';
 import { Form, Page, Paragraph, TextLink } from '@/ui';
-import { IncompleteLink, useLinkToken } from './mailed-link';
+import { MailedLink } from './mailed-link';
+
+export function ConfirmEmailScreen() {
+  return <MailedLink>{(link_token) => <ConfirmEmail link_token={link_token} />}</MailedLink>;
+}
 
 /** Waits for a press, so that a mail program that opens links to check them does not use this one. */
-export function ConfirmEmailScreen() {
+function ConfirmEmail({ link_token }: { link_token: string }) {
   const { api } = useServices();
-  const link_token = useLinkToken();
   const [is_confirmed, setIsConfirmed] = useState(false);
 
   if (is_confirmed) {
@@ -18,7 +21,6 @@ export function ConfirmEmailScreen() {
       </Page>
     );
   }
-  if (!link_token) return <IncompleteLink />;
   return (
     <Page title="Confirm your email address">
       <Paragraph>This finishes creating your account. If you did not sign up, close it.</Paragraph>

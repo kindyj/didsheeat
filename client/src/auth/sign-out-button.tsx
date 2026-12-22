@@ -2,15 +2,16 @@ import { useServices } from '@/services';
 import { Form } from '@/ui';
 
 export function SignOutButton() {
-  const { api, session } = useServices();
+  const { session, sign_outs } = useServices();
   return (
     <Form
       submit_label="Sign out"
       onSubmit={async () => {
-        // Asked first, while there is a token to send. This device signs out whatever the answer,
-        // and without waiting for it, so that it also works offline.
-        api.signOut().catch(() => undefined);
+        const token = session.getToken();
+        if (token !== undefined) await sign_outs.add(token);
         await session.end();
+        // Not waited for: this device is signed out whether or not the server can be reached.
+        void sign_outs.sendAll();
       }}
     />
   );

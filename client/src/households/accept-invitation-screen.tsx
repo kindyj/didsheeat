@@ -2,16 +2,18 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { RefusedError } from '@/api';
-import { IncompleteLink, SignInForm, useLinkToken } from '@/auth';
+import { MailedLink, SignInForm } from '@/auth';
 import { useServices, useSessionStatus } from '@/services';
 import { Form, Page, Paragraph, TextLink } from '@/ui';
 
 export function AcceptInvitationScreen() {
-  const link_token = useLinkToken();
+  return <MailedLink>{(link_token) => <AcceptInvitation link_token={link_token} />}</MailedLink>;
+}
+
+function AcceptInvitation({ link_token }: { link_token: string }) {
   const is_signed_in = useSessionStatus() === 'signed_in';
   const [deletion_warning, setDeletionWarning] = useState<string>();
 
-  if (!link_token) return <IncompleteLink />;
   if (!is_signed_in) {
     return (
       <Page title="Sign in to join the household">
