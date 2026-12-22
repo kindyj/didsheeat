@@ -1,6 +1,6 @@
 import { LegalLinks } from '@/legal';
 import { useServices } from '@/services';
-import { Form, Page, TextLink } from '@/ui';
+import { Form, Page, TextLink, ThemeChoice } from '@/ui';
 
 export function SignInForm() {
   const { api, session } = useServices();
@@ -25,6 +25,7 @@ export function SignInScreen() {
       <SignInForm />
       <TextLink href="/forgot-password">Forgot your password?</TextLink>
       <TextLink href="/sign-up">Create an account</TextLink>
+      <ThemeChoice />
       <LegalLinks />
     </Page>
   );

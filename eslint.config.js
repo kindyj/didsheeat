@@ -118,6 +118,7 @@ export default defineConfig(
     files: ['client/src/api/**', 'server/src/testing/test-server.ts'],
     rules: forbid(CLOCK, SQLITE),
   },
+  { files: ['client/src/device/system-device.ts'], rules: forbid(NETWORK, SQLITE) },
   { files: ['server/src/ports/system-clock.ts'], rules: forbid(NETWORK, SQLITE) },
   { files: ['server/src/ports/sqlite-database.ts'], rules: forbid(NETWORK, CLOCK) },
   {

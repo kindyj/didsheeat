@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { createElement } from 'react';
@@ -6,7 +7,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import RootLayout from './app/_layout.tsx';
 import { createSignOuts } from './auth/index.ts';
-import { memoryStorage, noContent, openScreen } from './testing/index.ts';
+import { PALETTES } from './theme/index.ts';
+import { memoryStorage, noContent, openScreen, router_background } from './testing/index.ts';
 
 const layout = createElement(RootLayout);
 
@@ -17,7 +19,10 @@ test('a signed-out visitor is sent to sign in when the app opens', async () => {
 
 test('a signed-in caregiver opens the app at home, not at the screens for signing in', async () => {
   const { text } = await openScreen(layout, { token: 'token-1', is_app_start: true });
-  assert.equal(text(), 'index blocked, go to  index');
+  assert.equal(
+    text(),
+    'index day log-bottle log-breast-feeding settings baby blocked, go to  index',
+  );
 });
 
 test('nothing is shown until the device knows whether it is signed in', () => {
@@ -46,4 +51,28 @@ test('a kept sign-out is sent when the app opens, and when it returns to the fro
     requests.map(({ url, token }) => [url, token]),
     Array(3).fill(['https://example.test/api/sign-out', 'Bearer token-0']),
   );
+});
+
+test('the page around the app is dark until the caregiver chooses light', async () => {
+  const pageStyle = () => ({ ...document.documentElement.style });
+  await openScreen(layout, { is_app_start: true });
+  assert.equal(pageStyle().backgroundColor, PALETTES.dark.ground);
+  assert.equal(pageStyle().colorScheme, 'dark');
+  assert.equal(router_background.color, PALETTES.dark.ground);
+
+  const storage = memoryStorage(new Map([['theme', 'light']]));
+  const { services } = await openScreen(layout, { storage, is_app_start: true });
+  assert.equal(services.theme_name.get(), 'light');
+  assert.equal(pageStyle().backgroundColor, PALETTES.light.ground);
+  assert.equal(router_background.color, PALETTES.light.ground);
+});
+
+test('the page a browser shows before the app runs, and the launch screen, are dark', () => {
+  const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+  assert.ok(read('public/index.html').includes(`background-color: ${PALETTES.dark.ground}`));
+
+  const { expo } = JSON.parse(read('app.json'));
+  assert.equal(expo.userInterfaceStyle, 'dark');
+  const [, splash] = expo.plugins.find(([name]: [string]) => name === 'expo-splash-screen');
+  assert.equal(splash.backgroundColor, PALETTES.dark.ground);
 });

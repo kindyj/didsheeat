@@ -1,4 +1,4 @@
-import { emailSchema, newPasswordSchema } from '@didsheeat/shared';
+import { babyWriteSchema, emailSchema, newPasswordSchema } from '@didsheeat/shared';
 import type { TextInputProps } from 'react-native';
 
 /** Each kind of field: how the device should treat it, and what to say when it is not right. */
@@ -26,6 +26,19 @@ export const FIELD_KINDS = {
       textContentType: 'newPassword',
     },
   },
+  baby_name: {
+    problem: 'Enter a name of up to 100 characters.',
+    read: (typed: string) => babyWriteSchema.shape.name.safeParse(typed).data,
+    input: { autoCapitalize: 'words' },
+  },
+  /** Left empty, it is read as an empty text. */
+  date_of_birth: {
+    problem: 'Write the date of birth as year-month-day, such as 2026-01-31, or leave it empty.',
+    read: (typed: string) =>
+      (typed.trim() && babyWriteSchema.shape.date_of_birth.safeParse(typed.trim()).data) ??
+      undefined,
+    input: { placeholder: 'YYYY-MM-DD', inputMode: 'text' },
+  },
 } satisfies Record<string, FieldKind>;
 
 interface FieldKind {
@@ -39,4 +52,6 @@ export interface Field<Name extends string = string> {
   name: Name;
   label: string;
   kind: keyof typeof FIELD_KINDS;
+  /** What stands in the field at first. */
+  first_text?: string;
 }

@@ -1,5 +1,6 @@
 import {
-  BUILDING_NOTICE,
+  ACCOUNT_DELETION,
+  AVAILABILITY_NOTICE,
   CONTACT_EMAIL,
   COVERAGE,
   MINIMUM_AGE,
@@ -11,7 +12,7 @@ import {
 export const TERMS_OF_USE: LegalDocument = {
   title: 'Terms of use',
   intro: [
-    BUILDING_NOTICE,
+    AVAILABILITY_NOTICE,
     OPERATOR,
     `These terms cover your use of ${COVERAGE}. By creating an account or using the service you agree to them. If you do not agree, do not use it.`,
   ],
@@ -53,14 +54,15 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       heading: 'Your entries and privacy',
       paragraphs: [
-        'We do not claim ownership of what you record. Entries belong to the household: every caregiver in it can see them. If others remain in the household when you leave, are removed or delete your account, the entries stay with them and you lose access. If you are its only caregiver, deleting your account deletes them.',
+        'We do not claim ownership of what you record. Entries belong to the household: every caregiver in it can see them. If others remain in the household when you leave, are removed or delete your account, the entries stay with them and you lose access. If you are its only caregiver, the entries are deleted when you delete your account, and when you accept an invitation to join another household; the app asks you to confirm first.',
         'You allow us to store what you record, copy it and show it to your household as needed to run the service. The privacy policy at didsheeat.com/privacy says how information is handled.',
       ],
     },
     {
       heading: 'Ending your use',
       paragraphs: [
-        'You can stop at any time and delete your account in Settings. The person who has been in a household longest can remove the others. We may suspend or close an account that breaks these terms or puts the service or other people at risk, and we may end the service.',
+        `You can stop at any time. ${ACCOUNT_DELETION}`,
+        'The person who has been in a household longest can remove the others. We may suspend or close an account that breaks these terms or puts the service or other people at risk, and we may end the service.',
         SERVICE_END,
       ],
     },

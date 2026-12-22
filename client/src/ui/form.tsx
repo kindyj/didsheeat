@@ -1,13 +1,16 @@
-import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { ApiError } from '@/api';
+import { Button, type ButtonTone } from './button';
 import { FIELD_KINDS, type Field } from './fields';
+import { Problem } from './problem';
+import { TextField } from './text-field';
+import { ShownError, useSend } from './use-send';
 
 interface FormProps<Name extends string> {
   fields?: readonly Field<Name>[];
   submit_label: string;
-  is_destructive?: boolean;
+  tone?: ButtonTone;
   /** What it throws is shown, and what was typed stays. */
   onSubmit: (values: Record<Name, string>) => Promise<void>;
 }
@@ -16,77 +19,43 @@ interface FormProps<Name extends string> {
 export function Form<Name extends string = never>({
   fields = [],
   submit_label,
-  is_destructive = false,
+  tone,
   onSubmit,
 }: FormProps<Name>) {
   const typed = useRef<Partial<Record<Name, string>>>({});
-  const [is_sending, setIsSending] = useState(false);
-  const [problem, setProblem] = useState<string>();
+  const { is_sending, problem, send } = useSend();
 
-  async function submit() {
-    if (is_sending) return;
-    const values: Partial<Record<Name, string>> = {};
-    for (const { name, kind } of fields) {
-      const value = FIELD_KINDS[kind].read(typed.current[name] ?? '');
-      if (value === undefined) {
-        setProblem(FIELD_KINDS[kind].problem);
-        return;
+  const submit = () =>
+    send(async () => {
+      const values: Partial<Record<Name, string>> = {};
+      for (const { name, kind, first_text = '' } of fields) {
+        const value = FIELD_KINDS[kind].read(typed.current[name] ?? first_text);
+        if (value === undefined) throw new ShownError(FIELD_KINDS[kind].problem);
+        values[name] = value;
       }
-      values[name] = value;
-    }
-
-    setProblem(undefined);
-    setIsSending(true);
-    try {
       await onSubmit(values as Record<Name, string>);
-    } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : 'Something went wrong. Try again.');
-    } finally {
-      setIsSending(false);
-    }
-  }
+    });
 
   return (
     <View style={styles.form}>
-      {fields.map(({ name, label, kind }, index) => (
-        <View key={name} style={styles.field}>
-          <Text style={styles.label}>{label}</Text>
-          <TextInput
-            {...FIELD_KINDS[kind].input}
-            accessibilityLabel={label}
-            autoCapitalize="none"
-            autoCorrect={false}
-            onChangeText={(text) => {
-              typed.current[name] = text;
-            }}
-            onSubmitEditing={index === fields.length - 1 ? submit : undefined}
-            style={styles.input}
-          />
-        </View>
+      {fields.map(({ name, label, kind, first_text }, index) => (
+        <TextField
+          key={name}
+          label={label}
+          autoCapitalize="none"
+          autoCorrect={false}
+          {...FIELD_KINDS[kind].input}
+          defaultValue={first_text}
+          onChangeText={(text) => {
+            typed.current[name] = text;
+          }}
+          onSubmitEditing={index === fields.length - 1 ? submit : undefined}
+        />
       ))}
-      <Text accessibilityLiveRegion="polite" style={styles.problem}>
-        {problem}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        disabled={is_sending}
-        onPress={submit}
-        style={[styles.button, is_destructive && styles.destructive, is_sending && styles.sending]}
-      >
-        <Text style={styles.buttonLabel}>{submit_label}</Text>
-      </Pressable>
+      <Problem words={problem} />
+      <Button label={submit_label} tone={tone} is_disabled={is_sending} onPress={submit} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  form: { gap: 12 },
-  field: { gap: 4 },
-  label: { fontSize: 16, color: '#1a1a1a' },
-  input: { borderWidth: 1, borderColor: '#767676', borderRadius: 8, padding: 12, fontSize: 16 },
-  problem: { fontSize: 16, color: '#b3261e' },
-  button: { alignItems: 'center', backgroundColor: '#0a5fb4', borderRadius: 8, padding: 14 },
-  destructive: { backgroundColor: '#b3261e' },
-  sending: { opacity: 0.5 },
-  buttonLabel: { color: '#ffffff', fontSize: 16, fontWeight: '600' },
-});
+const styles = StyleSheet.create({ form: { gap: 14 } });
