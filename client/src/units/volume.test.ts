@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { readVolume, totalVolumeText, volumeNumber, volumeText } from './volume.ts';
+import {
+  readVolume,
+  readVolumeOrZero,
+  sumText,
+  totalVolumeText,
+  volumeNumber,
+  volumeText,
+} from './volume.ts';
 
 test('ounces are stored as whole millilitres', () => {
   assert.equal(readVolume('4', 'us'), 118);
@@ -49,4 +56,21 @@ test('amounts are written with their unit, and a total to a tenth of an ounce', 
   assert.equal(volumeText(118, 'metric'), '118 ml');
   assert.equal(totalVolumeText(430, 'us'), '14.5 oz');
   assert.equal(totalVolumeText(430, 'metric'), '430 ml');
+});
+
+test('where none is an amount too, a typed zero is read and an empty field is not', () => {
+  assert.equal(readVolumeOrZero('0', 'us'), 0);
+  assert.equal(readVolumeOrZero('0.0', 'metric'), 0);
+  assert.equal(readVolumeOrZero('4', 'us'), 118);
+  for (const typed of ['', '0.001', 'none', '-1']) {
+    assert.equal(readVolumeOrZero(typed, 'us'), undefined, typed);
+  }
+});
+
+test('a sum is written to a tenth of an ounce, but one amount alone as it was typed', () => {
+  assert.equal(sumText([96, 126], 'us'), '7.5 oz');
+  assert.equal(sumText([96], 'us'), '3.25 oz');
+  assert.equal(sumText([0, 96], 'us'), '3.25 oz');
+  assert.equal(sumText([0, 0], 'us'), '0 oz');
+  assert.equal(sumText([96, 126], 'metric'), '222 ml');
 });

@@ -21,9 +21,9 @@ test('light mode is a choice, kept on the device', async () => {
   assert.equal(texts.get('theme'), 'light');
 });
 
-test('millilitres are a choice, kept on the device', async () => {
+test('metric units are a choice, kept on the device', async () => {
   const { press, texts } = await openSettings();
-  await press('Millilitres');
+  await press('Millilitres and kilograms');
   assert.equal(texts.get('display_units'), 'metric');
 });
 
