@@ -61,7 +61,7 @@ export async function openScreen(
       input.onChangeText(text);
     },
     async press(label: string) {
-      const button = buttons.find(({ children }) => readLabel(children) === label);
+      const button = buttons.find(({ children }) => isLabelled(children, label));
       assert.ok(button?.onPress, `a button labelled ${label}`);
       // A form's handler ends when its request does, and takes nothing from the press.
       await (button.onPress as () => Promise<void>)();
@@ -69,6 +69,6 @@ export async function openScreen(
   };
 }
 
-function readLabel(children: unknown): string {
-  return renderToStaticMarkup(<>{children as ReactNode}</>).replace(/<[^>]*>/g, '');
+function isLabelled(children: unknown, label: string): boolean {
+  return renderToStaticMarkup(<>{children as ReactNode}</>).includes(`>${label}<`);
 }
