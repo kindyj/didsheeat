@@ -72,4 +72,4 @@ Everything attached to this repository is public: issues, pull request titles an
 
 ## Hosting and deploys
 
-`docs/hosting.md` describes the host once it exists. Read it before touching Azure, DNS, an app setting or a deploy. **Ask the owner before every deploy.** No deploy runs unattended.
+`docs/hosting.md` describes the host, its settings and how a deploy works. Read it before touching Azure, DNS, an app setting or a deploy. `scripts/deploy.sh` is the only way to deploy, and `azure/origin-access.json` holds the access rules. **Ask the owner before every deploy.** No deploy runs unattended.
