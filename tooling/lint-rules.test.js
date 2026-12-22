@@ -121,6 +121,7 @@ const ALLOWED_CODE = [
   ['server/src/ports/system-clock.ts', CLOCK_CODE],
   ['server/src/ports/sqlite-database.ts', SQLITE_CODE],
   ['server/src/ports/resend-mail.ts', NETWORK_CODE],
+  ['server/src/ports/google-http.ts', NETWORK_CODE],
   // Neighbours of those files, which are let off nothing.
   ['client/src/health/health-screen.tsx', []],
   ['client/src/app/index.tsx', []],
@@ -128,6 +129,8 @@ const ALLOWED_CODE = [
   ['server/src/api/routes.ts', []],
   ['server/src/testing/seed.ts', []],
   ['server/src/ports/memory-mail.ts', []],
+  ['server/src/ports/google.ts', []],
+  ['server/src/auth/google-sign-in.ts', []],
 ];
 
 for (const [path, allowed_code] of ALLOWED_CODE) {

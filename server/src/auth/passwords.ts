@@ -11,6 +11,11 @@ export async function hashPassword(password: string): Promise<string> {
   return formatHash(salt, key);
 }
 
+/** A hash for an account without a password: no password is known to match it, and none is stored. */
+export function hashWithNoPassword(): string {
+  return formatHash(randomBytes(SALT_BYTES), randomBytes(KEY_BYTES));
+}
+
 /**
  * With no hash, because no caregiver has the address, this does the same work before saying no, so
  * that the time taken is the same.
@@ -24,7 +29,7 @@ export async function isPasswordCorrect(
   return matches && password_hash !== undefined;
 }
 
-const HASH_OF_NOTHING = formatHash(randomBytes(SALT_BYTES), randomBytes(KEY_BYTES));
+const HASH_OF_NOTHING = hashWithNoPassword();
 
 function formatHash(salt: Buffer, key: Buffer): string {
   const { N, r, p } = COST;

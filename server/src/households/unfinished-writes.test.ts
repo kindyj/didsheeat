@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import { addCaregiver, mailedToken, type TestCaregiver } from '../testing/caregivers.ts';
 import { addBaby, breastTimer, pumpingTimer, TEST_NOW_MS } from '../testing/entries.ts';
+import { ADAS_CLAIMS, signInWithGoogle, standInGoogle } from '../testing/google.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
 interface WriteCase {
@@ -68,6 +69,15 @@ const CASES: WriteCase[] = [
     },
   },
   {
+    name: 'signing up with Google',
+    failing_write: /^INSERT INTO sessions/,
+    async prepare({ server }) {
+      const [{ email }, password] = [ADAS_CLAIMS, 'ada-password-1'];
+      await server.api('POST', '/sign-up', { body: { email, password } });
+      return () => signInWithGoogle(server);
+    },
+  },
+  {
     name: 'resetting a password',
     failing_write: /^DELETE FROM sessions WHERE caregiver_id/,
     async prepare({ server, ada }) {
@@ -103,7 +113,7 @@ function everyRow({ database }: TestServer) {
 
 for (const { name, failing_write, prepare } of CASES) {
   test(`${name} leaves nothing half-done when a write fails`, async (t) => {
-    const server = await startTestServer();
+    const server = await startTestServer({ google: standInGoogle() });
     t.after(server.stop);
     const ada = addCaregiver(server, 'ada@example.test');
     const bob = addCaregiver(server, 'bob@example.test', ada.household_id);

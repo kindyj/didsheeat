@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { hashPassword, isPasswordCorrect } from './passwords.ts';
+import { hashPassword, hashWithNoPassword, isPasswordCorrect } from './passwords.ts';
 
 test('accepts the password that was hashed and no other', async () => {
   const password_hash = await hashPassword('correct horse');
@@ -25,4 +25,15 @@ test('an accented password matches however the device composes the accent', asyn
 
 test('with no hash to check against, no password is correct', async () => {
   assert.equal(await isPasswordCorrect('anything at all', undefined), false);
+});
+
+test('a hash with no password matches none, costs the same to check, and is new each time', async () => {
+  const password_hash = hashWithNoPassword();
+  for (const password of ['', 'anything at all', password_hash]) {
+    assert.equal(await isPasswordCorrect(password, password_hash), false);
+  }
+  const costAndSizes = (hash: string) =>
+    hash.replaceAll(/[A-Za-z0-9+/]{20,}/g, ({ length }) => `${length}`);
+  assert.equal(costAndSizes(password_hash), costAndSizes(await hashPassword('correct horse')));
+  assert.notEqual(password_hash, hashWithNoPassword());
 });

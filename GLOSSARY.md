@@ -20,7 +20,8 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **outbox**           | The entries saved on the device that the server has not confirmed yet. Sending one twice leaves one entry. | queue, sync list, pending, drafts |
 | **marker**           | What stays of a deleted entry so that other devices delete it too. It holds none of the contents.          | tombstone, trash                  |
 | **change number**    | The order in which a household's entries reached the server. A device catches up from the last it read.    | version, revision, timestamp      |
-| **account**          | A caregiver's own email address and password. Deleting it deletes the caregiver.                           | login, profile                    |
+| **account**          | A caregiver's email address, with a password, a Google identity or both. Deleting it deletes them too.     | login, profile                    |
+| **Google identity**  | The Google account a caregiver signs in with, by the id Google gives it. A caregiver has one at most.      | social login, linked account      |
 | **sign-up**          | An email address and password waiting for the mailed link. There is no caregiver until it is opened.       | registration, pending user        |
 | **session**          | One signed-in device. Its bearer token is shown once, at sign-in.                                          | login, device                     |
 | **invitation**       | A mailed link that moves the caregiver with that address into the household.                               | invite, request                   |

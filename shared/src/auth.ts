@@ -24,7 +24,29 @@ export const credentialsSchema = z.object({
   password: z.string().max(PASSWORD_MAX),
 });
 
-/** What `POST /api/sign-in` answers. The token goes in `Authorization: Bearer <token>`. */
+/**
+ * A secret the website makes for one trip to Google and keeps until the browser is back. The shape
+ * is the one PKCE gives a verifier: https://www.rfc-editor.org/rfc/rfc7636#section-4.1
+ */
+const singleUseSecretSchema = z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/);
+
+/** `POST /api/sign-in/google` */
+export const googleSignInRequestSchema = z.object({
+  /** What Google put in the address when it sent the browser back. It works once. */
+  code: z.string().regex(/^[\x21-\x7e]{1,512}$/),
+  /** The secret whose SHA-256 went to Google as `code_challenge`. */
+  code_verifier: singleUseSecretSchema,
+  /** The `nonce` that went to Google. */
+  nonce: singleUseSecretSchema,
+});
+
+/**
+ * The website's page that Google sends the browser back to. The website names it to Google as
+ * `redirect_uri`, the server names it again with the code, and Google refuses any difference.
+ */
+export const GOOGLE_RETURN_PATH = '/google-sign-in';
+
+/** What `POST /api/sign-in` and `POST /api/sign-in/google` answer. The token goes in `Authorization: Bearer <token>`. */
 export const sessionReplySchema = z.object({
   token: z.string(),
   expires_at_ms: z.int(),
@@ -41,5 +63,6 @@ export const newPasswordRequestSchema = z.object({
 
 export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
 export type Credentials = z.infer<typeof credentialsSchema>;
+export type GoogleSignInRequest = z.infer<typeof googleSignInRequestSchema>;
 export type NewPasswordRequest = z.infer<typeof newPasswordRequestSchema>;
 export type SessionReply = z.infer<typeof sessionReplySchema>;

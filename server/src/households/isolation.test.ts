@@ -44,6 +44,8 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
   households: async ({ ada }) => ada.household_id,
   caregivers: async ({ bob }) => bob.id,
   sessions: async ({ bob }) => bob.token,
+  google_identities: async ({ server, bob }) =>
+    server.database.run("INSERT INTO google_identities VALUES ('bobs-google-account', ?)", bob.id),
   password_resets: ({ server, ada }) =>
     server.api('POST', '/password-reset', { body: { email: ada.email } }),
   invitations: ({ ada }) =>
