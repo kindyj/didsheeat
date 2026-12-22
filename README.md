@@ -44,6 +44,7 @@ It asks for the key at a hidden prompt. Never set a key with a bare `az webapp c
 - The words it uses: [`GLOSSARY.md`](GLOSSARY.md)
 - Traps already hit: [`GOTCHAS.md`](GOTCHAS.md)
 - The slice to copy: [`docs/examples/README.md`](docs/examples/README.md)
+- Building the iPhone app and sending it to TestFlight: [`docs/iphone-build.md`](docs/iphone-build.md)
 
 ## License
 
