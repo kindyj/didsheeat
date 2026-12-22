@@ -1,90 +1,146 @@
-import { CONTACT_EMAIL, type LegalDocument } from './document.ts';
+import { BUILDING_NOTICE, CONTACT_EMAIL, OPERATOR, type LegalDocument } from './document.ts';
 
 export const PRIVACY_POLICY: LegalDocument = {
   title: 'Privacy policy',
-  intro: [
-    'Did She Eat is a free tracker for a baby’s feedings, pumping, diapers and weigh-ins, on didsheeat.com and as an iPhone app. This policy says what it stores, who handles it and how to delete it. “We” means the owner of Did She Eat, who runs it.',
-  ],
+  intro: [BUILDING_NOTICE],
   sections: [
+    {
+      heading: 'The short version',
+      paragraphs: [],
+      bullets: [
+        'What we keep: your email address, your baby’s name, their birth date if you add it, and what you log.',
+        'Who can see it: the people in your household. The one person who runs Did She Eat can also technically reach it, to keep it working.',
+        'Do we sell it? No. There are no ads and no tracking.',
+        'How to delete it: Settings, then “Delete account”. If someone else is in your household, the baby’s records stay with them.',
+        `Who we are: one person, not a company. Write to ${CONTACT_EMAIL}.`,
+      ],
+    },
+    {
+      heading: 'Who runs Did She Eat',
+      paragraphs: [
+        OPERATOR,
+        'Did She Eat is a free tracker for a baby’s feedings, pumping, diapers and weigh-ins, on didsheeat.com. This policy says what it stores, who handles it and how to delete it.',
+      ],
+    },
     {
       heading: 'What is stored',
       paragraphs: ['We store what you give us so that the tracker can work:'],
       bullets: [
-        'Your email address, and your password only as a one-way hash, never the password itself.',
+        'Your email address.',
+        'Your password, scrambled so that nobody, including us, can read it back.',
         'A baby’s name and, if you choose to give it, date of birth.',
         'Feeding entries: breast (side and duration) or bottle (breast milk or formula, and the amount).',
         'Pumping entries: the amount from each side and the duration.',
         'Diaper entries: wet, dirty or both.',
         'Weigh-in entries: the baby’s weight.',
         'Any note you add to an entry.',
-        'With each entry: when it happened, your device’s time offset from UTC, when it was last changed and which caregiver recorded it.',
+        'With each entry: when it happened, when it was last changed and which caregiver recorded it.',
+        'Your time zone’s difference from standard time, so “today” is right for you.',
         'Feeding and pumping timers while they are running.',
-        'Your household: which caregivers are in it, the email addresses it invites and whether it shows metric or US units.',
-        'Sign-in tokens, and only as hashes.',
-      ],
-    },
-    {
-      heading: 'What is kept on your device',
-      paragraphs: [
-        'The iPhone app and the website keep your sign-in token on your device. They also keep entries there, including ones not yet sent, so that nothing is lost when the connection is poor. Signing in does not use cookies. The companies that host and deliver the site may set technical cookies needed to do that.',
-      ],
-    },
-    {
-      heading: 'No ads or tracking',
-      paragraphs: [
-        'There are no ads, trackers or analytics, and no third-party software kits that see your entries. We do not sell your information, and we use it only to run, protect and repair the service.',
-      ],
-    },
-    {
-      heading: 'Who can see your entries',
-      paragraphs: [
-        'Entries are shared with the caregivers in your household, who join by invitation, and with no other households or advertisers. Those caregivers can see what you record and may see your email address. Invite only people you trust. Someone who leaves or is removed loses access, but may still have what they saw or saved before then.',
-        'The owner of Did She Eat can reach the stored information in order to run and repair the service. Entries are not end-to-end encrypted. We may also have to disclose information if the law requires it.',
-      ],
-    },
-    {
-      heading: 'Companies that handle it for us',
-      paragraphs: ['These companies process information so that the service can run:'],
-      bullets: [
-        'Microsoft Azure hosts the service and its database, and stores the backups. The service is hosted in the United States.',
-        'Cloudflare sits between your device and the service. Traffic passes through its network, which may include servers outside the United States.',
-        'Resend delivers our email, such as confirmations, password resets and invitations. It receives the recipient’s address and the message.',
+        'Your household: which caregivers are in it, when it was created, when each caregiver joined and whether it shows metric or US units.',
+        'The email addresses of people you invite.',
+        'A scrambled code that keeps you signed in, and scrambled codes for confirmation, password-reset and invitation links.',
       ],
       closing: [
-        'As with any website, the companies that deliver it receive technical information such as your IP address and the kind of browser or device you use, and may keep logs of it.',
+        'Some of this is health information: about the baby and, for breastfeeding and pumping, about the person feeding or pumping. We treat it with the same care.',
+        'If you start signing up but do not confirm, or someone invites you, we hold your email address (and, for a sign-up, the scrambled password) until the link expires and is cleared.',
       ],
     },
     {
-      heading: 'How long it is kept, and how to delete it',
+      heading: 'People you invite',
       paragraphs: [
-        'We keep your information while your account exists. An entry you delete disappears from the app, but a record marked as deleted stays in the database so that other devices learn of the deletion. It is removed when the household is deleted.',
-        'To delete your account, use “Delete account” in the app’s settings. This removes your account. When the last caregiver leaves a household by deleting their account, the household and all its entries are deleted too. If other caregivers remain, the household and its entries stay with them.',
-        'Backups are kept for a limited time, so deleted information stays in them until they expire. Deleting your account does not erase copies already saved on other people’s devices.',
+        'Everyone in your household sees everything recorded there, each other’s email addresses and when each person joined. If you invite someone, the invitation shows them your email address. Anyone in the household can invite someone else. The person who has been in the household longest can remove the others. If you leave or are removed, you can no longer see the household’s records, and what you logged stays there. Other households cannot see any of it.',
+        'Only invite people who should see that baby’s records.',
       ],
-      closing: [`If you cannot do this yourself, write to ${CONTACT_EMAIL}.`],
+    },
+    {
+      heading: 'On your device',
+      paragraphs: [
+        'The app and the website keep a copy of entries on your device so you can keep logging when the connection is poor. If you delete the app or clear your browser before they are sent, those entries can be lost. Anyone who can use your unlocked device may be able to see them.',
+      ],
+    },
+    {
+      heading: 'Cookies, ads and tracking',
+      paragraphs: [
+        'We do not use cookies.',
+        'We show no ads and put no advertising or analytics trackers in the website or the app. We do not sell your information. We use it only to run, protect and repair the service. We do not add other companies’ tracking or advertising code.',
+      ],
+    },
+    {
+      heading: 'What the person running it can read',
+      paragraphs: [
+        'Did She Eat is run by one person. That person is technically able to read what you record, because it is not locked with a key only you hold.',
+      ],
+    },
+    {
+      heading: 'Companies that help run the service',
+      paragraphs: ['These companies handle information so that the service can run:'],
+      bullets: [
+        'Microsoft Azure hosts the server and database in the United States.',
+        'Cloudflare sits between your device and our server and protects the site. What you send is encrypted on the way, but Cloudflare can technically read it as it passes through, including entries and your password as you sign in. Some of its servers are outside the United States.',
+        'Resend sends our email using Amazon Web Services. It receives the address and the message and keeps a copy for a limited time (30 days when this was written).',
+        'If you email us, your message is handled by Google, which provides our mailbox.',
+      ],
+      closing: [
+        'These companies also see your IP address and what kind of browser or device you use, and may keep logs of it. Our server also uses your IP address, held briefly in memory, to limit repeated sign-in attempts.',
+      ],
+    },
+    {
+      heading: 'If you are outside the United States',
+      paragraphs: [
+        'Did She Eat is run from the United States and your information is stored there. Privacy law there may protect you less than the law where you live.',
+      ],
+    },
+    {
+      heading: 'Deleting your account',
+      paragraphs: [
+        'To delete your account, go to Settings, then “Delete account”.',
+        'Deleting your account removes your email address, scrambled password and sign-ins. If other caregivers remain, the household and everything recorded in it, including entries you made, stay with them. If you were the only caregiver, the household and all its entries are deleted. The same happens if you are the only caregiver and you accept an invitation to join another household; the app asks you to confirm first.',
+        'Deleting your account does not erase copies already saved on other people’s devices.',
+        `If you cannot do this yourself, write to ${CONTACT_EMAIL}.`,
+      ],
+    },
+    {
+      heading: 'Legal demands and security',
+      paragraphs: [
+        'If a court order or law requires us to hand over information, we have to comply.',
+        'If someone gets unauthorised access to your information, we will tell you as the law requires.',
+      ],
     },
     {
       heading: 'Children',
       paragraphs: [
-        'Did She Eat is for adults who are parents or caregivers. It is not directed at children, and children may not create accounts. It does hold records about a child, entered by that child’s caregiver.',
+        'Did She Eat is for parents and other caregivers and is not directed at children. It holds information about babies, entered by the people who care for them. Babies have no account.',
       ],
     },
     {
       heading: 'Not medical advice',
       paragraphs: [
-        'Did She Eat is a record keeper. It is not medical advice and not a medical device. Ask a doctor or other qualified professional about a baby’s health.',
+        'Did She Eat keeps a record. It is not medical advice and not a medical device. It is not intended to diagnose, treat, cure or prevent any condition. In an emergency, call your local emergency number.',
       ],
     },
     {
       heading: 'Changes to this policy',
       paragraphs: [
-        'When this policy changes, the new version is posted on this page with a new effective date.',
+        'When this policy changes, the new version is posted on this page with a new date.',
       ],
     },
     {
       heading: 'Contact',
-      paragraphs: [
-        `Questions or requests about your information go to the owner at ${CONTACT_EMAIL}.`,
+      paragraphs: [`Questions or requests about your information go to ${CONTACT_EMAIL}.`],
+    },
+    {
+      heading: 'Not settled yet',
+      paragraphs: ['These are still being decided, and this page will say before accounts open:'],
+      bullets: [
+        'How long backups are kept. Deleted information stays in backups until they expire.',
+        'Whether a deleted entry’s contents are erased at once or kept hidden until the household is deleted.',
+        'When the person who runs the service may look at a household’s records.',
+        'What happens to your records if the service closes or changes hands, and how much notice you get.',
+        'Whether you can download your records.',
+        'The minimum age for an account.',
+        'Whether we email you about important changes.',
+        'How quickly we answer a request for a copy, a correction or deletion.',
       ],
     },
   ],
