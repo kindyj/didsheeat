@@ -36,7 +36,8 @@ export default function RootLayout() {
   // The router paints its own background behind the screens, pale unless told otherwise.
   const router_theme = theme_name === 'dark' ? DarkTheme : DefaultTheme;
 
-  // A screen not named here, such as a mailed link's or the privacy policy, is open to everybody.
+  // A screen not named here, such as a mailed link's, the one Google sends the browser back to or
+  // the privacy policy, is open to everybody.
   return (
     <ThemeProvider
       value={{ ...router_theme, colors: { ...router_theme.colors, background: theme.ground } }}

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { AVAILABILITY_NOTICE, CONTACT_EMAIL, EFFECTIVE_DATE } from './document.ts';
+import { AVAILABILITY_NOTICE, CONTACT_EMAIL, EFFECTIVE_DATE, WAYS_TO_SIGN_IN } from './document.ts';
 import { LegalLinks, PrivacyScreen, TermsScreen } from './index.ts';
 import { PRIVACY_POLICY } from './privacy-text.ts';
 import { TERMS_OF_USE } from './terms-text.ts';
@@ -15,6 +15,7 @@ const PRIVACY_HEADINGS = [
   'The short version',
   'Who runs Did She Eat',
   'What is stored',
+  'Signing in with Google',
   'People you invite',
   'On your device',
   'Cookies, ads and tracking',
@@ -94,6 +95,7 @@ for (const { route, screen, component, words, headings } of PAGES) {
     assert.ok(page.includes(AVAILABILITY_NOTICE));
     assert.match(AVAILABILITY_NOTICE, /^You can create an account on the website/);
     assert.ok(page.includes('run by Joshua Kindy, an individual in Michigan'));
+    assert.ok(page.includes(WAYS_TO_SIGN_IN));
     assert.ok(page.includes('You must be at least 13 to have an account.'));
     assert.ok(page.includes(`In effect from ${EFFECTIVE_DATE}`));
     assert.deepEqual(
@@ -125,7 +127,8 @@ test('the privacy policy names everything that is stored', () => {
   const list = stored?.bullets?.join(' ').toLowerCase() ?? '';
   const fields = [
     'email address',
-    'password, scrambled',
+    'password, if you have one, scrambled',
+    'the number google uses to identify your google account',
     'baby’s name',
     'date of birth',
     'when the baby was added',
@@ -163,9 +166,42 @@ test('the privacy policy names everything kept on the device', () => {
     'dark or light',
     'ounces or millilitres',
     'which baby you last switched to',
+    'three random codes, kept in that browser tab only. they are removed when google sends you back to finish signing in, or when you close the tab.',
     'does not save your entries for use without a connection',
   ];
   for (const field of kept) assert.ok(words.includes(field), `not named: ${field}`);
+});
+
+test('the privacy policy says what Google is asked for and what it learns', () => {
+  const words = privacySection('Signing in with Google');
+  const said = [
+    'only for your email address and the number that identifies your google account',
+    'we store both',
+    'google learns that you are signing in to did she eat, even if you do not finish',
+    'whether it has verified that address and whether it belongs to a work or school account. we use that to sign you in and do not keep it',
+    'the two are joined: your old password stops working, every device that was signed in is signed out, and we email you',
+    'doing that removes the google link until you next sign in with google, which ends that password again',
+    'only for gmail addresses and for google work or school addresses',
+    'if your account has a password and any other kind of address, you cannot open it with google: sign in with your password',
+    'we do not send google anything you record',
+  ];
+  for (const phrase of said) assert.ok(words.includes(phrase), `not said: ${phrase}`);
+  assert.ok(privacySection('Deleting your account').includes('google account number'));
+  const companies = privacySection('Companies that help run the service');
+  assert.ok(
+    companies.includes('your email address and the number that identifies your google account'),
+  );
+});
+
+test('both pages say when an account’s password may still be asked for', () => {
+  assert.match(WAYS_TO_SIGN_IN, /you may be able to use your Google account instead/);
+  assert.match(WAYS_TO_SIGN_IN, /already has an account here, we may ask for its password/);
+});
+
+test('the terms ask for a password and a Google account to be kept safe', () => {
+  const words = JSON.stringify(TERMS_OF_USE);
+  assert.ok(words.includes('Keep your password private. If you sign in with Google, keep'));
+  assert.ok(words.includes('someone else is using your Did She Eat account'));
 });
 
 test('both pages say when a sole caregiver’s entries are deleted', () => {

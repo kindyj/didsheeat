@@ -33,6 +33,11 @@ const CLOCK = {
     "CallExpression[callee.name='Date']",
   ],
 };
+const CONSOLE = {
+  message: 'The client writes nothing to the console.',
+  globals: ['console'],
+  modules: bothSpellings('console'),
+};
 const SQLITE = {
   message: 'Take the Database port instead.',
   modules: ['node:sqlite'],
@@ -112,13 +117,14 @@ export default defineConfig(
       ...forbid(NETWORK, CLOCK, SQLITE),
     },
   },
+  { files: ['client/src/**'], rules: forbid(NETWORK, CLOCK, SQLITE, CONSOLE) },
   // The implementations behind the interfaces, each let off its own rule only.
-  {
-    // The test server's file is here because tests reach the running app over HTTP.
-    files: ['client/src/api/**', 'server/src/testing/test-server.ts'],
-    rules: forbid(CLOCK, SQLITE),
-  },
-  { files: ['client/src/device/system-device.ts'], rules: forbid(NETWORK, SQLITE) },
+  { files: ['client/src/api/**'], rules: forbid(CLOCK, SQLITE, CONSOLE) },
+  { files: ['client/src/device/system-device.ts'], rules: forbid(NETWORK, SQLITE, CONSOLE) },
+  // Tests use it to see that nothing was written.
+  { files: ['client/src/testing/console-calls.ts'], rules: forbid(NETWORK, CLOCK, SQLITE) },
+  // Tests reach the running app over HTTP.
+  { files: ['server/src/testing/test-server.ts'], rules: forbid(CLOCK, SQLITE) },
   { files: ['server/src/ports/system-clock.ts'], rules: forbid(NETWORK, SQLITE) },
   { files: ['server/src/ports/sqlite-database.ts'], rules: forbid(NETWORK, CLOCK) },
   {

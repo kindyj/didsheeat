@@ -10,4 +10,4 @@ export { TextField } from './text-field';
 export { ThemeChoice } from './theme-choice';
 export { useLoaded } from './use-loaded';
 export { useNow } from './use-now';
-export { ShownError, useSend } from './use-send';
+export { problemWords, ShownError, useSend } from './use-send';

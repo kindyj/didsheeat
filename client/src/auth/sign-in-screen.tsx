@@ -1,6 +1,7 @@
 import { LegalLinks } from '@/legal';
 import { useServices } from '@/services';
 import { Form, Page, TextLink, ThemeChoice } from '@/ui';
+import { GoogleButton } from './google-button';
 
 export function SignInForm() {
   const { api, session } = useServices();
@@ -23,6 +24,7 @@ export function SignInScreen() {
   return (
     <Page title="Sign in to Did She Eat">
       <SignInForm />
+      <GoogleButton label="Sign in with Google" />
       <TextLink href="/forgot-password">Forgot your password?</TextLink>
       <TextLink href="/sign-up">Create an account</TextLink>
       <ThemeChoice />

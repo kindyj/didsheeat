@@ -11,6 +11,10 @@ export const OPERATOR =
 export const MINIMUM_AGE =
   'You must be at least 13 to have an account. We do not ask your age. If we learn that a child under 13 has created an account, we will delete it. The baby does not have an account; you keep records about them.';
 
+/** Said on both pages. It is true whether or not the server has the button switched on. */
+export const WAYS_TO_SIGN_IN =
+  'You sign in with your email address and a password. Where the website shows a Google button, you may be able to use your Google account instead. If your email address already has an account here, we may ask for its password.';
+
 export const ACCOUNT_DELETION = `To delete your account, go to Settings and choose “Delete my account”. If you do not see that button, write to ${CONTACT_EMAIL} and ask us to delete it.`;
 
 export const SERVICE_END =

@@ -6,6 +6,7 @@ import {
   MINIMUM_AGE,
   OPERATOR,
   SERVICE_END,
+  WAYS_TO_SIGN_IN,
   type LegalDocument,
 } from './document.ts';
 
@@ -36,7 +37,8 @@ export const PRIVACY_POLICY: LegalDocument = {
       paragraphs: ['We store what you give us so that the tracker can work:'],
       bullets: [
         'Your email address.',
-        'Your password, scrambled so that nobody, including us, can read it back.',
+        'Your password, if you have one, scrambled so that nobody, including us, can read it back.',
+        'If you sign in with Google: the number Google uses to identify your Google account.',
         'A baby’s name, their date of birth if you choose to give it, when the baby was added and when these details were last changed.',
         'Feeding entries: breast (side and duration) or bottle (breast milk, formula or fortified breast milk, the amount, and whether the milk came from the freezer).',
         'Pumping entries: the amount from each side, how much was frozen, and the duration.',
@@ -56,6 +58,17 @@ export const PRIVACY_POLICY: LegalDocument = {
       ],
     },
     {
+      heading: 'Signing in with Google',
+      paragraphs: [
+        WAYS_TO_SIGN_IN,
+        'If you choose Google, your browser goes to Google’s own page, where Google’s privacy policy and cookies apply. Google learns that you are signing in to Did She Eat, even if you do not finish. We do not send Google anything you record.',
+        'We ask Google only for your email address and the number that identifies your Google account, and we store both. We do not ask for your name, your photo, your contacts or anything else in your Google account.',
+        'Google also tells us whether it has verified that address and whether it belongs to a work or school account. We use that to sign you in and do not keep it.',
+        'If you already have an account with a password and sign in with a Google account at the same address, the two are joined: your old password stops working, every device that was signed in is signed out, and we email you to say so. You can set a new password with “Forgot your password?”; doing that removes the Google link until you next sign in with Google, which ends that password again.',
+        'We join accounts this way only for Gmail addresses and for Google work or school addresses. If your account has a password and any other kind of address, you cannot open it with Google: sign in with your password.',
+      ],
+    },
+    {
       heading: 'People you invite',
       paragraphs: [
         'Everyone in your household sees everything recorded there, each other’s email addresses and when each person joined. If you invite someone, the invitation shows them your email address. Anyone in the household can invite someone else. The person who has been in the household longest can remove the others. If you leave or are removed, you can no longer see the household’s records, and what you logged stays there. Other households cannot see any of it.',
@@ -68,6 +81,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       bullets: [
         'The code that keeps you signed in. If you sign out without a connection, it stays until our server has been told.',
         'Choices you make in the app: dark or light, ounces or millilitres, and which baby you last switched to.',
+        'While you sign in with Google: three random codes, kept in that browser tab only. They are removed when Google sends you back to finish signing in, or when you close the tab.',
       ],
       closing: [
         'The website keeps them in your browser’s storage; that is not a cookie.',
@@ -95,6 +109,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Cloudflare sits between your device and our server and protects the site. What you send is encrypted on the way, but Cloudflare can technically read it as it passes through, including entries and your password as you sign in. Some of its servers are outside the United States.',
         'Resend sends our email using Amazon Web Services. It receives the address and the message and keeps a copy for a limited time (30 days when this was written).',
         'If you email us, your message is handled by Google, which provides our mailbox.',
+        'If you sign in with Google, Google tells us your email address and the number that identifies your Google account (see “Signing in with Google”).',
       ],
       closing: [
         'Microsoft Azure and Cloudflare also see your IP address and what kind of browser or device you use, and may keep logs of it. Our server also uses your IP address, held briefly in memory, to limit repeated attempts to sign in, sign up, reset a password or send invitations.',
@@ -110,7 +125,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Deleting your account',
       paragraphs: [
         ACCOUNT_DELETION,
-        'Deleting your account removes your email address, scrambled password and sign-ins. If other caregivers remain, the household and everything recorded in it, including entries you made, stay with them. Entries you logged that stay with the household no longer show who logged them. If you were the only caregiver, the household and everything recorded in it are deleted. The same happens if you are the only caregiver and you accept an invitation to join another household; the app asks you to confirm first.',
+        'Deleting your account removes your email address, scrambled password, Google account number and sign-ins. If other caregivers remain, the household and everything recorded in it, including entries you made, stay with them. Entries you logged that stay with the household no longer show who logged them. If you were the only caregiver, the household and everything recorded in it are deleted. The same happens if you are the only caregiver and you accept an invitation to join another household; the app asks you to confirm first.',
         'When you delete an entry, its contents are erased. We keep only a marker saying it was deleted, so your other devices remove it too.',
         'Deleted information can remain in our backups for up to 30 days, and is then gone.',
         'Deleting your account does not erase copies other people have made for themselves, such as a screenshot.',

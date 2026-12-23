@@ -1,10 +1,13 @@
 import {
   errorReplySchema,
+  googleSetupSchema,
   healthReplySchema,
   householdSchema,
   sessionReplySchema,
   type AcceptInvitationRequest,
   type Credentials,
+  type GoogleSetup,
+  type GoogleSignInRequest,
   type HealthReply,
   type Household,
   type NewPasswordRequest,
@@ -20,6 +23,9 @@ export interface Api extends EntryCalls {
   signUp(sign_up: SignUpRequest): Promise<void>;
   confirmSignUp(link_token: string): Promise<void>;
   signIn(credentials: Credentials): Promise<SessionReply>;
+  /** Whether the server has signing in with Google switched on. */
+  getGoogleSetup(): Promise<GoogleSetup>;
+  signInWithGoogle(sign_in: GoogleSignInRequest): Promise<SessionReply>;
   /** Takes the token, because the device forgets it before the server is asked. */
   signOut(token: string): Promise<void>;
   requestPasswordReset(email: string): Promise<void>;
@@ -86,6 +92,13 @@ export function createApi({ base_url, session, onAnswer, send = fetch }: ApiOpti
     },
     async signIn(credentials) {
       return sessionReplySchema.parse(await (await call('POST', '/sign-in', credentials)).json());
+    },
+    async getGoogleSetup() {
+      return googleSetupSchema.parse(await (await call('GET', '/sign-in/google')).json());
+    },
+    async signInWithGoogle(sign_in) {
+      const response = await call('POST', '/sign-in/google', sign_in);
+      return sessionReplySchema.parse(await response.json());
     },
     async signOut(token) {
       await call('POST', '/sign-out', undefined, token);
