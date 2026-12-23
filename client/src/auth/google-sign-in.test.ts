@@ -6,7 +6,13 @@ import { test } from 'node:test';
 import { GOOGLE_RETURN_PATH } from '@didsheeat/shared';
 import { createElement } from 'react';
 
-import { openScreen, recordedServer, refusal, smallBrowser } from '../testing/index.ts';
+import {
+  consoleCallsDuring,
+  openScreen,
+  recordedServer,
+  refusal,
+  smallBrowser,
+} from '../testing/index.ts';
 import { GoogleReturnScreen, SignInScreen, SignUpScreen } from './index.ts';
 
 const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
@@ -93,6 +99,24 @@ for (const { screen, label } of BUTTONS) {
   });
 }
 
+test('the secrets of a trip are the bytes the browser gave for them', async () => {
+  const browser = smallBrowser();
+  const { randomBytes } = browser;
+  const given: string[] = [];
+  browser.randomBytes = (count) => {
+    const bytes = randomBytes(count);
+    given.push(Buffer.from(bytes).toString('base64url'));
+    return bytes;
+  };
+  const { press } = await openScreen(createElement(SignInScreen), {
+    browser,
+    replies: [setup(CLIENT_ID)],
+  });
+  await press('Sign in with Google');
+  assert.equal(given.length, 3);
+  assert.deepEqual([...browser.kept.values()], [given.join(' ')]);
+});
+
 /** Begins a trip with known secrets, as the button would keep them. */
 async function keptTrip(): Promise<Map<string, string>> {
   const browser = smallBrowser();
@@ -110,26 +134,6 @@ interface Return {
   kept?: Map<string, string>;
   /** Signs the device in first. */
   token?: string;
-}
-
-// Without `timeStamp`, which React calls to mark the profiler's timeline, not the console.
-const CONSOLE_WRITERS = [
-  ...['log', 'info', 'debug', 'warn', 'error', 'trace', 'assert', 'dir', 'dirxml', 'table'],
-  ...['group', 'groupCollapsed', 'count', 'time', 'timeEnd', 'timeLog'],
-];
-
-/** Runs a step, and gives the names of the console's writers that were called meanwhile. */
-async function consoleCallsDuring<Outcome>(step: () => Promise<Outcome>) {
-  const own = { ...console };
-  const called: string[] = [];
-  for (const name of CONSOLE_WRITERS) {
-    Object.assign(console, { [name]: () => void called.push(name) });
-  }
-  try {
-    return { outcome: await step(), called };
-  } finally {
-    Object.assign(console, own);
-  }
 }
 
 /** Opens the page Google sends the browser back to, and checks what must hold however it ends. */
@@ -178,12 +182,12 @@ const NOTHING_KEPT = new Map<string, string>();
 const ANSWER = { state: TRIP.state, code: CODE, scope: 'email openid', authuser: '0' };
 
 test('a signed-in caregiver at a used return address is told so, and shown the way home', async () => {
-  const { text, requests, session } = await comeBack(ANSWER, {
+  const { text, links, requests, session } = await comeBack(ANSWER, {
     kept: NOTHING_KEPT,
     token: 'token-0',
   });
   assert.ok(text().includes(NOT_VALID));
-  assert.ok(text().includes('Did She Eat home'));
+  assert.deepEqual(links(), [{ label: 'Did She Eat home', href: '/' }]);
   assert.ok(!text().includes('Back to signing in'));
   assert.deepEqual(requests, []);
   assert.equal(session.getToken(), 'token-0');

@@ -69,13 +69,26 @@ for (const [code, rule] of FORBIDDEN) {
   });
 }
 
-test('the client writes nothing to the console', async () => {
-  const code = "console.log('words');";
-  for (const path of ['client/src/auth/sign-out.ts', 'client/src/api/request.ts']) {
-    assert.deepEqual(await reportedRules(code, path), ['no-console']);
-  }
-  assert.deepEqual(await reportedRules(code, 'server/src/index.ts'), []);
-});
+const CONSOLE_CODE = [
+  ["console.log('words');", GLOBAL],
+  ["const { log } = console;\nlog('words');", GLOBAL],
+  ["globalThis.console.log('words');", PROPERTY],
+  ["window.console.log('words');", PROPERTY],
+  ["self.console.log('words');", PROPERTY],
+  ["global.console.log('words');", PROPERTY],
+  ["const { console: written } = globalThis;\nwritten.log('words');", PROPERTY],
+  ["export { log } from 'node:console';", IMPORT],
+];
+for (const [code, rule] of CONSOLE_CODE) {
+  test(`the client may not write to the console by ${code.replaceAll('\n', ' ')}`, async () => {
+    for (const path of ['auth/sign-out.ts', 'api/request.ts', 'device/system-device.ts']) {
+      assert.deepEqual(await reportedRules(code, `client/src/${path}`), [rule]);
+    }
+    for (const path of ['client/src/testing/console-calls.ts', 'server/src/index.ts']) {
+      assert.deepEqual(await reportedRules(code, path), []);
+    }
+  });
+}
 
 test('reports a file over 400 lines', async () => {
   assert.deepEqual(await reportedRules('export {};\n'.repeat(400), FEATURE_FILE), []);

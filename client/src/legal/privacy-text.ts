@@ -65,7 +65,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'We ask Google only for your email address and the number that identifies your Google account, and we store both. We do not ask for your name, your photo, your contacts or anything else in your Google account.',
         'Google also tells us whether it has verified that address and whether it belongs to a work or school account. We use that to sign you in and do not keep it.',
         'If you already have an account with a password and sign in with a Google account at the same address, the two are joined: your old password stops working, every device that was signed in is signed out, and we email you to say so. You can set a new password with “Forgot your password?”; doing that removes the Google link until you next sign in with Google, which ends that password again.',
-        'We join accounts this way only for Gmail addresses and for Google work or school addresses. If any other address already has an account here, you sign in with your password.',
+        'We join accounts this way only for Gmail addresses and for Google work or school addresses. If your account has a password and any other kind of address, you cannot open it with Google: sign in with your password.',
       ],
     },
     {

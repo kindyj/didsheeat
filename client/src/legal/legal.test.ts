@@ -182,7 +182,7 @@ test('the privacy policy says what Google is asked for and what it learns', () =
     'the two are joined: your old password stops working, every device that was signed in is signed out, and we email you',
     'doing that removes the google link until you next sign in with google, which ends that password again',
     'only for gmail addresses and for google work or school addresses',
-    'if any other address already has an account here, you sign in with your password',
+    'if your account has a password and any other kind of address, you cannot open it with google: sign in with your password',
     'we do not send google anything you record',
   ];
   for (const phrase of said) assert.ok(words.includes(phrase), `not said: ${phrase}`);

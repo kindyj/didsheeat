@@ -1,3 +1,4 @@
+export { consoleCallsDuring } from './console-calls';
 export {
   BABY,
   bottleFeeding,

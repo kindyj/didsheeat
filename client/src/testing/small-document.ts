@@ -4,6 +4,7 @@
  */
 class SmallNode {
   childNodes: SmallNode[] = [];
+  attributes = new Map<string, string>();
   parentNode: SmallNode | null = null;
   style = { setProperty: () => undefined };
   namespaceURI = 'http://www.w3.org/1999/xhtml';
@@ -35,6 +36,13 @@ class SmallNode {
     this.childNodes = text === '' ? [] : [new SmallNode(3, '#text', text)];
   }
 
+  /** Every link in it, by its words. */
+  get links(): { label: string; href: string | undefined }[] {
+    if (this.nodeName === 'A')
+      return [{ label: this.textContent, href: this.attributes.get('href') }];
+    return this.childNodes.flatMap(({ links }) => links);
+  }
+
   appendChild(child: SmallNode) {
     return this.insertBefore(child, null);
   }
@@ -51,8 +59,12 @@ class SmallNode {
     return child;
   }
 
-  setAttribute() {}
-  removeAttribute() {}
+  setAttribute(name: string, value: string) {
+    this.attributes.set(name, String(value));
+  }
+  removeAttribute(name: string) {
+    this.attributes.delete(name);
+  }
   addEventListener() {}
   removeEventListener() {}
 }

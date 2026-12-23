@@ -82,6 +82,8 @@ export async function openScreen(
   return {
     /** The words on the page now. */
     text: () => container.textContent,
+    /** The links on the page now, and where they lead. */
+    links: () => container.links,
     requests,
     services,
     session: services.session,
