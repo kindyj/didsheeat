@@ -60,9 +60,8 @@ function StartTimer({ onChanged }: Pick<PumpingTimersProps, 'onChanged'>) {
     >
       {(press, is_sending) => (
         <Button
-          label="Start pumping"
+          label="Start a pumping timer"
           tone="plain"
-          is_big
           is_disabled={is_sending}
           onPress={() => press(startedNow())}
         />
