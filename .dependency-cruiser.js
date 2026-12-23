@@ -38,6 +38,15 @@ export default {
       to: { path: '^client/' },
     },
     {
+      name: 'no-undeclared-package',
+      comment:
+        "A workspace imports only what its own package.json declares. npm puts other packages' " +
+        'dependencies where an undeclared import would still load them.',
+      severity: 'error',
+      from: {},
+      to: { dependencyTypes: ['npm-no-pkg', 'npm-unknown'] },
+    },
+    {
       name: 'no-unresolvable',
       comment: 'An import the checker cannot follow would pass every rule above.',
       severity: 'error',
@@ -47,7 +56,9 @@ export default {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)(dist|[.]expo)/' },
+    // The workspaces' own build output only: many packages are loaded from their own dist/ folder,
+    // and leaving those out of the graph would hide the import from every rule.
+    exclude: { path: '^(client|server|shared)/(dist|[.]expo)/' },
     tsConfig: { fileName: 'client/tsconfig.json' },
     tsPreCompilationDeps: true,
     enhancedResolveOptions: {
