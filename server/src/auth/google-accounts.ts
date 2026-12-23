@@ -12,19 +12,20 @@ const identityRowSchema = z.object({ caregiver_id: z.string() });
 
 /**
  * The caregiver a Google account signs in: the one it already belongs to, or the one with its
- * address, or a new one. Call it inside a transaction.
+ * address, or a new one. Joining the one with its address ends that account's password and every
+ * session of it. Call it inside a transaction.
  */
 export function findOrAddGoogleCaregiver(
   database: Database,
   account: GoogleAccount,
   now_ms: number,
-): string {
+): { caregiver_id: string; has_joined_account: boolean } {
   const { sub, email } = account;
   const row = database.get(
     'SELECT caregiver_id FROM google_identities WHERE google_account_id = ?',
     sub,
   );
-  if (row) return identityRowSchema.parse(row).caregiver_id;
+  if (row) return { ...identityRowSchema.parse(row), has_joined_account: false };
 
   const existing = findCredentials(database, email);
   if (existing && !canJoin(database, existing.id, account)) {
@@ -33,6 +34,7 @@ export function findOrAddGoogleCaregiver(
       'This email address already has an account. Sign in with your password, or choose a new one if you have forgotten it.',
     );
   }
+  if (existing) endPasswordAndSessions(database, existing.id);
   const { id } =
     existing ?? createCaregiver(database, { email, password_hash: hashWithNoPassword(), now_ms });
   database.run(
@@ -41,7 +43,16 @@ export function findOrAddGoogleCaregiver(
   );
   // The address now has its caregiver, so a link mailed for it earlier must not work later.
   database.run('DELETE FROM sign_ups WHERE email = ?', email);
-  return id;
+  return { caregiver_id: id, has_joined_account: existing !== undefined };
+}
+
+/** Leaves an account as one made with Google is: a reset by mail can give it a password. */
+function endPasswordAndSessions(database: Database, caregiver_id: string): void {
+  database.run(
+    'UPDATE caregivers SET password_hash = ? WHERE id = ?',
+    ...[hashWithNoPassword(), caregiver_id],
+  );
+  database.run('DELETE FROM sessions WHERE caregiver_id = ?', caregiver_id);
 }
 
 /**
