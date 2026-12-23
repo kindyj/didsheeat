@@ -3,7 +3,7 @@ import { test, type TestContext } from 'node:test';
 
 import { householdSchema, sessionReplySchema } from '@didsheeat/shared';
 
-import { mailedToken } from '../testing/caregivers.ts';
+import { addCaregiver, mailedToken } from '../testing/caregivers.ts';
 import { ADAS_CLAIMS, signIdToken, signInWithGoogle, standInGoogle } from '../testing/google.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
@@ -47,6 +47,15 @@ async function setPassword(server: TestServer, password: string) {
   assert.equal((await post(server, '/password-reset/confirm', body)).status, 204);
 }
 
+/** Ada's account with a password, a session of it, and no mail yet but what signing up sent. */
+async function serverWithAdasPassword(t: TestContext) {
+  const { server } = await serverWithGoogle(t);
+  await signUpAndConfirm(server);
+  const before = await signedInAs(server, post(server, '/sign-in', ADA));
+  server.mail.sent.length = 0;
+  return { server, before };
+}
+
 const countRows = ({ database }: TestServer, table: string) =>
   database.all(`SELECT * FROM ${table}`).length;
 
@@ -87,8 +96,6 @@ for (const [name, email, hd] of [
 
     assert.equal(with_google.id, with_password.id);
     assert.equal(countRows(server, 'caregivers'), 1);
-    const again = await signedInAs(server, post(server, '/sign-in', credentials));
-    assert.equal(again.id, with_password.id);
   });
 }
 
@@ -176,7 +183,7 @@ test('without a password, signing in with one answers as a wrong password does',
   }
 });
 
-test('a caregiver who signed up with Google can add a password, and use both', async (t) => {
+test('a caregiver who signed up with Google can add a password, until Google joins again', async (t) => {
   const { server } = await serverWithGoogle(t);
   const { id } = await signedInAs(server, signInWithGoogle(server));
 
@@ -184,6 +191,8 @@ test('a caregiver who signed up with Google can add a password, and use both', a
 
   assert.equal((await signedInAs(server, post(server, '/sign-in', ADA))).id, id);
   assert.equal((await signedInAs(server, signInWithGoogle(server))).id, id);
+  assert.equal((await post(server, '/sign-in', ADA)).status, 401);
+  assert.match(server.mail.sent.at(-1)?.subject ?? '', /Google sign-in was added/);
 });
 
 test('a password set by mail ends the Google sign-in of a mailbox that is elsewhere', async (t) => {
@@ -217,4 +226,126 @@ test('two first sign-ins at once make one caregiver', async (t) => {
   ]);
   assert.equal(one.id, two.id);
   assert.equal(countRows(server, 'households'), 1);
+});
+
+test('joining an account ends its password, which then answers as a wrong one does', async (t) => {
+  const { server } = await serverWithAdasPassword(t);
+  const wrong = await post(server, '/sign-in', { ...ADA, password: 'wrong' });
+
+  await signedInAs(server, signInWithGoogle(server));
+
+  const old = await post(server, '/sign-in', ADA);
+  assert.equal(old.status, 401);
+  assert.deepEqual(await old.json(), await wrong.json());
+});
+
+test('joining an account ends every session it had, and starts one', async (t) => {
+  const { server, before } = await serverWithAdasPassword(t);
+  const another = await signedInAs(server, post(server, '/sign-in', ADA));
+
+  await signedInAs(server, signInWithGoogle(server));
+
+  for (const { token } of [before, another]) {
+    assert.equal((await server.api('GET', '/household', { token })).status, 401);
+  }
+  assert.equal(countRows(server, 'sessions'), 1);
+});
+
+test('joining an account mails its address a notice, with no link in it', async (t) => {
+  const { server } = await serverWithAdasPassword(t);
+
+  await signedInAs(server, signInWithGoogle(server));
+
+  const [notice, ...others] = server.mail.sent;
+  assert.deepEqual(others, []);
+  assert.equal(notice?.to, ADA.email);
+  assert.equal(notice.subject, 'Google sign-in was added to your Did She Eat account');
+  assert.match(notice.text, /old password no longer works/);
+  assert.match(notice.text, /other devices were signed out/);
+  assert.match(notice.text, /set a new password with “Forgot your password\?” on the sign-in page/);
+  assert.match(notice.text, /If this was not you, write to \S+@\S+\./);
+  assert.doesNotMatch(notice.text, /https?:|token/);
+});
+
+test('a notice that cannot be sent is logged without the address, and the join stands', async (t) => {
+  const { server, before } = await serverWithAdasPassword(t);
+  server.mail.send = async () => {
+    throw new Error('mail is down');
+  };
+
+  const joined = await signedInAs(server, signInWithGoogle(server));
+
+  assert.equal(joined.id, before.id);
+  assert.equal(countRows(server, 'google_identities'), 1);
+  assert.equal((await post(server, '/sign-in', ADA)).status, 401);
+  assert.deepEqual(server.logged_errors.map(String), ['Error: mail is down']);
+});
+
+test('signing in does not wait for the notice', { timeout: 10_000 }, async (t) => {
+  const { server, before } = await serverWithAdasPassword(t);
+  server.mail.send = () => new Promise(() => {});
+
+  assert.equal((await signedInAs(server, signInWithGoogle(server))).id, before.id);
+});
+
+test('a join that fails mails nothing', async (t) => {
+  const { server } = await serverWithAdasPassword(t);
+  server.database.interrupt(/^INSERT INTO sessions/, () => {
+    throw new Error('the disk is full');
+  });
+
+  assert.equal((await signInWithGoogle(server)).status, 500);
+
+  assert.deepEqual(server.mail.sent, []);
+});
+
+test('a later Google sign-in changes nothing in the account and mails nothing', async (t) => {
+  const { server } = await serverWithAdasPassword(t);
+  const joined = await signedInAs(server, signInWithGoogle(server));
+  const rows = () =>
+    ['caregivers', 'google_identities'].map((table) =>
+      server.database.all(`SELECT * FROM ${table}`),
+    );
+  const after_joining = rows();
+  server.mail.sent.length = 0;
+
+  await signedInAs(server, signInWithGoogle(server));
+
+  assert.deepEqual(rows(), after_joining);
+  assert.equal((await server.api('GET', '/household', joined)).status, 200);
+  assert.deepEqual(server.mail.sent, []);
+});
+
+test('joining an account leaves the others in its household as they were', async (t) => {
+  const { server } = await serverWithAdasPassword(t);
+  const [household] = server.database.all('SELECT id FROM households');
+  const bob = addCaregiver(server, 'bob@example.com', String(household?.id));
+  const bobsRow = () => server.database.get('SELECT * FROM caregivers WHERE id = ?', bob.id);
+  const before = bobsRow();
+
+  await signedInAs(server, signInWithGoogle(server));
+
+  assert.deepEqual(bobsRow(), before);
+  assert.equal((await bob.api('GET', '/household')).status, 200);
+});
+
+test('after joining, a password can be set by mail', async (t) => {
+  const { server, before } = await serverWithAdasPassword(t);
+  await signedInAs(server, signInWithGoogle(server));
+
+  await setPassword(server, 'ada-password-2');
+
+  const credentials = { ...ADA, password: 'ada-password-2' };
+  assert.equal((await signedInAs(server, post(server, '/sign-in', credentials))).id, before.id);
+});
+
+test('after joining, the account can be deleted', async (t) => {
+  const { server } = await serverWithAdasPassword(t);
+  const { token } = await signedInAs(server, signInWithGoogle(server));
+
+  assert.equal((await server.api('DELETE', '/account', { token })).status, 204);
+
+  for (const table of ['caregivers', 'households', 'google_identities', 'sessions']) {
+    assert.equal(countRows(server, table), 0, table);
+  }
 });

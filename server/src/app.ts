@@ -1,3 +1,4 @@
+import { GOOGLE_RETURN_PATH } from '@didsheeat/shared';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 
 import { attemptCounter } from './auth/index.ts';
@@ -53,6 +54,11 @@ export function createApp({
     response.status(404).json({ error: 'Not found.' });
   });
 
+  // The address of this page arrives holding a sign-in, which is for no other request to name.
+  app.get(GOOGLE_RETURN_PATH, (_request, response, next) => {
+    response.set('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.use(webExportRoutes(web_dir));
 
   app.use(replyToError(log_error));

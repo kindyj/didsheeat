@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { GOOGLE_RETURN_PATH } from '@didsheeat/shared';
 import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
 
 import type { Shell } from './shell-worker.ts';
@@ -58,5 +59,6 @@ function listShell(export_dir: string, built_at_ms: number): Shell {
     built_at_ms,
     files: names.map((name) => (name === 'index.html' ? '/' : `/${name}`)),
     page_scripts,
+    server_pages: [GOOGLE_RETURN_PATH],
   };
 }

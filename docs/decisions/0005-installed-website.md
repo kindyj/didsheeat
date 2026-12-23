@@ -11,6 +11,7 @@ Issue #57. The website can be added to a phone's home screen or installed on a c
 
 - **Only the app shell of a build:** its page, scripts and pictures. The list is made with the build, and the service worker stores files at one moment only, when it is installed. Nothing that is asked for later is ever stored.
 - **A request to `/api/`, or one with an `Authorization` header, never passes through the worker.** The outbox (#43) must keep to that.
+- **The worker does not answer the address Google returns to,** `/google-sign-in`. That page always comes from the server.
 
 ## How a new build replaces the old one
 

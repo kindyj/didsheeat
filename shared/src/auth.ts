@@ -30,6 +30,12 @@ export const credentialsSchema = z.object({
  */
 const singleUseSecretSchema = z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/);
 
+/** `GET /api/sign-in/google` */
+export const googleSetupSchema = z.object({
+  /** The website's client id at Google, a public value, or null while this is switched off. */
+  client_id: z.string().nullable(),
+});
+
 /** `POST /api/sign-in/google` */
 export const googleSignInRequestSchema = z.object({
   /** What Google put in the address when it sent the browser back. It works once. */
@@ -63,6 +69,7 @@ export const newPasswordRequestSchema = z.object({
 
 export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
 export type Credentials = z.infer<typeof credentialsSchema>;
+export type GoogleSetup = z.infer<typeof googleSetupSchema>;
 export type GoogleSignInRequest = z.infer<typeof googleSignInRequestSchema>;
 export type NewPasswordRequest = z.infer<typeof newPasswordRequestSchema>;
 export type SessionReply = z.infer<typeof sessionReplySchema>;

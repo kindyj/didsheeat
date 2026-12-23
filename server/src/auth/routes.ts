@@ -5,6 +5,7 @@ import {
   newPasswordRequestSchema,
   passwordResetRequestSchema,
   signUpRequestSchema,
+  type GoogleSetup,
   type SessionReply,
 } from '@didsheeat/shared';
 import { Router } from 'express';
@@ -63,6 +64,12 @@ export function authRoutes(options: AuthOptions): Router {
       );
     }
     const reply: SessionReply = session;
+    response.json(reply);
+  });
+
+  // Open to everybody, since the button is on the screens for signing in.
+  router.get('/sign-in/google', (_request, response) => {
+    const reply: GoogleSetup = { client_id: google?.client_id ?? null };
     response.json(reply);
   });
 

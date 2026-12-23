@@ -4,10 +4,11 @@ import type { Google, Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import { findOrAddGoogleCaregiver } from './google-accounts.ts';
 import { readIdToken, RefusedIdToken } from './google-id-token.ts';
+import { sendJoinNotice } from './google-join-notice.ts';
 import { googleKeys } from './google-keys.ts';
 import { startSession } from './sessions.ts';
 
-interface GoogleSignInOptions extends Pick<Ports, 'database' | 'clock'> {
+interface GoogleSignInOptions extends Pick<Ports, 'database' | 'clock' | 'mail'> {
   google: Google;
   public_url: string;
   log_error: (error: unknown) => void;
@@ -17,6 +18,7 @@ interface GoogleSignInOptions extends Pick<Ports, 'database' | 'clock'> {
 export function googleSignIn({
   database,
   clock,
+  mail,
   google,
   public_url,
   log_error,
@@ -41,11 +43,13 @@ export function googleSignIn({
     const claims = await readClaims(sent);
     if (!claims) throw new ReplyError(401, 'Signing in with Google did not work. Try again.');
     const now_ms = clock.now().getTime();
-    return database.transaction(() =>
-      startSession(database, {
-        caregiver_id: findOrAddGoogleCaregiver(database, claims, now_ms),
-        now_ms,
-      }),
-    );
+    const { session, has_joined_account } = database.transaction(() => {
+      const found = findOrAddGoogleCaregiver(database, claims, now_ms);
+      const { caregiver_id, has_joined_account } = found;
+      return { session: startSession(database, { caregiver_id, now_ms }), has_joined_account };
+    });
+    // Not waited for: the join stands, and the caregiver is signed in, whatever becomes of the mail.
+    if (has_joined_account) sendJoinNotice(mail, claims.email).catch(log_error);
+    return session;
   };
 }

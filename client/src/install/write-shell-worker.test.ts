@@ -27,10 +27,11 @@ function anExport(t: TestContext) {
   return { folder, write };
 }
 
-test('lists the files of the export, and the scripts its page names', (t) => {
-  const { files, page_scripts } = writeShellWorker(anExport(t).folder, 1);
+test('lists the files of the export, the scripts its page names, and the page left to the server', (t) => {
+  const { files, page_scripts, server_pages } = writeShellWorker(anExport(t).folder, 1);
   assert.deepEqual(files, ['/_expo/day-1.js', '/_expo/entry-1.js', '/icon.png', '/']);
   assert.deepEqual(page_scripts, ['/_expo/entry-1.js']);
+  assert.deepEqual(server_pages, ['/google-sign-in']);
 });
 
 test('the page and the worker say when the build was made', (t) => {

@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { LegalLinks } from '@/legal';
 import { useServices } from '@/services';
 import { Form, Page, TextLink } from '@/ui';
+import { GoogleButton } from './google-button';
 
 export function SignUpScreen() {
   const { api } = useServices();
@@ -21,6 +22,7 @@ export function SignUpScreen() {
           router.replace('/check-your-email');
         }}
       />
+      <GoogleButton label="Sign up with Google" />
       <TextLink href="/sign-in">I already have an account</TextLink>
       <LegalLinks />
     </Page>

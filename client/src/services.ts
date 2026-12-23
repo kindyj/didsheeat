@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { createApi, type Api } from '@/api';
 import { createSession, type Session, type SessionStatus } from '@/auth/session';
 import { createSignOuts, type SignOuts } from '@/auth/sign-outs';
+import { browserFor, type Browser } from '@/browser';
 import { systemDevice, type Device } from '@/device';
 import { newBuildFor, NO_NEW_BUILD, type NewBuild } from '@/install/new-build';
 import { createKeptChoice, storageFor, type KeptChoice, type TextStorage } from '@/storage';
@@ -16,6 +17,8 @@ export interface Services {
   sign_outs: SignOuts;
   device: Device;
   new_build: NewBuild;
+  /** The browser the website runs in. The iPhone app has none. */
+  browser: Browser | undefined;
   /** What the caregiver chose on this device. */
   theme_name: KeptChoice<ThemeName>;
   display_units: KeptChoice<DisplayUnits>;
@@ -31,6 +34,7 @@ interface ServicesOptions {
   storage: TextStorage;
   device: Device;
   new_build?: NewBuild;
+  browser?: Browser | undefined;
   send?: typeof fetch;
 }
 
@@ -38,6 +42,7 @@ export function createServices({
   storage,
   device,
   new_build = NO_NEW_BUILD,
+  browser,
   ...options
 }: ServicesOptions): Services {
   const session = createSession(storage);
@@ -50,6 +55,7 @@ export function createServices({
     sign_outs,
     device,
     new_build,
+    browser,
     theme_name: createKeptChoice<ThemeName>({
       storage,
       key: 'theme',
@@ -85,6 +91,7 @@ export const ServicesContext = createContext(
     storage: storageFor(Platform.OS),
     device: systemDevice,
     new_build: newBuildFor(Platform.OS),
+    browser: browserFor(Platform.OS),
   }),
 );
 

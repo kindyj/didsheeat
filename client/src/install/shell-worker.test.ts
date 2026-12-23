@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
 
+import { GOOGLE_RETURN_PATH } from '@didsheeat/shared';
+
 import { smallBrowser } from './small-browser.ts';
 
 const BUILT_AT_MS = { one: 1, two: 2, three: 3 };
@@ -12,7 +14,12 @@ function aBuild(name: keyof typeof BUILT_AT_MS) {
   const script = `/_expo/entry-${name}.js`;
   const screen = `/_expo/day-${name}.js`;
   return {
-    shell: { built_at_ms, files: ['/', script, screen, '/icon.png'], page_scripts: [script] },
+    shell: {
+      built_at_ms,
+      files: ['/', script, screen, '/icon.png'],
+      page_scripts: [script],
+      server_pages: [GOOGLE_RETURN_PATH],
+    },
     site: {
       '/': `<meta content="${built_at_ms}" /> page ${name}`,
       [script]: name,
@@ -70,6 +77,22 @@ test('a request to the api, or one that carries a token, is left to the browser'
   assert.equal(worker.ask('/icon.png', { origin: 'https://elsewhere.example.test' }), undefined);
   assert.equal(worker.ask('/manifest.webmanifest'), undefined);
   assert.deepEqual(browser.network.sent, []);
+});
+
+test('the page Google returns to is left to the browser, whatever the connection', async () => {
+  const browser = smallBrowser();
+  const worker = await installBuild(browser, 'one');
+  const mode = 'navigate';
+
+  for (const connection of [{}, { is_slow: true }, { is_down: true }]) {
+    Object.assign(browser.network, { is_slow: false, is_down: false, ...connection });
+    for (const end of ['', '/', '?code=1&state=2', '/?code=1&state=2']) {
+      assert.equal(worker.ask(GOOGLE_RETURN_PATH + end, { mode }), undefined, end);
+    }
+    assert.equal(worker.ask(GOOGLE_RETURN_PATH.toUpperCase(), { mode }), undefined);
+  }
+  assert.deepEqual(browser.network.sent, []);
+  assert.notEqual(worker.ask('/sign-in', { mode }), undefined);
 });
 
 test('without a connection every screen opens, from what was kept', async () => {

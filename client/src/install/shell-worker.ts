@@ -13,6 +13,8 @@ export interface Shell {
   files: string[];
   /** Those of the files that the page itself names. A change to any screen changes these. */
   page_scripts: string[];
+  /** Addresses whose page must come from the server itself. The worker does not answer them. */
+  server_pages: string[];
 }
 
 /** What the worker answers a page that asks which build it keeps. */
@@ -62,6 +64,8 @@ export function startShellWorker(worker: WorkerScope, shell: Shell): void {
     const { origin, pathname } = new URL(request.url);
     // The server matches a path in any case, so this does too.
     if (origin !== worker.location.origin || /^\/api(\/|$)/i.test(pathname)) return;
+    // It matches one with a slash at its end too.
+    if (shell.server_pages.includes(pathname.toLowerCase().replace(/\/+$/, ''))) return;
     if (request.mode === 'navigate') event.respondWith(openPage(request));
     else if (isShellFile(pathname)) event.respondWith(openFile(request, pathname));
   });

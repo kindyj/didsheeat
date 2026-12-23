@@ -78,6 +78,14 @@ const CASES: WriteCase[] = [
     },
   },
   {
+    name: 'joining an account with Google',
+    failing_write: /^INSERT INTO sessions/,
+    async prepare({ server }) {
+      addCaregiver(server, ADAS_CLAIMS.email);
+      return () => signInWithGoogle(server);
+    },
+  },
+  {
     name: 'resetting a password',
     failing_write: /^DELETE FROM sessions WHERE caregiver_id/,
     async prepare({ server, ada }) {
