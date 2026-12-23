@@ -42,11 +42,10 @@ test('the page and the worker say when the build was made', (t) => {
   assert.throws(() => writeShellWorker(folder, 5678), /has no <meta name="built-at-ms"/);
 });
 
-test('npm run build:web writes the worker once Expo has written the website', (t) => {
+test('the step after npm run build:web writes the worker into the folder it is given', (t) => {
   const { folder } = anExport(t);
   const manifest = JSON.parse(readFileSync(new URL('package.json', client_url), 'utf8'));
-  const [, script = ''] =
-    /^expo export --platform web && tsx (\S+) dist$/.exec(manifest.scripts['build:web']) ?? [];
+  const [, script = ''] = /^tsx (\S+) dist$/.exec(manifest.scripts['postbuild:web']) ?? [];
 
   const cwd = fileURLToPath(client_url);
   execFileSync(process.execPath, ['--import', 'tsx', script, folder], { cwd });

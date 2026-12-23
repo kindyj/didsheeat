@@ -10,7 +10,7 @@ export const WORKER_FILE = 'app-shell-worker.js';
 const NOT_SHELL = [WORKER_FILE, 'manifest.webmanifest', 'metadata.json'];
 
 /** The tag in `client/public/index.html` that is filled in here. */
-const BUILT_AT_TAG = '<meta name="built-at-ms" content="" />';
+export const BUILT_AT_TAG = '<meta name="built-at-ms" content="" />';
 
 /**
  * Writes the service worker into a finished web export, with the list of the files to keep, and

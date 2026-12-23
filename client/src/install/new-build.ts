@@ -85,6 +85,12 @@ function isShellAnswer(answer: unknown): answer is ShellAnswer {
   );
 }
 
+/** When the open page was built, or not a number, which nothing is newer than, if it does not say. */
+function readBuiltAtMs(): number {
+  const tag = document.querySelector('meta[name="built-at-ms"]');
+  return Number(tag?.getAttribute('content') || NaN);
+}
+
 /** What this device can say of new builds, given its `Platform.OS`. */
 export function newBuildFor(platform: string): NewBuild {
   const is_installable =
@@ -96,9 +102,7 @@ export function newBuildFor(platform: string): NewBuild {
   return createNewBuild({
     workers: navigator.serviceWorker,
     open_build: {
-      built_at_ms: Number(
-        document.querySelector('meta[name="built-at-ms"]')?.getAttribute('content'),
-      ),
+      built_at_ms: readBuiltAtMs(),
       page_scripts: Array.from(document.scripts, ({ src }) => new URL(src, location.href).pathname),
     },
     reload: () => location.reload(),
