@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 
 import { householdSchema } from '@didsheeat/shared';
@@ -173,12 +174,43 @@ for (const { method, path, body } of OWNERS_REQUESTS) {
   });
 }
 
+for (const { method, path, body } of OWNERS_REQUESTS) {
+  test(`${method} ${path}: refused to one who owns another household by then`, async (t) => {
+    const { server, ada, bob, cal } = await sharedHousehold(t);
+    const sent: unknown = JSON.parse(JSON.stringify(body ?? {}).replace(':cal_id', cal.id));
+    const oldHousehold = () => [
+      server.database.all('SELECT * FROM caregivers WHERE household_id = ?', ada.household_id),
+      server.database.all('SELECT * FROM invitations WHERE household_id = ?', ada.household_id),
+    ];
+    let before: unknown;
+    server.database.interrupt(/FROM sessions/, () => {
+      moveToOwnHousehold(server, ada, bob);
+      before = oldHousehold();
+    });
+
+    const response = await ada.api(method, path.replace(':cal_id', cal.id), sent);
+
+    assert.equal(response.status, 403);
+    assert.deepEqual(oldHousehold(), before);
+    assert.equal(await ownerFor(ada), ada.id);
+    assert.equal(await ownerFor(cal), bob.id);
+  });
+}
+
 test('leaving is refused to one who became the owner meanwhile', async (t) => {
   const { server, ada, bob } = await sharedHousehold(t);
   makeOwnerDuringRequest(server, ada, bob);
   assert.equal((await bob.api('POST', '/household/leave')).status, 403);
   assert.equal(await ownerFor(ada), bob.id);
 });
+
+/** Gives the owner a fresh household of their own, and the old one to the next owner. */
+function moveToOwnHousehold({ database }: TestServer, owner: TestCaregiver, next: TestCaregiver) {
+  const fresh_id = randomUUID();
+  database.run("INSERT INTO households VALUES (?, 'us', 1)", fresh_id);
+  database.run('UPDATE caregivers SET household_id = ? WHERE id = ?', fresh_id, owner.id);
+  database.run('UPDATE caregivers SET is_owner = 1 WHERE id = ?', next.id);
+}
 
 /** Passes the role on just after the next request has read who it is from. */
 function makeOwnerDuringRequest(

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 
+import { TOKEN_LIFETIMES_SECS } from '../auth/index.ts';
 import { addCaregiver, mailedToken, type TestCaregiver } from '../testing/caregivers.ts';
 import { addBaby, breastTimer, pumpingTimer, TEST_NOW_MS } from '../testing/entries.ts';
 import { ADAS_CLAIMS, signInWithGoogle, standInGoogle } from '../testing/google.ts';
@@ -20,6 +21,16 @@ interface WriteCase {
 }
 
 const CASES: WriteCase[] = [
+  {
+    name: 'inviting, which clears expired invitations,',
+    failing_write: /^INSERT INTO invitations/,
+    async prepare({ server, ada }) {
+      const invite = (email: string) => ada.api('POST', '/household/invitations', { email });
+      await invite('eve@example.test');
+      server.clock.advance(TOKEN_LIFETIMES_SECS.invitation * 1000);
+      return () => invite('cal@example.test');
+    },
+  },
   {
     name: 'accepting an invitation',
     failing_write: /^DELETE FROM invitations WHERE token_hash/,
