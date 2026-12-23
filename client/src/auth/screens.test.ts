@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { createElement, Fragment } from 'react';
 
+import { TermsScreen } from '../legal/index.ts';
 import { noContent, refusal, openScreen } from '../testing/index.ts';
 import {
   ConfirmEmailScreen,
@@ -59,6 +60,15 @@ test('signing up sends the address and password, then says to check the mail', a
   assert.equal(requests[0]?.url, 'https://example.test/api/sign-up');
   assert.deepEqual(requests[0]?.body, { email: EMAIL, password: PASSWORD });
   assert.deepEqual(visited, ['replace /check-your-email']);
+});
+
+test('the sign-up screen says, above the links, what the terms say of an account', async () => {
+  const terms = await openScreen(createElement(TermsScreen));
+  const agreement = terms.text().match(/By creating an account[^.]*to them\./)?.[0];
+  assert.ok(agreement, 'the sentence of the terms about creating an account');
+  const { text } = await openScreen(createElement(SignUpScreen));
+  const line = agreement.replace('them', 'the terms of use');
+  assert.ok(text().includes(`${line} Privacy policy`), text());
 });
 
 test('a refused sign-up stays on its screen', async () => {
