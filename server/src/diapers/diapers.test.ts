@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 
 import { diaperListSchema, diaperSchema, type DiaperWrite } from '@didsheeat/shared';
 
-import { addCaregiver, type TestCaregiver } from '../testing/caregivers.ts';
+import { addCaregiver, handOver, type TestCaregiver } from '../testing/caregivers.ts';
 import { addBaby, TEST_NOW_MS, wetDiaper } from '../testing/entries.ts';
 import { startTestServer } from '../testing/test-server.ts';
 
@@ -135,6 +135,7 @@ test('a diaper outlives the account that logged it, with nobody named', async (t
   const id = randomUUID();
   await ada.api('PUT', `/diapers/${id}`, wetDiaper(baby_id));
 
+  await handOver(ada, bob);
   assert.equal((await ada.api('DELETE', '/account')).status, 204);
 
   assert.deepEqual(await listDiapers(bob, baby_id), [
@@ -146,6 +147,7 @@ test('deleting the last account deletes the diapers', async (t) => {
   const { server, ada, bob, baby_id } = await serverWithCaregivers(t);
   await ada.api('PUT', `/diapers/${randomUUID()}`, wetDiaper(baby_id));
   const countRows = () => server.database.all('SELECT id FROM diapers').length;
+  await handOver(ada, bob);
   await ada.api('DELETE', '/account');
   assert.equal(countRows(), 1);
 

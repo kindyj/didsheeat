@@ -3,11 +3,18 @@ import { test } from 'node:test';
 
 import { createElement } from 'react';
 
-import { memoryStorage, offline, openScreen, refusal, smallServer } from '../testing/index.ts';
+import {
+  HOUSEHOLD,
+  memoryStorage,
+  offline,
+  openScreen,
+  refusal,
+  smallServer,
+} from '../testing/index.ts';
 import { SettingsScreen } from './index.ts';
 
-async function openSettings(texts = new Map<string, string>()) {
-  const server = smallServer();
+async function openSettings(texts = new Map<string, string>(), household = HOUSEHOLD) {
+  const server = smallServer({ household });
   const storage = memoryStorage(texts);
   const screen = createElement(SettingsScreen);
   return { server, texts, ...(await openScreen(screen, { token: 'token-1', server, storage })) };
@@ -40,6 +47,21 @@ test('settings list the household, and invite another caregiver to it', async ()
   assert.ok(text().includes('Sent to bob@example.test'));
 });
 
+test('a caregiver who is not the owner is told who is, and is not offered to invite', async () => {
+  const bob = {
+    id: '3f1b7a52-0c5e-4d0c-9c0b-2a7d5a3e9f10',
+    email: 'bob@example.test',
+    joined_at_ms: 2,
+  };
+  const { text } = await openSettings(new Map(), {
+    ...HOUSEHOLD,
+    caregivers: [...HOUSEHOLD.caregivers, bob],
+    owner_caregiver_id: bob.id,
+  });
+  assert.ok(text().includes('Only the owner of the household, bob@example.test, can invite'));
+  assert.ok(!text().includes('Send the invitation'));
+});
+
 test('settings lead to the privacy policy, the terms and signing out', async () => {
   const { text, press, session } = await openSettings();
   assert.ok(text().includes('Privacy policy') && text().includes('Terms of use'));
@@ -52,6 +74,7 @@ test('an account is deleted only after a second press, and then the device is si
   await press('Delete my account');
   assert.deepEqual(server.writes(), []);
   assert.ok(text().includes('cannot be undone'));
+  assert.ok(text().includes('make one of them the owner first'));
 
   server.failure = offline;
   await press('Delete it for good');

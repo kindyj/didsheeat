@@ -64,7 +64,7 @@ export const TERMS_OF_USE: LegalDocument = {
       heading: 'Ending your use',
       paragraphs: [
         `You can stop at any time. ${ACCOUNT_DELETION}`,
-        'The person who has been in a household longest can remove the others. We may suspend or close an account that breaks these terms or puts the service or other people at risk, and we may end the service.',
+        'Each household has one owner: at first, the person who started it. Only the owner can invite people or remove them. The owner can make another caregiver in the household the owner, and must do so before leaving, joining another household or deleting their account while other people are in it. We may suspend or close an account that breaks these terms or puts the service or other people at risk, and we may end the service.',
         SERVICE_END,
       ],
     },

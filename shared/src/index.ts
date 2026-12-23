@@ -75,6 +75,7 @@ export {
   householdChangeSchema,
   householdSchema,
   invitationRequestSchema,
+  ownerChangeSchema,
   type AcceptInvitationRequest,
   type Household,
 } from './households.ts';

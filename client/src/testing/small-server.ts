@@ -3,6 +3,7 @@ import type {
   BreastTimer,
   Diaper,
   Feeding,
+  Household,
   Pumping,
   PumpingTimer,
   WeighIn,
@@ -12,6 +13,7 @@ import { BABY, breastFeeding, pumping } from './entries';
 import { noContent, refusal, type RecordedRequest } from './recorded-server';
 
 interface Kept {
+  household: Household;
   babies: Baby[];
   feedings: Feeding[];
   breast_timers: BreastTimer[];
@@ -21,7 +23,19 @@ interface Kept {
   weigh_ins: WeighIn[];
 }
 
+export const CAREGIVER_ID = '7d3f0c52-6a0e-4a53-9a55-0f6a4a0f7b11';
+
+/** Its one caregiver is signed in and owns it. */
+export const HOUSEHOLD: Household = {
+  id: '0b9d4f0e-55c1-4c36-8f5e-6a1d5d0a2c22',
+  display_units: 'us',
+  caregivers: [{ id: CAREGIVER_ID, email: 'ada@example.test', joined_at_ms: 1 }],
+  owner_caregiver_id: CAREGIVER_ID,
+  signed_in_caregiver_id: CAREGIVER_ID,
+};
+
 const EMPTY: Kept = {
+  household: HOUSEHOLD,
   babies: [BABY],
   feedings: [],
   breast_timers: [],
@@ -30,8 +44,6 @@ const EMPTY: Kept = {
   pumping_timers: [],
   weigh_ins: [],
 };
-
-export const CAREGIVER_ID = '7d3f0c52-6a0e-4a53-9a55-0f6a4a0f7b11';
 
 /**
  * Stands in for `fetch` where a screen reads again what it wrote: it keeps a household's rows and
@@ -129,12 +141,7 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
       return Response.json(replace(kept.pumpings, timed));
     }
     case 'GET household':
-      return Response.json({
-        id: '0b9d4f0e-55c1-4c36-8f5e-6a1d5d0a2c22',
-        display_units: 'us',
-        caregivers: [{ id: CAREGIVER_ID, email: 'ada@example.test', joined_at_ms: 1 }],
-        signed_in_caregiver_id: CAREGIVER_ID,
-      });
+      return Response.json(kept.household);
     default:
       return noContent();
   }

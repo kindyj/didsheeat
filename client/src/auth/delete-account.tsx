@@ -16,7 +16,7 @@ export function DeleteAccount() {
       <Paragraph>
         Your email address and password are deleted, and this cannot be undone. If nobody else is in
         your household, the babies and every feeding in it are deleted too. If somebody is, they
-        keep them.
+        keep them, and if you are the owner you have to make one of them the owner first.
       </Paragraph>
       <Form
         submit_label="Delete it for good"

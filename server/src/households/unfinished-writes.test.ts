@@ -50,6 +50,14 @@ const CASES: WriteCase[] = [
         ada.api('DELETE', `/household/caregivers/${bob.id}`),
   },
   {
+    name: 'handing a household over',
+    failing_write: /^DELETE FROM invitations/,
+    prepare:
+      async ({ ada, bob }) =>
+      () =>
+        ada.api('PUT', '/household/owner', { caregiver_id: bob.id }),
+  },
+  {
     name: 'deleting an account',
     failing_write: /^DELETE FROM sign_ups WHERE email/,
     prepare:

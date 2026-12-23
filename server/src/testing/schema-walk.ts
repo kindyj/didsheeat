@@ -44,6 +44,16 @@ export function tablesNotDeletedWithHousehold(database: Database): string[] {
   }
 }
 
+/** The households that do not have exactly one owner among their caregivers. There may be none. */
+export function householdsWithoutOneOwner(database: Database): string[] {
+  return database
+    .all(
+      `SELECT id FROM households WHERE 1 <>
+         (SELECT COUNT(*) FROM caregivers WHERE household_id = households.id AND is_owner = 1)`,
+    )
+    .map(({ id }) => String(id));
+}
+
 function referencesOf(database: Database, table: string): Reference[] {
   const required_columns = database
     .all('SELECT name FROM pragma_table_info(?) WHERE "notnull" = 1', table)
