@@ -22,9 +22,27 @@ async function openHome(server = smallServer()) {
   return { server, ...(await openScreen(screen, { token: 'token-1', server })) };
 }
 
+test('the main pumping button opens the form and starts no timer', async () => {
+  const { press, visited, server } = await openHome();
+  await press('Log a pumping');
+  assert.deepEqual(visited, ['push /log-pumping']);
+  assert.deepEqual(server.writes(), []);
+  assert.deepEqual(server.kept.pumping_timers, []);
+});
+
+test('a finished pumping can be logged while a pumping timer runs', async () => {
+  const { text, press, visited, server } = await openHome(
+    smallServer({ pumping_timers: [pumpingTimer({})] }),
+  );
+  assert.ok(!text().includes('Start a pumping timer'));
+  await press('Log a pumping');
+  assert.deepEqual(visited, ['push /log-pumping']);
+  assert.deepEqual(server.writes(), []);
+});
+
 test('a pumping timer is started, stopped, and then the amounts are asked for', async () => {
   const { text, type, press, passTime, server } = await openHome();
-  await press('Start pumping');
+  await press('Start a pumping timer');
   const [started] = server.writes();
   assert.match(started?.url ?? '', /\/api\/pumping-timers\/[0-9a-f-]{36}$/);
   assert.deepEqual(started?.body, {

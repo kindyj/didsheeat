@@ -23,6 +23,11 @@ const open = async (
   ...(await openScreen(createElement(screen), { token: 'token-1', server, storage })),
 });
 
+test('the form is titled by what it does', async () => {
+  const { text } = await open(LogPumpingScreen);
+  assert.ok(text().includes('Log a pumping'));
+});
+
 test('a finished pumping is entered by its amounts, duration and end', async () => {
   const { type, press, server, visited } = await open(LogPumpingScreen);
   await type('Left side in oz', '2');

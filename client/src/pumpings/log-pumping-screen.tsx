@@ -7,7 +7,7 @@ import { PumpingForm } from './pumping-form';
 export function LogPumpingScreen() {
   const router = useRouter();
   return (
-    <Page title="A finished pumping" has_home_link>
+    <Page title="Log a pumping" has_home_link>
       <PumpingForm onSaved={() => router.dismissTo('/')} />
     </Page>
   );
