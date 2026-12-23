@@ -6,6 +6,7 @@ import { createSession, type Session, type SessionStatus } from '@/auth/session'
 import { createSignOuts, type SignOuts } from '@/auth/sign-outs';
 import { browserFor, type Browser } from '@/browser';
 import { systemDevice, type Device } from '@/device';
+import { newBuildFor, NO_NEW_BUILD, type NewBuild } from '@/install/new-build';
 import { createKeptChoice, storageFor, type KeptChoice, type TextStorage } from '@/storage';
 import { readThemeName, type ThemeName } from '@/theme/palettes';
 import { readDisplayUnits, type DisplayUnits } from '@/units';
@@ -15,6 +16,7 @@ export interface Services {
   session: Session;
   sign_outs: SignOuts;
   device: Device;
+  new_build: NewBuild;
   /** The browser the website runs in. The iPhone app has none. */
   browser: Browser | undefined;
   /** What the caregiver chose on this device. */
@@ -31,6 +33,7 @@ interface ServicesOptions {
   base_url: string;
   storage: TextStorage;
   device: Device;
+  new_build?: NewBuild;
   browser?: Browser | undefined;
   send?: typeof fetch;
 }
@@ -38,6 +41,7 @@ interface ServicesOptions {
 export function createServices({
   storage,
   device,
+  new_build = NO_NEW_BUILD,
   browser,
   ...options
 }: ServicesOptions): Services {
@@ -50,6 +54,7 @@ export function createServices({
     session,
     sign_outs,
     device,
+    new_build,
     browser,
     theme_name: createKeptChoice<ThemeName>({
       storage,
@@ -85,6 +90,7 @@ export const ServicesContext = createContext(
     base_url: process.env.EXPO_PUBLIC_API_URL ?? default_base_url,
     storage: storageFor(Platform.OS),
     device: systemDevice,
+    new_build: newBuildFor(Platform.OS),
     browser: browserFor(Platform.OS),
   }),
 );

@@ -89,13 +89,19 @@ test('says no-store when a route throws', async (t) => {
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
-test("leaves the caching of the website's own files and page as it was", async (t) => {
+test('says of each part of the website how long it may be kept', async (t) => {
   const server = await startTestServer();
   t.after(server.stop);
 
-  const file = await server.request('/file.txt');
-  assert.equal(file.headers.get('cache-control'), 'public, max-age=0');
-  for (const path of ['/', '/some/screen']) {
-    assert.equal((await server.request(path)).headers.get('cache-control'), null);
+  for (const [path, rule] of [
+    ['/', 'no-cache'],
+    ['/some/screen', 'no-cache'],
+    ['/manifest.webmanifest', 'no-cache'],
+    ['/app-shell-worker.js', 'no-store'],
+    ['/file.txt', 'public, max-age=0'],
+  ] as const) {
+    const response = await server.request(path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('cache-control'), rule, path);
   }
 });

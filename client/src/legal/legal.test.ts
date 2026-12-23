@@ -166,6 +166,8 @@ test('the privacy policy names everything kept on the device', () => {
     'dark or light',
     'ounces or millilitres',
     'which baby you last switched to',
+    'the website’s own files (its pages, code and pictures), kept by your browser',
+    'they hold none of your records',
     'three random codes, kept in that browser tab only. they are removed when google sends you back to finish signing in, or when you close the tab.',
     'does not save your entries for use without a connection',
   ];

@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { GOOGLE_RETURN_PATH } from '@didsheeat/shared';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 
@@ -14,6 +11,7 @@ import { householdRoutes } from './households/routes.ts';
 import type { Ports } from './ports/index.ts';
 import { pumpingRoutes } from './pumpings/routes.ts';
 import { ReplyError } from './reply-error.ts';
+import { webExportRoutes } from './web-export.ts';
 import { weighInRoutes } from './weigh-ins/routes.ts';
 
 interface AppOptions {
@@ -34,7 +32,6 @@ export function createApp({
   visitor_header,
   log_error,
 }: AppOptions): Express {
-  const page = readFileSync(join(web_dir, 'index.html'), 'utf8');
   const app = express();
   app.disable('x-powered-by');
 
@@ -62,11 +59,7 @@ export function createApp({
     response.set('Referrer-Policy', 'no-referrer');
     next();
   });
-  app.use(express.static(web_dir, { index: false }));
-  // The export is a single page that reads the path itself.
-  app.get('/{*path}', (_request, response) => {
-    response.type('html').send(page);
-  });
+  app.use(webExportRoutes(web_dir));
 
   app.use(replyToError(log_error));
   return app;

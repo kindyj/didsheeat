@@ -15,5 +15,6 @@ export { keychain_stub } from './secure-store';
 export { router_background } from './screen-stubs';
 export { smallBrowser } from './small-browser';
 export { CAREGIVER_ID, offline, smallServer } from './small-server';
+export { themeColor } from './small-document';
 export { OPENED_AT_MS } from './still-device';
 export { noContent, recordedServer, refusal } from './recorded-server';

@@ -81,6 +81,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       bullets: [
         'The code that keeps you signed in. If you sign out without a connection, it stays until our server has been told.',
         'Choices you make in the app: dark or light, ounces or millilitres, and which baby you last switched to.',
+        'The website’s own files (its pages, code and pictures), kept by your browser so the app can open when the connection is poor. They hold none of your records.',
         'While you sign in with Google: three random codes, kept in that browser tab only. They are removed when Google sends you back to finish signing in, or when you close the tab.',
       ],
       closing: [

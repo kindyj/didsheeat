@@ -27,5 +27,7 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **sign-up**          | An email address and password waiting for the mailed link. There is no caregiver until it is opened.       | registration, pending user        |
 | **session**          | One signed-in device. Its bearer token is shown once, at sign-in.                                          | login, device                     |
 | **invitation**       | A mailed link that moves the caregiver with that address into the household.                               | invite, request                   |
+| **build**            | One finished export of the website, known by when it was made. The screens say "version".                  | release, bundle                   |
+| **app shell**        | The website's own page, scripts, fonts and icons, which the browser keeps so that the app opens.           | offline copy                      |
 
 In code a weigh-in is `weigh_in` in a column or field name and `weigh-ins/` as a folder.

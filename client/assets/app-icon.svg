@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect id="ground" x="0" y="0" width="512" height="512" rx="0" fill="#19141d" />
+  <rect id="teat" x="222" y="56" width="68" height="120" rx="34" fill="#f6ece2" />
+  <rect id="collar" x="162" y="132" width="188" height="56" rx="18" fill="#c3aef0" />
+  <rect id="bottle" x="142" y="204" width="228" height="252" rx="54" fill="#f6ece2" />
+  <rect id="inside" x="164" y="226" width="184" height="208" rx="34" fill="#19141d" />
+  <rect id="milk" x="164" y="290" width="184" height="144" rx="34" fill="#f4b975" />
+  <rect id="milk-top" x="164" y="290" width="184" height="60" rx="0" fill="#f4b975" />
+</svg>

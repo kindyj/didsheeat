@@ -48,7 +48,8 @@ Run from the repository root.
 - `npm test` runs the tests in `tooling/` that prove the lint and import rules fire, then every workspace's tests.
 - `npm run typecheck` runs `tsc --noEmit` in every workspace.
 - `npm run lint` runs eslint, the formatter check and the import-boundary check.
-- `npm run build:web` exports the client to `client/dist`, which the server serves.
+- `npm run build:web` exports the client to `client/dist`, which the server serves, and writes the service worker there.
+- `npm run icons --workspace client` draws the website's icons again after a change to `client/assets/app-icon.svg`.
 - `npm run format` rewrites files the way the formatter check wants them.
 - `npm start` runs the server on port 3000 and reads `.env` if present. `.env.example` lists every setting.
 

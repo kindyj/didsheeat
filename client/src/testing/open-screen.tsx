@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createSession } from '@/auth';
 import { createServices, loadKept, ServicesContext } from '@/services';
 import type { Browser } from '@/browser';
+import type { NewBuild } from '@/install';
 import type { TextStorage } from '@/storage';
 import { memoryStorage } from './memory-storage';
 import { app_state_listeners, shown_buttons, shown_inputs } from './react-native';
@@ -27,6 +28,7 @@ interface Opening {
   /** What answers in place of `replies`. */
   server?: Pick<ReturnType<typeof recordedServer>, 'requests' | 'send'>;
   storage?: TextStorage;
+  new_build?: NewBuild;
   /** The browser tab, whose address gives the screen its parameters. Without one it is the iPhone app. */
   browser?: Browser & { address: string };
   /** Leaves loading the session to the screen, as when the app has just been opened. */
@@ -46,6 +48,7 @@ export async function openScreen(
     replies = [],
     server = recordedServer(...replies),
     storage = memoryStorage(),
+    new_build,
     browser,
     is_app_start = false,
     is_brought_by_guard = false,
@@ -63,6 +66,7 @@ export async function openScreen(
     device,
     browser,
     send,
+    ...(new_build && { new_build }),
   });
   if (!is_app_start) await loadKept(services);
   router_stub.visited.length = 0;

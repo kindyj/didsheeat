@@ -76,11 +76,23 @@ const small_document = {
   activeElement: null,
   /** The page's own element, whose background shows around the app. */
   documentElement: { style: { backgroundColor: '', colorScheme: '' } },
+  /** The page's `theme-color`, the one tag of its head that the app changes. */
+  theme_color: {
+    content: '',
+    setAttribute(_name: 'content', color: string) {
+      this.content = color;
+    },
+  },
+  querySelector: (selector: string) =>
+    selector === 'meta[name="theme-color"]' ? small_document.theme_color : null,
   createElement: (name: string) => new SmallNode(1, name.toUpperCase()),
   createTextNode: (text: string) => new SmallNode(3, '#text', text),
   addEventListener: () => undefined,
   defaultView: { HTMLIFrameElement: SmallFrame, getSelection: () => null },
 };
+
+/** The colour the page last gave the browser's own bar. */
+export const themeColor = () => small_document.theme_color.content;
 
 /** An empty element to put a screen in. */
 export function smallContainer() {

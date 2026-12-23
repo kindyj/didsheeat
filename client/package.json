@@ -8,6 +8,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "build:web": "expo export --platform web",
+    "postbuild:web": "tsx src/install/finish-web-export.ts dist",
+    "icons": "tsx src/install/draw-icons.ts",
     "test": "tsx --tsconfig tsconfig.test.json --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
