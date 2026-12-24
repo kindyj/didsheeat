@@ -68,6 +68,12 @@ function Home({ baby, switcher }: { baby: Baby; switcher: ReactNode }) {
         )}
         <Button label="Bottle" tone="plain" is_big onPress={() => router.push('/log-bottle')} />
         <LogDiaper baby_id={baby.id} onChanged={reload} />
+        <Button
+          label="Log a pumping"
+          tone="plain"
+          is_big
+          onPress={() => router.push('/log-pumping')}
+        />
         {loaded && (
           <PumpingTimers
             timers={loaded.pumping_timers}
@@ -77,7 +83,6 @@ function Home({ baby, switcher }: { baby: Baby; switcher: ReactNode }) {
         )}
         <View>
           <TextLink href="/log-breast-feeding">Enter a finished breast feeding</TextLink>
-          <TextLink href="/log-pumping">Enter a finished pumping</TextLink>
           <TextLink href="/log-weigh-in">Weigh-ins</TextLink>
         </View>
       </View>
