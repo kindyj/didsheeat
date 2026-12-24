@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 
 import { weighInListSchema, weighInSchema, type WeighInWrite } from '@didsheeat/shared';
 
-import { addCaregiver, type TestCaregiver } from '../testing/caregivers.ts';
+import { addCaregiver, handOver, type TestCaregiver } from '../testing/caregivers.ts';
 import { addBaby, TEST_NOW_MS, weighIn } from '../testing/entries.ts';
 import { startTestServer } from '../testing/test-server.ts';
 
@@ -134,6 +134,7 @@ test('a weigh-in outlives the account that logged it, with nobody named', async 
   const id = randomUUID();
   await ada.api('PUT', `/weigh-ins/${id}`, weighIn(baby_id));
 
+  await handOver(ada, bob);
   assert.equal((await ada.api('DELETE', '/account')).status, 204);
 
   assert.deepEqual(await listWeighIns(bob, baby_id), [
@@ -145,6 +146,7 @@ test('deleting the last account deletes the weigh-ins', async (t) => {
   const { server, ada, bob, baby_id } = await serverWithCaregivers(t);
   await ada.api('PUT', `/weigh-ins/${randomUUID()}`, weighIn(baby_id));
   const countRows = () => server.database.all('SELECT id FROM weigh_ins').length;
+  await handOver(ada, bob);
   await ada.api('DELETE', '/account');
   assert.equal(countRows(), 1);
 

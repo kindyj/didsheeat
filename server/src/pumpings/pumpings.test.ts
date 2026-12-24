@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 
 import { pumpingListSchema, pumpingSchema, type PumpingWrite } from '@didsheeat/shared';
 
-import { addCaregiver, type TestCaregiver } from '../testing/caregivers.ts';
+import { addCaregiver, handOver, type TestCaregiver } from '../testing/caregivers.ts';
 import { partlyFrozenPumping, pumpingTimer, TEST_NOW_MS } from '../testing/entries.ts';
 import { startTestServer } from '../testing/test-server.ts';
 
@@ -127,6 +127,7 @@ test('a pumping outlives the account that logged it, with nobody named', async (
   const id = randomUUID();
   await ada.api('PUT', `/pumpings/${id}`, partlyFrozenPumping());
 
+  await handOver(ada, bob);
   assert.equal((await ada.api('DELETE', '/account')).status, 204);
 
   assert.deepEqual(await listPumpings(bob), [
@@ -142,6 +143,7 @@ test('deleting the last account deletes the pumpings and timers', async (t) => {
     ['pumpings', 'pumping_timers'].map(
       (table) => server.database.all(`SELECT id FROM ${table}`).length,
     );
+  await handOver(ada, bob);
   await ada.api('DELETE', '/account');
   assert.deepEqual(countRows(), [1, 1]);
 

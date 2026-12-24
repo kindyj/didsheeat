@@ -6,6 +6,7 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | -------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | **household**        | The people who track the same babies together, and everything they record. Every entry belongs to one.     | family, group, account, team      |
 | **caregiver**        | A person who signs in: a parent, a partner, a sitter. Belongs to a household.                              | user, parent, member              |
+| **owner**            | The one caregiver in a household who invites and removes people. The role is handed over, never shared.    | admin, head, primary caregiver    |
 | **baby**             | A child being tracked. A household can have several.                                                       | child, kid, infant                |
 | **entry**            | One thing a caregiver recorded about a moment: a feeding, a pumping, a diaper or a weigh-in.               | event, log, record, item          |
 | **feeding**          | A baby being fed, at the breast (a side and a duration) or from a bottle (its contents and `volume_ml`).   | meal, nursing, feed               |

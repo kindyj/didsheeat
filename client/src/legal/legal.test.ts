@@ -150,6 +150,7 @@ test('the privacy policy names everything that is stored', () => {
     'timers',
     'when it was created',
     'when each caregiver joined',
+    'which of them is its owner',
     'units',
     'email address of each person you invite, and that you invited them',
     'scrambled code that keeps you signed in',
@@ -213,6 +214,16 @@ test('both pages say when a sole caregiver’s entries are deleted', () => {
   for (const words of [JSON.stringify(entries), privacySection('Deleting your account')]) {
     assert.match(words, /join another household/);
     assert.match(words, /asks you to confirm/);
+  }
+});
+
+test('both pages say that the owner invites, removes, and must hand the household over', () => {
+  const terms = JSON.stringify(TERMS_OF_USE).toLowerCase();
+  for (const words of [privacySection('People you invite'), terms]) {
+    assert.match(words, /only the owner can invite people or remove them/);
+    assert.match(words, /can make another caregiver in the household the owner/);
+    assert.match(words, /must do so before leaving/);
+    assert.doesNotMatch(words, /longest|anyone in the household can invite/);
   }
 });
 

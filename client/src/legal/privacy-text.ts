@@ -48,7 +48,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'With each entry: when it happened, which baby it is about (except for pumping), when it was last changed and which caregiver recorded it.',
         'With each entry and timer: your time zone’s difference from standard time, so “today” is right for you.',
         'Feeding and pumping timers while they are running: when each one started and was last changed and, for a feeding, which baby, which side and whether you switched sides.',
-        'Your household: which caregivers are in it, when it was created, when each caregiver joined, and a setting for metric or US units.',
+        'Your household: which caregivers are in it, when it was created, when each caregiver joined, which of them is its owner, and a setting for metric or US units.',
         'The email address of each person you invite, and that you invited them.',
         'A scrambled code that keeps you signed in, and scrambled codes for confirmation, password-reset and invitation links.',
       ],
@@ -71,7 +71,8 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'People you invite',
       paragraphs: [
-        'Everyone in your household sees everything recorded there, each other’s email addresses and when each person joined. If you invite someone, the invitation shows them your email address. Anyone in the household can invite someone else. The person who has been in the household longest can remove the others. If you leave or are removed, you can no longer see the household’s records, and what you logged stays there. Other households cannot see any of it.',
+        'Everyone in your household sees everything recorded there, each other’s email addresses, when each person joined and who the owner is. If you invite someone, the invitation shows them your email address. If you leave or are removed, you can no longer see the household’s records, and what you logged stays there. Other households cannot see any of it.',
+        'Each household has one owner: at first, the person who started it. Only the owner can invite people or remove them. The owner can make another caregiver in the household the owner, and must do so before leaving, joining another household or deleting their account while other people are in it. If you do not see a way to do that in Settings, write to us.',
         'Only invite people who should see that baby’s records.',
       ],
     },
@@ -126,7 +127,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Deleting your account',
       paragraphs: [
         ACCOUNT_DELETION,
-        'Deleting your account removes your email address, scrambled password, Google account number and sign-ins. If other caregivers remain, the household and everything recorded in it, including entries you made, stay with them. Entries you logged that stay with the household no longer show who logged them. If you were the only caregiver, the household and everything recorded in it are deleted. The same happens if you are the only caregiver and you accept an invitation to join another household; the app asks you to confirm first.',
+        'Deleting your account removes your email address, scrambled password, Google account number and sign-ins. If you are the owner of a household with other caregivers in it, you must first make one of them the owner. If other caregivers remain, the household and everything recorded in it, including entries you made, stay with them. Entries you logged that stay with the household no longer show who logged them. If you were the only caregiver, the household and everything recorded in it are deleted. The same happens if you are the only caregiver and you accept an invitation to join another household; the app asks you to confirm first.',
         'When you delete an entry, its contents are erased. We keep only a marker saying it was deleted, so your other devices remove it too.',
         'Deleted information can remain in our backups for up to 30 days, and is then gone.',
         'Deleting your account does not erase copies other people have made for themselves, such as a screenshot.',
