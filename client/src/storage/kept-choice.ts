@@ -43,5 +43,10 @@ export function createKeptChoice<Value extends string>({
       change(new_value);
       await storage.write(key, new_value).catch(() => undefined);
     },
+    /** Goes back to the first value and keeps nothing. */
+    async forget(): Promise<void> {
+      change(first_value);
+      await storage.remove(key).catch(() => undefined);
+    },
   };
 }
