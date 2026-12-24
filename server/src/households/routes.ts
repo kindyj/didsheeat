@@ -3,6 +3,7 @@ import {
   displayUnitsSchema,
   householdChangeSchema,
   invitationRequestSchema,
+  ownerChangeSchema,
   type Household,
 } from '@didsheeat/shared';
 import { Router } from 'express';
@@ -10,9 +11,10 @@ import { z } from 'zod';
 
 import { signedIn, type CountAttempt, type SignedInCaregiver } from '../auth/index.ts';
 import type { Database, Ports } from '../ports/index.ts';
-import { parseBody, ReplyError } from '../reply-error.ts';
+import { parseBody } from '../reply-error.ts';
 import { acceptInvitation, sendInvitation } from './invitations.ts';
-import { createHousehold, listCaregivers, moveCaregiver } from './membership.ts';
+import { leaveHousehold, listCaregivers, removeCaregiver } from './membership.ts';
+import { handOver } from './ownership.ts';
 
 interface HouseholdOptions extends Ports {
   public_url: string;
@@ -65,10 +67,7 @@ export function householdRoutes(options: HouseholdOptions): Router {
   router.post(
     '/household/leave',
     signedIn(options, (caregiver, _request, response) => {
-      if (listCaregivers(database, caregiver.household_id).length === 1) {
-        throw new ReplyError(409, 'Nobody else is in your household, so there is none to leave.');
-      }
-      const household_id = moveToFreshHousehold(options, caregiver);
+      const household_id = leaveHousehold(database, caregiver, clock.now().getTime());
       response.json(readHousehold(database, { ...caregiver, household_id }));
     }),
   );
@@ -76,41 +75,35 @@ export function householdRoutes(options: HouseholdOptions): Router {
   router.delete(
     '/household/caregivers/:caregiver_id',
     signedIn(options, (caregiver, request, response) => {
-      const { household_id } = caregiver;
-      const caregivers = listCaregivers(database, household_id);
-      const leaving = caregivers.find(({ id }) => id === request.params.caregiver_id);
-      if (!leaving) throw new ReplyError(404, 'That person is not in your household.');
-      if (caregivers[0]?.id !== caregiver.id) {
-        throw new ReplyError(403, 'Only the longest-standing caregiver can remove others.');
-      }
-      if (leaving.id === caregiver.id) {
-        throw new ReplyError(409, 'You cannot remove yourself. Leave the household instead.');
-      }
-      moveToFreshHousehold(options, { ...leaving, household_id });
+      const caregiver_id = String(request.params.caregiver_id);
+      removeCaregiver(database, caregiver, { caregiver_id, now_ms: clock.now().getTime() });
       response.status(204).end();
+    }),
+  );
+
+  router.put(
+    '/household/owner',
+    signedIn(options, (caregiver, request, response) => {
+      const { caregiver_id } = parseBody(ownerChangeSchema, request.body);
+      handOver(database, caregiver, caregiver_id);
+      response.json(readHousehold(database, caregiver));
     }),
   );
 
   return router;
 }
 
-function moveToFreshHousehold(
-  { database, clock }: Pick<Ports, 'database' | 'clock'>,
-  caregiver: SignedInCaregiver,
-): string {
-  const now_ms = clock.now().getTime();
-  return database.transaction(() => {
-    const household_id = createHousehold(database, now_ms);
-    moveCaregiver(database, caregiver, { household_id, now_ms });
-    return household_id;
-  });
-}
-
-const householdRowSchema = z.object({ id: z.string(), display_units: displayUnitsSchema });
+const householdRowSchema = z.object({
+  id: z.string(),
+  display_units: displayUnitsSchema,
+  owner_caregiver_id: z.string(),
+});
 
 function readHousehold(database: Database, caregiver: SignedInCaregiver): Household {
   const row = database.get(
-    'SELECT id, display_units FROM households WHERE id = ?',
+    `SELECT households.id, display_units, caregivers.id AS owner_caregiver_id
+     FROM households JOIN caregivers ON household_id = households.id AND is_owner = 1
+     WHERE households.id = ?`,
     caregiver.household_id,
   );
   return {

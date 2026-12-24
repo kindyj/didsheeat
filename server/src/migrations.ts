@@ -220,12 +220,31 @@ const GOOGLE_IDENTITIES = `
   ) STRICT;
 `;
 
+/**
+ * One owner for each household: the longest-standing caregiver of those there are. The index allows
+ * no second one. Only an owner invites, so an invitation another caregiver sent ends.
+ */
+const HOUSEHOLD_OWNERS = `
+  ALTER TABLE caregivers
+    ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0 CHECK (is_owner IN (0, 1));
+  UPDATE caregivers SET is_owner = 1 WHERE id = (
+    SELECT id FROM caregivers AS housemates
+    WHERE housemates.household_id = caregivers.household_id
+    ORDER BY joined_at_ms, id LIMIT 1
+  );
+  CREATE UNIQUE INDEX caregivers_by_owned_household ON caregivers (household_id)
+    WHERE is_owner = 1;
+  DELETE FROM invitations
+    WHERE invited_by_caregiver_id NOT IN (SELECT id FROM caregivers WHERE is_owner = 1);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
   BABIES_AND_FEEDINGS,
   DIAPERS_PUMPINGS_AND_WEIGH_INS,
   GOOGLE_IDENTITIES,
+  HOUSEHOLD_OWNERS,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

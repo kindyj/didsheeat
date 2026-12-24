@@ -4,6 +4,7 @@ import { createToken, hashToken, type SignedInCaregiver } from '../auth/index.ts
 import type { Database, Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import { listCaregivers, moveCaregiver } from './membership.ts';
+import { requireOwner } from './ownership.ts';
 
 const invitationRowSchema = z.object({ household_id: z.string(), email: z.string() });
 
@@ -13,19 +14,21 @@ export async function sendInvitation(
   email: string,
 ): Promise<void> {
   const { id, household_id } = caregiver;
-  if (listCaregivers(database, household_id).some((other) => other.email === email)) {
-    throw new ReplyError(409, 'That person is already in your household.');
-  }
-
   const now_ms = clock.now().getTime();
   const { token, token_hash, expires_at_ms } = createToken('invitation', now_ms);
-  database.run('DELETE FROM invitations WHERE expires_at_ms <= ?', now_ms);
-  database.run(
-    `INSERT INTO invitations
-       (token_hash, household_id, invited_by_caregiver_id, email, expires_at_ms)
-     VALUES (?, ?, ?, ?, ?)`,
-    ...[token_hash, household_id, id, email, expires_at_ms],
-  );
+  database.transaction(() => {
+    requireOwner(database, caregiver, 'Only the owner of the household can invite people.');
+    if (listCaregivers(database, household_id).some((other) => other.email === email)) {
+      throw new ReplyError(409, 'That person is already in your household.');
+    }
+    database.run('DELETE FROM invitations WHERE expires_at_ms <= ?', now_ms);
+    database.run(
+      `INSERT INTO invitations
+         (token_hash, household_id, invited_by_caregiver_id, email, expires_at_ms)
+       VALUES (?, ?, ?, ?, ?)`,
+      ...[token_hash, household_id, id, email, expires_at_ms],
+    );
+  });
   await mail.send({
     to: email,
     subject: 'You are invited to a household on Did She Eat',

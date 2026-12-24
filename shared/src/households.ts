@@ -8,13 +8,18 @@ export const displayUnitsSchema = z.enum(['metric', 'us']);
 export const householdSchema = z.object({
   id: z.uuid(),
   display_units: displayUnitsSchema,
-  /** The longest-standing first. That one may remove the others. */
+  /** The longest-standing first. */
   caregivers: z.array(z.object({ id: z.uuid(), email: z.string(), joined_at_ms: z.int() })),
+  /** The one of them who invites and removes people. */
+  owner_caregiver_id: z.uuid(),
   signed_in_caregiver_id: z.uuid(),
 });
 
 /** `PATCH /api/household` */
 export const householdChangeSchema = z.object({ display_units: displayUnitsSchema });
+
+/** `PUT /api/household/owner`: the owner names the next one, who is in the household already. */
+export const ownerChangeSchema = z.object({ caregiver_id: z.uuid() });
 
 /** `POST /api/household/invitations` */
 export const invitationRequestSchema = z.object({ email: emailSchema });

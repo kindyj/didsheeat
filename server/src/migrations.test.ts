@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { migrate, MIGRATIONS } from './migrations.ts';
 import type { Database } from './ports/index.ts';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
-import { tablesNotDeletedWithHousehold } from './testing/schema-walk.ts';
+import { householdsWithoutOneOwner, tablesNotDeletedWithHousehold } from './testing/schema-walk.ts';
 
 function migratedDatabase() {
   const database = openSqliteDatabase(':memory:');
@@ -36,7 +36,7 @@ function databaseWithCaregiver() {
   const database = migratedDatabase();
   database.exec(`
     INSERT INTO households VALUES ('h', 'us', 1);
-    INSERT INTO caregivers VALUES ('c', 'h', 'ada@example.test', 'hash', 1);`);
+    INSERT INTO caregivers VALUES ('c', 'h', 'ada@example.test', 'hash', 1, 1);`);
   return database;
 }
 
@@ -61,7 +61,8 @@ test('a migration that leaves a row referring to nothing is undone, and the rule
   assert.equal(database.all('SELECT id FROM households').length, 1);
   assert.equal(database.get('PRAGMA user_version')?.user_version, MIGRATIONS.length);
   assert.throws(
-    () => database.run("INSERT INTO caregivers VALUES ('d', 'none', 'b@example.test', 'hash', 1)"),
+    () =>
+      database.run("INSERT INTO caregivers VALUES ('d', 'none', 'b@example.test', 'hash', 1, 1)"),
     /FOREIGN KEY/,
   );
 });
@@ -134,7 +135,7 @@ test('adding Google identities to a database in use keeps every row as it was', 
     database.close();
     await rm(folder, { recursive: true });
   });
-  migrate(database);
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_GOOGLE + 1));
 
   assert.deepEqual(everyRow(database), before);
   database.run("INSERT INTO google_identities VALUES ('g', 'c')");
@@ -144,7 +145,7 @@ test('adding Google identities to a database in use keeps every row as it was', 
 
 test('a Google account belongs to one caregiver, and a caregiver has one at most', () => {
   const database = databaseWithCaregiver();
-  database.run("INSERT INTO caregivers VALUES ('d', 'h', 'bob@example.test', 'hash', 1)");
+  database.run("INSERT INTO caregivers VALUES ('d', 'h', 'bob@example.test', 'hash', 1, 0)");
   const add = (google_account_id: string, caregiver_id: string) =>
     database.run('INSERT INTO google_identities VALUES (?, ?)', google_account_id, caregiver_id);
 
@@ -157,6 +158,17 @@ test('a Google account belongs to one caregiver, and a caregiver has one at most
 
 test('every table holding household data is deleted with its household', () => {
   assert.deepEqual(tablesNotDeletedWithHousehold(migratedDatabase()), []);
+});
+
+test('the schema refuses a second owner, and the walk reports a household with none', () => {
+  const database = databaseWithCaregiver();
+  database.run("INSERT INTO caregivers VALUES ('d', 'h', 'bob@example.test', 'hash', 1, 0)");
+  assert.deepEqual(householdsWithoutOneOwner(database), []);
+
+  assert.throws(() => database.run('UPDATE caregivers SET is_owner = 1'), /UNIQUE/);
+  assert.throws(() => database.run('UPDATE caregivers SET is_owner = 2'), /CHECK/);
+  database.run('UPDATE caregivers SET is_owner = 0');
+  assert.deepEqual(householdsWithoutOneOwner(database), ['h']);
 });
 
 const EVERY_ENTRYS_CONTENTS = {
