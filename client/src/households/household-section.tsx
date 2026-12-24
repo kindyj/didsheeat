@@ -1,14 +1,13 @@
+import type { Household } from '@didsheeat/shared';
 import { useState } from 'react';
 
 import { useServices } from '@/services';
 import { Form, Heading, LoadProblem, Paragraph, useLoaded } from '@/ui';
 
-/** Who tracks the same babies, and the way to invite another. */
+/** Who tracks the same babies, and the owner's way to invite another. */
 export function HouseholdSection() {
   const { api } = useServices();
   const { loaded: household, problem, reload } = useLoaded(api.getHousehold);
-  const [invited_email, setInvitedEmail] = useState<string>();
-
   return (
     <>
       <Heading>Household</Heading>
@@ -18,6 +17,24 @@ export function HouseholdSection() {
           {id === household.signed_in_caregiver_id ? `${email} (you)` : email}
         </Paragraph>
       ))}
+      {household && <Inviting household={household} />}
+    </>
+  );
+}
+
+function Inviting({ household }: { household: Household }) {
+  const { api } = useServices();
+  const [invited_email, setInvitedEmail] = useState<string>();
+
+  const { caregivers, owner_caregiver_id, signed_in_caregiver_id } = household;
+  if (owner_caregiver_id !== signed_in_caregiver_id) {
+    const owner = caregivers.find(({ id }) => id === owner_caregiver_id);
+    return (
+      <Paragraph>{`Only the owner of the household, ${owner?.email}, can invite people.`}</Paragraph>
+    );
+  }
+  return (
+    <>
       <Paragraph>
         Invite a partner or a sitter. They will see and add to everything recorded here.
       </Paragraph>

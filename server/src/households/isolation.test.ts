@@ -14,7 +14,7 @@ import {
   weighIn,
   wetDiaper,
 } from '../testing/entries.ts';
-import { householdTables } from '../testing/schema-walk.ts';
+import { householdsWithoutOneOwner, householdTables } from '../testing/schema-walk.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
 // One household cannot read or change another's. A feature extends this by adding, for each table,
@@ -91,6 +91,12 @@ const ROUTES: RouteCase[] = [
   },
   { method: 'POST', path: '/household/leave', status: 409 },
   { method: 'DELETE', path: '/household/caregivers/:bob_id', status: 404 },
+  {
+    method: 'PUT',
+    path: '/household/owner',
+    body: ({ bob }) => ({ caregiver_id: bob.id }),
+    status: 404,
+  },
   {
     method: 'POST',
     path: '/invitations/accept',
@@ -257,10 +263,20 @@ for (const { method, path, body, status } of ROUTES) {
       assert.ok(!reply.includes(secret), reply);
     }
     assert.deepEqual(rowsOf(server, ada.household_id), before);
+    assert.deepEqual(householdsWithoutOneOwner(server.database), []);
   });
 }
 
 for (const { method, path, body } of ROUTES) {
+  test(`${method} ${path}: every household has one owner after it`, async (t) => {
+    for (const name of ['ada', 'bob'] as const) {
+      const neighbours = await startNeighbours(t);
+      const { server, bob } = neighbours;
+      await neighbours[name].api(method, filledPath(path, bob), body?.(neighbours));
+      assert.deepEqual(householdsWithoutOneOwner(server.database), [], name);
+    }
+  });
+
   test(`${method} ${path}: the answer says no-store, signed in or out`, async (t) => {
     const neighbours = await startNeighbours(t);
     const { server, ada, bob } = neighbours;

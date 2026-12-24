@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 
 import { feedingListSchema, type FeedingWrite } from '@didsheeat/shared';
 
-import { addCaregiver, type TestCaregiver } from '../testing/caregivers.ts';
+import { addCaregiver, handOver, type TestCaregiver } from '../testing/caregivers.ts';
 import {
   addBaby,
   bottleFeeding,
@@ -165,6 +165,7 @@ test('entries outlive the account that logged them, with nobody named', async (t
   const id = randomUUID();
   await ada.api('PUT', `/feedings/${id}`, breastFeeding(baby_id));
 
+  await handOver(ada, bob);
   assert.equal((await ada.api('DELETE', '/account')).status, 204);
 
   const [kept] = await listFeedings(bob, baby_id);
@@ -177,6 +178,7 @@ test('deleting the last account deletes the babies, feedings and timers', async 
   const { server, ada, bob, baby_id } = await serverWithBaby(t);
   await ada.api('PUT', `/feedings/${randomUUID()}`, breastFeeding(baby_id));
   await ada.api('PUT', `/breast-timers/${randomUUID()}`, breastTimer(baby_id));
+  await handOver(ada, bob);
   await ada.api('DELETE', '/account');
   for (const table of ['babies', 'feedings', 'breast_timers']) {
     assert.equal(server.database.all(`SELECT id FROM ${table}`).length, 1, table);

@@ -3,8 +3,9 @@ import { test, type TestContext } from 'node:test';
 
 import { householdSchema } from '@didsheeat/shared';
 
-import { ATTEMPT_LIMITS, TOKEN_LIFETIMES_SECS } from '../auth/index.ts';
-import { addCaregiver, mailedToken, type TestCaregiver } from '../testing/caregivers.ts';
+import { ATTEMPT_LIMITS, createToken, TOKEN_LIFETIMES_SECS } from '../auth/index.ts';
+import { addCaregiver, handOver, mailedToken, type TestCaregiver } from '../testing/caregivers.ts';
+import { TEST_NOW_MS } from '../testing/entries.ts';
 import { startTestServer, TEST_PUBLIC_URL } from '../testing/test-server.ts';
 
 async function serverWithAda(t: TestContext) {
@@ -63,6 +64,7 @@ test('accepting asks first when it would delete a household, and not when others
   assert.equal((await householdOf(bob)).id, bob.household_id);
 
   const cal = addCaregiver(server, 'cal@example.test', bob.household_id);
+  await handOver(bob, cal);
   assert.equal((await bob.api('POST', '/invitations/accept', { token })).status, 200);
   assert.deepEqual(emailsIn(await householdOf(cal)), [cal.email]);
 });
@@ -135,6 +137,7 @@ test('leaving gives a fresh household and keeps the old one for the others', asy
   const { server, ada } = await serverWithAda(t);
   const bob = addCaregiver(server, 'bob@example.test', ada.household_id);
   await ada.api('PATCH', '/household', { display_units: 'metric' });
+  await handOver(ada, bob);
 
   const response = await ada.api('POST', '/household/leave');
 
@@ -152,7 +155,7 @@ test('the only caregiver of a household cannot leave it', async (t) => {
   assert.equal((await householdOf(ada)).id, ada.household_id);
 });
 
-test('the longest-standing caregiver removes another, who gets a fresh household', async (t) => {
+test('the owner removes another caregiver, who gets a fresh household', async (t) => {
   const { server, ada } = await serverWithAda(t);
   const bob = addCaregiver(server, 'bob@example.test', ada.household_id);
   const cal = addCaregiver(server, 'cal@example.test', ada.household_id);
@@ -166,7 +169,7 @@ test('the longest-standing caregiver removes another, who gets a fresh household
   assert.deepEqual(emailsIn(await householdOf(cal)), [cal.email]);
 });
 
-test('standing is counted from joining this household, not from signing up', async (t) => {
+test('a caregiver who had an account first still joins as an ordinary one', async (t) => {
   const { server, ada } = await serverWithAda(t);
   const bob = addCaregiver(server, 'bob@example.test');
   await bob.api('POST', '/household/invitations', { email: ada.email });
@@ -185,8 +188,11 @@ test('a caregiver who goes takes the invitations they sent, and the ones sent to
   await ada.api('POST', '/household/invitations', { email: bob.email });
   const [first, second] = server.mail.sent.map(({ text }) => /#token=(\S+)/.exec(text)?.[1]);
   await bob.api('POST', '/invitations/accept', { token: first, ...CONFIRMED });
-  await bob.api('POST', '/household/invitations', { email: 'cal@example.test' });
-  const from_bob = mailedToken(server, 'cal@example.test');
+  const { token: from_bob, token_hash, expires_at_ms } = createToken('invitation', TEST_NOW_MS);
+  server.database.run(
+    'INSERT INTO invitations VALUES (?, ?, ?, ?, ?)',
+    ...[token_hash, ada.household_id, bob.id, 'cal@example.test', expires_at_ms],
+  );
 
   await ada.api('DELETE', `/household/caregivers/${bob.id}`);
 

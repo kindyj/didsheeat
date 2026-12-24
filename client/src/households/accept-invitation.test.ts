@@ -3,16 +3,8 @@ import { test } from 'node:test';
 
 import { createElement } from 'react';
 
-import { refusal, openScreen } from '../testing/index.ts';
+import { HOUSEHOLD, refusal, openScreen } from '../testing/index.ts';
 import { AcceptInvitationScreen } from './index.ts';
-
-const CAREGIVER_ID = '7d3f0c52-6a0e-4a53-9a55-0f6a4a0f7b11';
-const HOUSEHOLD = {
-  id: '0b9d4f0e-55c1-4c36-8f5e-6a1d5d0a2c22',
-  display_units: 'us',
-  caregivers: [{ id: CAREGIVER_ID, email: 'ada@example.test', joined_at_ms: 1 }],
-  signed_in_caregiver_id: CAREGIVER_ID,
-};
 
 const WARNING = 'Joining this one deletes it.';
 
@@ -51,6 +43,19 @@ test('a household is deleted only after its warning', async () => {
   await press('Delete it and join');
   assert.deepEqual(requests, [accepting(false), accepting(true)]);
   assert.deepEqual(visited, ['replace /']);
+});
+
+test('a refusal to join is shown, and does not offer to delete the household', async () => {
+  const words = 'Make another caregiver its owner first.';
+  const { text, press, visited } = await openScreen(createElement(AcceptInvitationScreen), {
+    fragment: 'token=link-1',
+    token: 'token-1',
+    replies: [refusal(403, words)],
+  });
+  await press('Join');
+  assert.ok(text().includes(words));
+  assert.ok(!text().includes('Delete it and join'));
+  assert.deepEqual(visited, []);
 });
 
 test('a warning given for one invitation is not carried over to the next', async () => {
