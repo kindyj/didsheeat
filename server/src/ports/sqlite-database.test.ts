@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test, type TestContext } from 'node:test';
 
 import { openSqliteDatabase } from './sqlite-database.ts';
 
@@ -11,7 +16,48 @@ function databaseWithNumbers() {
   return { database, add, count };
 }
 
-test('a write waits for another process to finish its own', () => {
+/** Starts another process that holds the write lock of the database at `path`. */
+async function holdWriteLock(t: TestContext, path: string) {
+  const holder = spawn(
+    process.execPath,
+    ['--import', 'tsx', join(import.meta.dirname, '..', 'testing', 'hold-write-lock.ts'), path],
+    { stdio: ['pipe', 'pipe', 'inherit'] },
+  );
+  const exited = once(holder, 'exit');
+  t.after(async () => {
+    holder.kill();
+    await exited;
+  });
+  await once(holder.stdout, 'data');
+  return { letGoSoon: () => holder.stdin.write('let go\n'), exited };
+}
+
+test('a write waits for another connection to let go of its lock', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-lock-'));
+  const path = join(folder, 'locked.db');
+  const database = openSqliteDatabase(path);
+  const impatient = openSqliteDatabase(path);
+  t.after(async () => {
+    database.close();
+    impatient.close();
+    await rm(folder, { recursive: true, maxRetries: 5 });
+  });
+  database.exec('CREATE TABLE numbers (n INTEGER) STRICT');
+  impatient.exec('PRAGMA busy_timeout = 0');
+  const holder = await holdWriteLock(t, path);
+  assert.throws(() => impatient.run('INSERT INTO numbers VALUES (2)'), /database is locked/);
+
+  holder.letGoSoon();
+  database.run('INSERT INTO numbers VALUES (2)');
+
+  assert.deepEqual(
+    database.all('SELECT n FROM numbers ORDER BY rowid').map((row) => row.n),
+    [1, 2],
+  );
+  assert.deepEqual(await holder.exited, [0, null]);
+});
+
+test('the wait for a lock is five seconds', () => {
   const { database } = databaseWithNumbers();
   assert.equal(database.get('PRAGMA busy_timeout')?.timeout, 5000);
 });
