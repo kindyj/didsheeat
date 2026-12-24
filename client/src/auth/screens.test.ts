@@ -82,6 +82,24 @@ for (const { screen, label } of [
   });
 }
 
+test('the sign-up screen says, above the links, what the terms say of an account', async () => {
+  const terms = await openScreen(createElement(TermsScreen));
+  const agreement = terms.text().match(/By creating an account[^.]*to them\./)?.[0];
+  assert.ok(agreement, 'the sentence of the terms about creating an account');
+  const { text } = await openScreen(createElement(SignUpScreen));
+  const line = agreement.replace('them', 'the terms of use');
+  assert.ok(text().includes(`${line} Privacy policy`), text());
+});
+
+test('the sign-in screen says, above the links, what the terms say of an account', async () => {
+  const terms = await openScreen(createElement(TermsScreen));
+  const agreement = terms.text().match(/By creating an account[^.]*to them\./)?.[0];
+  assert.ok(agreement, 'the sentence of the terms about creating an account');
+  const { text } = await openScreen(createElement(SignInScreen));
+  const line = agreement.replace('them', 'the terms of use');
+  assert.ok(text().includes(`${line} Privacy policy`), text());
+});
+
 test('a refused sign-up stays on its screen', async () => {
   const { type, press, visited } = await openScreen(createElement(SignUpScreen), {
     replies: [refusal(429, 'Too many attempts.')],
