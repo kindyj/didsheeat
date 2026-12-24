@@ -2,6 +2,7 @@ import { LegalLinks } from '@/legal';
 import { useServices } from '@/services';
 import { Form, Page, TextLink, ThemeChoice } from '@/ui';
 import { GoogleButton } from './google-button';
+import { TermsAgreement } from './terms-agreement';
 
 export function SignInForm() {
   const { api, session } = useServices();
@@ -28,6 +29,7 @@ export function SignInScreen() {
       <TextLink href="/forgot-password">Forgot your password?</TextLink>
       <TextLink href="/sign-up">Create an account</TextLink>
       <ThemeChoice />
+      <TermsAgreement />
       <LegalLinks />
     </Page>
   );

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createElement, Fragment } from 'react';
 
 import { TermsScreen } from '../legal/index.ts';
-import { noContent, refusal, openScreen } from '../testing/index.ts';
+import { noContent, refusal, openScreen, smallBrowser } from '../testing/index.ts';
 import {
   ConfirmEmailScreen,
   ForgotPasswordScreen,
@@ -62,14 +62,25 @@ test('signing up sends the address and password, then says to check the mail', a
   assert.deepEqual(visited, ['replace /check-your-email']);
 });
 
-test('the sign-up screen says, above the links, what the terms say of an account', async () => {
-  const terms = await openScreen(createElement(TermsScreen));
-  const agreement = terms.text().match(/By creating an account[^.]*to them\./)?.[0];
-  assert.ok(agreement, 'the sentence of the terms about creating an account');
-  const { text } = await openScreen(createElement(SignUpScreen));
-  const line = agreement.replace('them', 'the terms of use');
-  assert.ok(text().includes(`${line} Privacy policy`), text());
-});
+for (const { screen, label } of [
+  { screen: SignInScreen, label: 'Sign in with Google' },
+  { screen: SignUpScreen, label: 'Sign up with Google' },
+]) {
+  test(`${screen.name} says beside the Google button what the terms say of an account`, async () => {
+    const terms = await openScreen(createElement(TermsScreen));
+    const agreement = terms.text().match(/By creating an account[^.]*to them\./)?.[0];
+    assert.ok(agreement, 'the sentence of the terms about creating an account');
+    const { text, catchUp } = await openScreen(createElement(screen), {
+      browser: smallBrowser(),
+      replies: [Response.json({ client_id: '1234567890-abc123.apps.googleusercontent.com' })],
+    });
+    const line = agreement.replace('them', 'the terms of use');
+    // The answer that draws the button can arrive after the screen has opened.
+    await catchUp();
+    assert.ok(text().includes(label), text());
+    assert.ok(text().includes(`${line} Privacy policy`), text());
+  });
+}
 
 test('a refused sign-up stays on its screen', async () => {
   const { type, press, visited } = await openScreen(createElement(SignUpScreen), {
