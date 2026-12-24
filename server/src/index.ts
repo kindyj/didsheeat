@@ -7,6 +7,10 @@ import { googleHttp } from './ports/google-http.ts';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { systemClock } from './ports/system-clock.ts';
 import { parseSettings } from './settings.ts';
+import { shutDownWhenTold } from './shutdown.ts';
+
+/** How long requests in progress have to finish once the server is told to stop. */
+const SHUTDOWN_LIMIT_MS = 4000;
 
 const repository_root = join(import.meta.dirname, '..', '..');
 const settings = parseSettings(process.env);
@@ -32,4 +36,11 @@ const app = createApp({
 const server = app.listen(port, host, (error) => {
   if (error) throw error;
   console.log('Did She Eat is listening on', server.address());
+});
+shutDownWhenTold({
+  server,
+  database,
+  onStop: (stop) => process.on('SIGTERM', stop),
+  exit: (code) => process.exit(code),
+  limit_ms: SHUTDOWN_LIMIT_MS,
 });
