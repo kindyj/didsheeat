@@ -49,6 +49,7 @@ export async function startTestServer(
     clock,
     mail,
     logged_errors,
+    server,
     request,
     /** Sends JSON to a path below `/api`, signed in when given a token. */
     api: (method: string, path: string, { token, body, headers }: Sending = {}) =>
