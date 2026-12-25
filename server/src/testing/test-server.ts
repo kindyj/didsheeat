@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { Express } from 'express';
 
+import { afterAnswer } from '../after-answer.ts';
 import { createApp } from '../app.ts';
 import { migrate } from '../migrations.ts';
 import { movableClock } from '../ports/fixed-clock.ts';
@@ -33,11 +34,16 @@ export async function startTestServer(
   const clock = movableClock(TEST_NOW);
   const mail = memoryMail();
   const logged_errors: unknown[] = [];
+  const log_error = (error: unknown) => {
+    logged_errors.push(error);
+  };
+  const after_answer = afterAnswer(log_error);
   const app = createApp({
     ports: { database, clock, mail, ...ports },
     web_dir: join(import.meta.dirname, 'web-export'),
     public_url: TEST_PUBLIC_URL,
-    log_error: (error) => logged_errors.push(error),
+    log_error,
+    after_answer,
     ...settings,
   });
   const { server, port } = await listenWhereFetchReaches(app, first_port);
@@ -49,6 +55,7 @@ export async function startTestServer(
     clock,
     mail,
     logged_errors,
+    after_answer,
     server,
     request,
     /** Sends JSON to a path below `/api`, signed in when given a token. */

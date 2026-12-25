@@ -29,6 +29,8 @@ async function appWithRequestInProgress(t: TestContext, limit_ms: number) {
   shutDownWhenTold({
     server: app.server,
     database: { close: () => events.push('database closed') },
+    after_answer: app.after_answer,
+    log_error: (error) => app.logged_errors.push(error),
     onStop: (stop) => (tellToStop = stop),
     exit: (code) => {
       events.push('exit asked');
