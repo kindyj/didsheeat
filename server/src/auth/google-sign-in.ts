@@ -1,5 +1,6 @@
 import { GOOGLE_RETURN_PATH, type GoogleSignInRequest, type SessionReply } from '@didsheeat/shared';
 
+import type { AfterAnswer } from '../after-answer.ts';
 import type { Google, Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import { findOrAddGoogleCaregiver } from './google-accounts.ts';
@@ -12,6 +13,7 @@ interface GoogleSignInOptions extends Pick<Ports, 'database' | 'clock' | 'mail'>
   google: Google;
   public_url: string;
   log_error: (error: unknown) => void;
+  after_answer: AfterAnswer;
 }
 
 /** Signs in whoever Google says the browser belongs to. See docs/decisions/0004-sign-in-with-google.md. */
@@ -22,6 +24,7 @@ export function googleSignIn({
   google,
   public_url,
   log_error,
+  after_answer,
 }: GoogleSignInOptions) {
   const findKey = googleKeys({ google, clock });
   const redirect_uri = `${public_url}${GOOGLE_RETURN_PATH}`;
@@ -49,7 +52,7 @@ export function googleSignIn({
       return { session: startSession(database, { caregiver_id, now_ms }), has_joined_account };
     });
     // Not waited for: the join stands, and the caregiver is signed in, whatever becomes of the mail.
-    if (has_joined_account) sendJoinNotice(mail, claims.email).catch(log_error);
+    if (has_joined_account) after_answer.run(sendJoinNotice(mail, claims.email));
     return session;
   };
 }

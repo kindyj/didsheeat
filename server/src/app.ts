@@ -1,6 +1,7 @@
 import { GOOGLE_RETURN_PATH } from '@didsheeat/shared';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 
+import type { AfterAnswer } from './after-answer.ts';
 import { attemptCounter } from './auth/index.ts';
 import { authRoutes } from './auth/routes.ts';
 import { babyRoutes } from './babies/routes.ts';
@@ -23,6 +24,8 @@ interface AppOptions {
   /** The header holding the visitor's address. Without one it is the connection's. */
   visitor_header?: string | undefined;
   log_error: (error: unknown) => void;
+  /** Given to the shutdown too, which waits for it. */
+  after_answer: AfterAnswer;
 }
 
 export function createApp({
@@ -31,6 +34,7 @@ export function createApp({
   public_url,
   visitor_header,
   log_error,
+  after_answer,
 }: AppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -43,7 +47,7 @@ export function createApp({
   });
   app.use('/api', express.json());
   app.use('/api', healthRoutes(ports));
-  app.use('/api', authRoutes({ ...ports, public_url, countAttempt, log_error }));
+  app.use('/api', authRoutes({ ...ports, public_url, countAttempt, log_error, after_answer }));
   app.use('/api', householdRoutes({ ...ports, public_url, countAttempt }));
   app.use('/api', babyRoutes(ports));
   app.use('/api', feedingRoutes(ports));

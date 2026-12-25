@@ -10,6 +10,7 @@ import {
 } from '@didsheeat/shared';
 import { Router } from 'express';
 
+import type { AfterAnswer } from '../after-answer.ts';
 import type { Ports } from '../ports/index.ts';
 import { parseBody, ReplyError } from '../reply-error.ts';
 import { deleteAccount } from './account.ts';
@@ -25,10 +26,11 @@ interface AuthOptions extends Ports {
   public_url: string;
   countAttempt: CountAttempt;
   log_error: (error: unknown) => void;
+  after_answer: AfterAnswer;
 }
 
 export function authRoutes(options: AuthOptions): Router {
-  const { database, clock, google, countAttempt, log_error } = options;
+  const { database, clock, google, countAttempt, after_answer } = options;
   const router = Router();
 
   router.post('/sign-up', async (request, response) => {
@@ -95,7 +97,7 @@ export function authRoutes(options: AuthOptions): Router {
     countAttempt('password_reset', request);
     response.status(204).end();
     // Only after the answer, which must be the same, and as quick, whoever has the address.
-    sendPasswordReset(options, email).catch(log_error);
+    after_answer.run(sendPasswordReset(options, email));
   });
 
   router.post('/password-reset/confirm', async (request, response) => {
