@@ -52,6 +52,9 @@ async function open(household: Household, screen = settings) {
 }
 
 const times = (words: string, part: string) => words.split(part).length - 1;
+const assertAllOfTheOld = (words: string) => {
+  for (const old of [BABY.name, BOB.email, '4 oz']) assert.ok(words.includes(old), old);
+};
 const assertNothingOfTheOld = (words: string, texts: Map<string, string>) => {
   for (const old of [BABY.name, BOB.email, '4 oz']) assert.ok(!words.includes(old), old);
   for (const kept of texts.values()) assert.ok(!kept.includes(BABY.id), 'the old baby is kept');
@@ -212,6 +215,62 @@ test('a removal seen only in the household drops what else had been read', async
   moveToFreshHousehold(server.kept);
   is_household_only = true;
   await passTime(30_000);
+  assertNothingOfTheOld(text(), texts);
+});
+
+test('a removal seen only in the babies drops what else had been read', async () => {
+  const server = smallServer({ household: BOBS, feedings: [bottleFeeding({})] });
+  const texts = new Map([['chosen_baby_id', BABY.id]]);
+  let is_babies_only = false;
+  const send: typeof fetch = async (url, init) => {
+    if (is_babies_only && !String(url).endsWith('/api/babies')) throw offline();
+    return server.send(url, init);
+  };
+  const { text, passTime } = await openScreen(both, {
+    token: 'token-1',
+    server: { requests: server.requests, send },
+    storage: memoryStorage(texts),
+  });
+  assertAllOfTheOld(text());
+  moveToFreshHousehold(server.kept);
+  is_babies_only = true;
+  await passTime(30_000);
+  assertNothingOfTheOld(text(), texts);
+});
+
+/** Home and settings, where nothing asked after the leaving is ever answered. */
+async function openUnansweredAfterLeaving() {
+  const server = smallServer({ household: BOBS, feedings: [bottleFeeding({})] });
+  const texts = new Map([['chosen_baby_id', BABY.id]]);
+  const send: typeof fetch = async (url, init) => {
+    const reply = await server.send(url, init);
+    if (init?.method === 'POST') server.hold();
+    return reply;
+  };
+  const screens = await openScreen(both, {
+    token: 'token-1',
+    server: { requests: server.requests, send },
+    storage: memoryStorage(texts),
+  });
+  return { texts, ...screens };
+}
+
+test('after leaving, what was read is dropped before anything new is answered', async () => {
+  const { text, press, catchUp, texts } = await openUnansweredAfterLeaving();
+  assertAllOfTheOld(text());
+  await press('Leave this household');
+  await press('Yes, leave');
+  await catchUp();
+  assertNothingOfTheOld(text(), texts);
+});
+
+test('after leaving, a screen that is not looked at drops what it had read', async () => {
+  const { text, press, setFocused, catchUp, texts } = await openUnansweredAfterLeaving();
+  assertAllOfTheOld(text());
+  await setFocused(false);
+  await press('Leave this household');
+  await press('Yes, leave');
+  await catchUp();
   assertNothingOfTheOld(text(), texts);
 });
 
