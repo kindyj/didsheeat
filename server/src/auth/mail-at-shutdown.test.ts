@@ -13,11 +13,11 @@ const SOON_MS = 50;
 const CUT_OFF = /Stopped before the work started after an answer had finished: 1 left/;
 
 /** The app with a caregiver, and mail that is sent only when the test says so. */
-async function appWithSlowMail(t: TestContext, limit_ms: number) {
+async function appWithSlowMail(t: TestContext, limit_ms: number, google = standInGoogle()) {
   const events: string[] = [];
   const sends: PromiseWithResolvers<void>[] = [];
   const app = await startTestServer({
-    google: standInGoogle(),
+    google,
     mail: {
       async send() {
         const send = Promise.withResolvers<void>();
@@ -92,6 +92,35 @@ test('told to stop, the server waits for the notice of a Google sign-in being ad
   running.sends[0]?.resolve();
   await running.exit_code;
   assert.deepEqual(running.events, ['mail sent', 'database closed', 'exit asked']);
+});
+
+test('a mail started by a request still in progress at the stop is waited for', async (t) => {
+  const google = standInGoogle();
+  const code_asked = Promise.withResolvers<void>();
+  const code_released = Promise.withResolvers<void>();
+  const exchangeCode = google.exchangeCode;
+  google.exchangeCode = async (grant) => {
+    code_asked.resolve();
+    await code_released.promise;
+    return exchangeCode(grant);
+  };
+  const running = await appWithSlowMail(t, FAR_OFF_MS, google);
+  const signing_in = signInWithGoogle(running.app);
+  await code_asked.promise;
+
+  running.tellToStop();
+  const disconnected = once(running.app.server, 'close');
+  code_released.resolve();
+  assert.equal((await signing_in).status, 200);
+  assert.equal(running.sends.length, 1);
+  await disconnected;
+  await new Promise(setImmediate);
+  assert.deepEqual(running.events, []);
+
+  running.sends[0]?.resolve();
+  assert.equal(await running.exit_code, 0);
+  assert.deepEqual(running.events, ['mail sent', 'database closed', 'exit asked']);
+  assert.deepEqual(running.app.logged_errors, []);
 });
 
 test('a send that outlasts the time limit is cut off and logged', async (t) => {
