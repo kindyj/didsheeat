@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { backup, DatabaseSync } from 'node:sqlite';
 
 import type { Database } from './database.ts';
 
@@ -33,6 +33,10 @@ export function openSqliteDatabase(path: string): Database {
         connection.exec('ROLLBACK');
         throw error;
       }
+    },
+    // SQLite's backup API. https://nodejs.org/docs/latest-v22.x/api/sqlite.html#sqlitebackupsourcedb-path-options
+    async copyTo(path) {
+      await backup(connection, path);
     },
     close: () => connection.close(),
   };

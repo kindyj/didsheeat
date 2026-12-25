@@ -52,6 +52,12 @@ Also set:
 | ---------------- | ---------------------------------------------------------- |
 | `SQLITE_JOURNAL` | The journal mode the database must use. Not read yet: #21. |
 
+Backups need this one. It is not set yet, and `scripts/deploy.sh` does not check it.
+
+| Setting                | What it is                                                                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BACKUP_CONTAINER_URL` | `https://didsheeatbackups.blob.core.windows.net/database`, where backups are kept. Not a secret. Without it no backup is taken. See [Backups](#backups). |
+
 Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.sh` does not check them.
 
 | Setting                | What it is                                                                                                                |
@@ -63,7 +69,7 @@ Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.
 - **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Google`, which asks for it at a hidden prompt. How Google shows and replaces a secret: https://support.google.com/cloud/answer/15549257, read 2026-12-22.
 - **Before the id is set, the website's client at Google must have `https://didsheeat.com/google-sign-in` as an authorised redirect URI.** The server names that address from `PUBLIC_URL`, and it must match exactly.
 
-Azure sets `PORT` itself.
+Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` once the web app has a managed identity. `IDENTITY_HEADER` is a secret: never print it.
 
 - **Never turn on SQLite's WAL mode here.** `/home` is a network disk, and WAL needs shared memory that a network disk cannot give. The server sets no journal mode, so SQLite uses its default, a rollback journal. That has not been observed on this host yet.
 - **List setting names only, never values:** `az webapp config appsettings list -g didsheeat -n didsheeat --query "[].name"`
@@ -96,11 +102,97 @@ The zip holds the server compiled to JavaScript, its production packages, and `c
 
 A package the running server imports belongs in `dependencies` in `server/package.json` or `shared/package.json`. Anything else is left out of the zip.
 
+## Backups
+
+The server saves a copy of the whole database once a day to a private container in Azure Blob Storage, where it is deleted after 30 days. How and why: [`0007-backups.md`](decisions/0007-backups.md).
+
+### Is there a recent backup?
+
+Anybody can ask, without signing in:
+
+```sh
+bash scripts/check-backup.sh
+```
+
+| Prints                                                                                           | Exit code | Means                                                                           |
+| ------------------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------- |
+| `BACKUP IS RECENT: https://didsheeat.com has had a backup within two days.`                      | 0         | The newest backup is at most two days old.                                      |
+| `NO RECENT BACKUP: https://didsheeat.com does not say that it has had a backup within two days.` | 1         | It is older, there is none, backups are not set up, or no answer could be read. |
+
+- **Treat anything but the first line with exit code 0 as no backup.** A deploy that changes the database waits until there is one.
+- It reads `is_backup_recent` in the answer of `https://didsheeat.com/api/health`. Until the first check after a start of the server has ended, it is `false` although there may be a backup: ask again after a minute.
+- The server also writes `NO RECENT BACKUP` to its log every 15 minutes while that is so, with the reason above it. Nothing sends a message about it.
+
+### Setting them up
+
+Not done yet. Each step needs the owner's approval. Run them from Git Bash at the repository's root, signed in to `az`, in this order:
+
+1. Check that the host runs Node 22.16 or later, the first with SQLite's backup API. An older one cannot start this server. Open a shell in the app in the portal, under the web app's Development Tools, SSH (or with `az webapp exec -g didsheeat -n didsheeat`, from Azure CLI 2.90), and run `node --version`.
+2. Give the web app an identity, and keep its id:
+
+   ```sh
+   export MSYS_NO_PATHCONV=1
+   principal_id="$(az webapp identity assign -g didsheeat -n didsheeat --query principalId -o tsv | tr -d '\r')"
+   ```
+
+3. See what `azure/backup-storage.json` would create, then create it: the storage account, the container, the rule that deletes after 30 days, a role that can only read and add backups, and that role for the web app. Creating a role needs Owner or User Access Administrator on the resource group.
+
+   ```sh
+   az deployment group what-if -g didsheeat --template-file azure/backup-storage.json --parameters webAppPrincipalId="$principal_id"
+   az deployment group create -g didsheeat --template-file azure/backup-storage.json --parameters webAppPrincipalId="$principal_id" --query properties.outputs.containerUrl.value -o tsv
+   ```
+
+   The second prints the address for the next step. If it says that the principal does not exist, the identity is too new: run it again after a minute.
+
+4. Tell the app where to keep them. This restarts it.
+
+   ```sh
+   az webapp config appsettings set -g didsheeat -n didsheeat --output none --settings BACKUP_CONTAINER_URL=https://didsheeatbackups.blob.core.windows.net/database
+   ```
+
+5. Wait 5 minutes, then deploy a version that has backups, if the site does not run one.
+6. Run `bash scripts/check-backup.sh`. The first backup is taken as the server starts. A new role can take some minutes to work, and the server tries again every 15 minutes.
+7. Prove a restore, as below.
+
+The cost, at the prices for Central US on 2026-12-25 (https://prices.azure.com/api/retail/prices): $0.0184 a month for each GB kept, so 30 copies of a 10 MB database cost less than one cent a month, and the server's requests less than one cent more.
+
+### Proving a restore
+
+Restore the newest backup to a spare file, which touches nothing else. In a shell in the app, opened as in step 1 above:
+
+```sh
+cd /home/site/wwwroot
+node server/src/restore-backup.js 2026-01-02 /tmp/restore-proof.db
+rm /tmp/restore-proof.db
+```
+
+Give the day of the backup, in UTC. The command downloads it, checks that the file is whole and that this server can run on it, writes it to the given path, checks it again there and prints how many rows each table has. It ends with `RESTORED ... and checked.`, or with `NOT RESTORED:`, the reason and exit code 1. It prints no entry, name or address.
+
+Not yet run on the host, so whether the shell there has the app's settings is not known. If the command says that `BACKUP_CONTAINER_URL` is not set or that there is no managed identity, use the second way below.
+
+### Restoring the live database
+
+**This loses everything recorded since the backup, and brings back what was deleted since.** Ask the owner first.
+
+1. In a shell in the app: `cd /home/site/wwwroot && node server/src/restore-backup.js <day> /home/data/didsheeat.db --replace`. The site can stay up. The database that is replaced is kept beside it, and the command prints its path.
+2. Restart the app, so that a backup from an older version gets the migrations it lacks: `az webapp restart -g didsheeat -n didsheeat`.
+3. Check https://didsheeat.com/api/health and sign in.
+4. Delete the file that was kept once it is certain that it is not needed. It holds everybody's entries.
+
+**The second way, when the app cannot reach its backups or does not run:** the owner downloads the file and gives the command its path in place of the day. The owner first needs the role Storage Blob Data Reader on the storage account, because owning the account does not include reading what is in it.
+
+```sh
+az storage blob download --auth-mode login --account-name didsheeatbackups --container-name database --name 2026-01-02.db --file <path>
+npx tsx server/src/restore-backup.ts <path> <new file>
+```
+
+Keep the file outside any repository, and delete it afterwards.
+
 ## Not in place yet
 
 - The first deploy. Until then the site shows Azure's default page.
 - `scripts/deploy.sh` has only been run with `--dry-run` and against stand-ins: the real upload and the steps after it are untested.
 - The server reading `SQLITE_JOURNAL`: #21.
 - Node 24 LTS (#20). The web app runs `NODE|22-lts` until that lands.
-- Database backups: #11.
+- Database backups: built, but [not set up](#setting-them-up), and no real backup or restore has been run (#11).
 - Real email: #12, and its key on the host: #17.

@@ -22,12 +22,18 @@ interface Sending {
   headers?: Record<string, string>;
 }
 
+interface TestSettings {
+  port?: number;
+  visitor_header?: string;
+  isBackupRecent?: () => boolean;
+}
+
 export type TestServer = Awaited<ReturnType<typeof startTestServer>>;
 
 /** The whole app on a free port of this machine, with an in-memory database and a clock a test moves. */
 export async function startTestServer(
   ports: Partial<Ports> = {},
-  { port: first_port = 0, ...settings }: { port?: number; visitor_header?: string } = {},
+  { port: first_port = 0, ...settings }: TestSettings = {},
 ) {
   const database = interruptibleDatabase(openSqliteDatabase(':memory:'));
   migrate(database);
@@ -44,6 +50,7 @@ export async function startTestServer(
     public_url: TEST_PUBLIC_URL,
     log_error,
     after_answer,
+    isBackupRecent: () => false,
     ...settings,
   });
   const { server, port } = await listenWhereFetchReaches(app, first_port);

@@ -14,6 +14,9 @@ const GOOGLE_CLIENT_SECRET_RULE =
   'GOOGLE_CLIENT_SECRET must be a Google client secret: 20 or more letters, digits, - and _';
 const GOOGLE_PAIR_RULE = 'GOOGLE_CLIENT_SECRET must be set before GOOGLE_CLIENT_ID is';
 
+const BACKUP_CONTAINER_URL_RULE =
+  'BACKUP_CONTAINER_URL must be https://<account>.blob.core.windows.net/<container>, with no slash at the end';
+
 const settingsSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
   // Checked as text first: Number('') is 0, which would listen on a random port.
@@ -60,6 +63,17 @@ const settingsSchema = z.object({
     .string()
     .regex(/^[\w-]{20,}$/, GOOGLE_CLIENT_SECRET_RULE)
     .optional(),
+  /** The Azure Blob Storage container that backups are kept in. Without it none are taken. */
+  BACKUP_CONTAINER_URL: z
+    .string()
+    .regex(
+      /^https:\/\/[a-z0-9]{3,24}\.blob\.core\.windows\.net\/[a-z0-9](?:-?[a-z0-9]){2,62}$/,
+      BACKUP_CONTAINER_URL_RULE,
+    )
+    .optional(),
+  /** Azure sets these two itself once the web app has a managed identity. The header is a secret. */
+  IDENTITY_ENDPOINT: z.string().optional(),
+  IDENTITY_HEADER: z.string().optional(),
 });
 
 /** Reads the settings `.env.example` lists, and throws naming any that is not usable. */
@@ -84,6 +98,9 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     MAIL_FROM,
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
+    BACKUP_CONTAINER_URL,
+    IDENTITY_ENDPOINT,
+    IDENTITY_HEADER,
   } = parsed.data;
   return {
     host: HOST,
@@ -98,5 +115,13 @@ export function parseSettings(environment: Record<string, string | undefined>) {
       GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
         ? { client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET }
         : undefined,
+    backup_container:
+      BACKUP_CONTAINER_URL === undefined
+        ? undefined
+        : {
+            container_url: BACKUP_CONTAINER_URL,
+            identity_endpoint: IDENTITY_ENDPOINT,
+            identity_header: IDENTITY_HEADER,
+          },
   };
 }

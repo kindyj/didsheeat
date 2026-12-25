@@ -6,7 +6,7 @@
   "description": "Tracks a baby's feedings, breast pumping, diapers and weigh-ins.",
   "license": "AGPL-3.0-only",
   "engines": {
-    "node": ">=22.13 <23"
+    "node": ">=22.16 <23"
   },
   "workspaces": [
     "client",

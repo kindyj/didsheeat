@@ -93,3 +93,74 @@ test('a transaction refuses work that returns a promise, and keeps nothing', () 
   assert.throws(() => database.transaction(async () => add(1)), /synchronous/);
   assert.equal(count(), 0);
 });
+
+/** A database file with 2,000 rows, more than is copied in one step. */
+async function databaseFile(t: TestContext) {
+  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-copy-'));
+  const source_path = join(folder, 'source.db');
+  const database = openSqliteDatabase(source_path);
+  const copy_path = join(folder, 'copy.db');
+  t.after(async () => {
+    database.close();
+    await rm(folder, { recursive: true, maxRetries: 5 });
+  });
+  database.exec('CREATE TABLE lines (line TEXT) STRICT');
+  database.transaction(() => {
+    for (let n = 0; n < 2000; n += 1) {
+      database.run('INSERT INTO lines VALUES (?)', String(n).padEnd(1000, '.'));
+    }
+  });
+  const rowsInCopy = () => {
+    const copy = openSqliteDatabase(copy_path);
+    try {
+      assert.equal(copy.get('PRAGMA integrity_check')?.integrity_check, 'ok');
+      return copy.all('SELECT line FROM lines ORDER BY rowid');
+    } finally {
+      copy.close();
+    }
+  };
+  return { database, source_path, copy_path, rowsInCopy };
+}
+
+test('a copy made while the database is written to holds whole transactions only', async (t) => {
+  const { database, copy_path, rowsInCopy } = await databaseFile(t);
+  let is_copied = false;
+  const copying = database.copyTo(copy_path).finally(() => (is_copied = true));
+  let pairs_written = 0;
+  while (!is_copied) {
+    database.transaction(() => {
+      database.run("INSERT INTO lines VALUES ('one of two')");
+      database.run("INSERT INTO lines VALUES ('two of two')");
+    });
+    pairs_written += 1;
+    await new Promise(setImmediate);
+  }
+  await copying;
+
+  assert.ok(pairs_written > 1, 'the copy took no time');
+  const extra_rows = rowsInCopy().length - 2000;
+  assert.ok(extra_rows > 0 && extra_rows % 2 === 0, `${extra_rows} extra rows`);
+});
+
+test('a copy replaces a database that another connection has open, which then reads it', async (t) => {
+  const { database, copy_path } = await databaseFile(t);
+  const other = openSqliteDatabase(copy_path);
+  other.exec("CREATE TABLE lines (line TEXT) STRICT; INSERT INTO lines VALUES ('old')");
+  assert.equal(other.all('SELECT line FROM lines').length, 1);
+
+  await database.copyTo(copy_path);
+
+  assert.deepEqual(
+    other.all('SELECT line FROM lines ORDER BY rowid'),
+    database.all('SELECT line FROM lines ORDER BY rowid'),
+  );
+  other.close();
+});
+
+test('a database closed while it is copied closes without an error', async (t) => {
+  const { source_path, copy_path } = await databaseFile(t);
+  const stopping = openSqliteDatabase(source_path);
+  const copying = stopping.copyTo(copy_path).catch(() => {});
+  stopping.close();
+  await copying;
+});

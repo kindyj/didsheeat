@@ -1,0 +1,128 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "webAppPrincipalId": {
+      "type": "string",
+      "minLength": 36,
+      "maxLength": 36,
+      "metadata": {
+        "description": "The principal id of the web app's system-assigned managed identity."
+      }
+    }
+  },
+  "variables": {
+    "account": "didsheeatbackups",
+    "container": "database",
+    "roleName": "Did She Eat backup writer",
+    "roleId": "[guid(resourceGroup().id, variables('roleName'))]",
+    "containerId": "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', variables('account'), 'default', variables('container'))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Storage/storageAccounts",
+      "apiVersion": "2023-05-01",
+      "name": "[variables('account')]",
+      "location": "centralus",
+      "kind": "StorageV2",
+      "sku": { "name": "Standard_LRS" },
+      "properties": {
+        "accessTier": "Hot",
+        "allowBlobPublicAccess": false,
+        "allowSharedKeyAccess": false,
+        "defaultToOAuthAuthentication": true,
+        "minimumTlsVersion": "TLS1_2",
+        "supportsHttpsTrafficOnly": true
+      }
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/blobServices",
+      "apiVersion": "2023-05-01",
+      "name": "[concat(variables('account'), '/default')]",
+      "dependsOn": ["[resourceId('Microsoft.Storage/storageAccounts', variables('account'))]"],
+      "properties": {
+        "isVersioningEnabled": false,
+        "deleteRetentionPolicy": { "enabled": false },
+        "containerDeleteRetentionPolicy": { "enabled": true, "days": 7 }
+      }
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "apiVersion": "2023-05-01",
+      "name": "[concat(variables('account'), '/default/', variables('container'))]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', variables('account'), 'default')]"
+      ],
+      "properties": { "publicAccess": "None" }
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/managementPolicies",
+      "apiVersion": "2023-05-01",
+      "name": "[concat(variables('account'), '/default')]",
+      "dependsOn": ["[variables('containerId')]"],
+      "properties": {
+        "policy": {
+          "rules": [
+            {
+              "name": "delete-backups-after-30-days",
+              "enabled": true,
+              "type": "Lifecycle",
+              "definition": {
+                "filters": {
+                  "blobTypes": ["blockBlob"],
+                  "prefixMatch": ["[concat(variables('container'), '/')]"]
+                },
+                "actions": {
+                  "baseBlob": { "delete": { "daysAfterCreationGreaterThan": 30 } }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/roleDefinitions",
+      "apiVersion": "2022-04-01",
+      "name": "[variables('roleId')]",
+      "properties": {
+        "roleName": "[variables('roleName')]",
+        "description": "Reads backups and adds new ones. Cannot change or delete one.",
+        "type": "CustomRole",
+        "assignableScopes": ["[resourceGroup().id]"],
+        "permissions": [
+          {
+            "actions": [],
+            "notActions": [],
+            "dataActions": [
+              "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+              "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action"
+            ],
+            "notDataActions": []
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(variables('containerId'), parameters('webAppPrincipalId'), variables('roleId'))]",
+      "scope": "[variables('containerId')]",
+      "dependsOn": [
+        "[variables('containerId')]",
+        "[resourceId('Microsoft.Authorization/roleDefinitions', variables('roleId'))]"
+      ],
+      "properties": {
+        "principalId": "[parameters('webAppPrincipalId')]",
+        "principalType": "ServicePrincipal",
+        "roleDefinitionId": "[resourceId('Microsoft.Authorization/roleDefinitions', variables('roleId'))]"
+      }
+    }
+  ],
+  "outputs": {
+    "containerUrl": {
+      "type": "string",
+      "value": "[concat(reference(variables('account')).primaryEndpoints.blob, variables('container'))]"
+    }
+  }
+}
