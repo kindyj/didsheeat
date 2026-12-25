@@ -123,12 +123,23 @@ export default defineConfig(
   { files: ['client/src/device/system-device.ts'], rules: forbid(NETWORK, SQLITE, CONSOLE) },
   // Tests use it to see that nothing was written.
   { files: ['client/src/testing/console-calls.ts'], rules: forbid(NETWORK, CLOCK, SQLITE) },
-  // Tests reach the running app over HTTP.
-  { files: ['server/src/testing/test-server.ts'], rules: forbid(CLOCK, SQLITE) },
+  // Tests reach the running app over HTTP, and put a stand-in in the network's place.
+  {
+    files: [
+      'server/src/testing/test-server.ts',
+      'server/src/testing/running-server.ts',
+      'server/src/testing/blob-storage-for-server.ts',
+    ],
+    rules: forbid(CLOCK, SQLITE),
+  },
   { files: ['server/src/ports/system-clock.ts'], rules: forbid(NETWORK, SQLITE) },
   { files: ['server/src/ports/sqlite-database.ts'], rules: forbid(NETWORK, CLOCK) },
   {
-    files: ['server/src/ports/resend-mail.ts', 'server/src/ports/google-http.ts'],
+    files: [
+      'server/src/ports/resend-mail.ts',
+      'server/src/ports/google-http.ts',
+      'server/src/ports/azure-blob-storage.ts',
+    ],
     rules: forbid(CLOCK, SQLITE),
   },
 );

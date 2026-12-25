@@ -6,7 +6,7 @@ Under construction: the site only reports whether its server is working.
 
 ## Run it
 
-You need Node 22.13 or later in the 22 line, and [gitleaks](https://github.com/gitleaks/gitleaks#installing) on your PATH to commit.
+You need Node 22.18 or later in the 22 line, and [gitleaks](https://github.com/gitleaks/gitleaks#installing) on your PATH to commit.
 
 ```sh
 npm install

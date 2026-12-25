@@ -1,12 +1,14 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { backup, DatabaseSync } from 'node:sqlite';
 
 import type { Database } from './database.ts';
 
 const IN_MEMORY = ':memory:';
 /** How long a statement waits for another process to finish writing, before it fails. */
 const BUSY_TIMEOUT_MS = 5000;
+/** How often a copy may find a write under way as it starts. */
+const MOST_COPY_TRIES = 1000;
 
 /** Opens the database file, creating it and its folder. `:memory:` gives a test its own empty one. */
 export function openSqliteDatabase(path: string): Database {
@@ -34,6 +36,32 @@ export function openSqliteDatabase(path: string): Database {
         throw error;
       }
     },
+    /**
+     * SQLite's backup API, from this connection. It copies 100 pages at a time on another thread. A
+     * write between two steps goes into the copy too, where one by another connection would start
+     * the copy again: https://sqlite.org/c3ref/backup_finish.html
+     */
+    async copyTo(copy_path, signal) {
+      const progress = () => signal?.throwIfAborted();
+      for (let tries = 1; ; tries += 1) {
+        progress();
+        try {
+          await backup(connection, copy_path, { progress });
+          return;
+        } catch (error) {
+          if (!isWritingAtFirstStep(error) || tries === MOST_COPY_TRIES) throw error;
+          await new Promise(setImmediate);
+        }
+      }
+    },
     close: () => connection.close(),
   };
+}
+
+/**
+ * SQLite answers a step with "busy", to be tried again, while the connection is in a transaction.
+ * Node does try again, but at the first step it throws, with SQLite's code for "no error" (0).
+ */
+function isWritingAtFirstStep(error: unknown): boolean {
+  return error instanceof Error && 'errcode' in error && error.errcode === 0;
 }

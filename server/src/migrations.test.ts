@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -8,6 +7,7 @@ import { migrate, MIGRATIONS } from './migrations.ts';
 import type { Database } from './ports/index.ts';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { householdsWithoutOneOwner, tablesNotDeletedWithHousehold } from './testing/schema-walk.ts';
+import { newTestFolder } from './testing/test-folder.ts';
 
 function migratedDatabase() {
   const database = openSqliteDatabase(':memory:');
@@ -68,7 +68,7 @@ test('a migration that leaves a row referring to nothing is undone, and the rule
 });
 
 test('a migration another process has just made is not made again', async (t) => {
-  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-database-'));
+  const folder = await newTestFolder();
   const path = join(folder, 'test.db');
   const [first, second] = [openSqliteDatabase(path), openSqliteDatabase(path)];
   t.after(async () => {
@@ -116,7 +116,7 @@ const ROWS_BEFORE_GOOGLE = `
 const MIGRATIONS_BEFORE_GOOGLE = 3;
 
 test('adding Google identities to a database in use keeps every row as it was', async (t) => {
-  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-database-'));
+  const folder = await newTestFolder();
   const path = join(folder, 'test.db');
   const everyRow = (database: Database) =>
     database

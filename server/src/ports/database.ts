@@ -10,5 +10,11 @@ export interface Database {
   exec(sql: string): void;
   /** Keeps every write in `work`, or none if it throws. `work` is synchronous: it may not wait. */
   transaction<T>(work: () => T): T;
+  /**
+   * Copies the whole database, as it is at one moment, into the file at `path`, replacing what a
+   * database there held. This one can be in use meanwhile, but not be closed: stop the copy with
+   * `signal` first.
+   */
+  copyTo(path: string, signal?: AbortSignal): Promise<void>;
   close(): void;
 }

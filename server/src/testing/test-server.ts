@@ -22,12 +22,18 @@ interface Sending {
   headers?: Record<string, string>;
 }
 
+interface TestSettings {
+  port?: number;
+  visitor_header?: string;
+  isBackupRecent?: () => boolean;
+}
+
 export type TestServer = Awaited<ReturnType<typeof startTestServer>>;
 
 /** The whole app on a free port of this machine, with an in-memory database and a clock a test moves. */
 export async function startTestServer(
   ports: Partial<Ports> = {},
-  { port: first_port = 0, ...settings }: { port?: number; visitor_header?: string } = {},
+  { port: first_port = 0, ...settings }: TestSettings = {},
 ) {
   const database = interruptibleDatabase(openSqliteDatabase(':memory:'));
   migrate(database);
@@ -44,6 +50,7 @@ export async function startTestServer(
     public_url: TEST_PUBLIC_URL,
     log_error,
     after_answer,
+    isBackupRecent: () => false,
     ...settings,
   });
   const { server, port } = await listenWhereFetchReaches(app, first_port);
@@ -81,7 +88,7 @@ export async function startTestServer(
  * The ports `fetch` refuses, by the standard, that a system may give out as free. Windows can give
  * any from 1024 up. https://fetch.spec.whatwg.org/#port-blocking
  */
-const PORTS_FETCH_REFUSES = [
+export const PORTS_FETCH_REFUSES = [
   1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669,
   6679, 6697, 10080,
 ];

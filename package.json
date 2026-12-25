@@ -6,7 +6,7 @@
   "description": "Tracks a baby's feedings, breast pumping, diapers and weigh-ins.",
   "license": "AGPL-3.0-only",
   "engines": {
-    "node": ">=22.13 <23"
+    "node": ">=22.18 <23"
   },
   "workspaces": [
     "client",
@@ -15,7 +15,7 @@
   ],
   "scripts": {
     "prepare": "node tooling/install-hooks.js",
-    "test": "node --test \"tooling/*.test.js\" && npm test --workspaces",
+    "test": "node --test --test-timeout=300000 \"tooling/*.test.js\" && npm test --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint --max-warnings 0 . && prettier --check . && depcruise client server shared",
     "format": "prettier --write .",

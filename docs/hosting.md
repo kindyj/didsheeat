@@ -52,6 +52,12 @@ Also set:
 | ---------------- | ---------------------------------------------------------- |
 | `SQLITE_JOURNAL` | The journal mode the database must use. Not read yet: #21. |
 
+Backups need this one. It is not set yet, and `scripts/deploy.sh` does not check it.
+
+| Setting                | What it is                                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BACKUP_CONTAINER_URL` | The address of the container where backups are kept, which `scripts/set-up-backups.sh` sets. Not a secret. Without it no backup is taken. See [Backups](#backups). |
+
 Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.sh` does not check them.
 
 | Setting                | What it is                                                                                                                |
@@ -63,7 +69,7 @@ Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.
 - **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Google`, which asks for it at a hidden prompt. How Google shows and replaces a secret: https://support.google.com/cloud/answer/15549257, read 2026-12-22.
 - **Before the id is set, the website's client at Google must have `https://didsheeat.com/google-sign-in` as an authorised redirect URI.** The server names that address from `PUBLIC_URL`, and it must match exactly.
 
-Azure sets `PORT` itself.
+Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` once the web app has a managed identity. `IDENTITY_HEADER` is a secret: never print it.
 
 - **Never turn on SQLite's WAL mode here.** `/home` is a network disk, and WAL needs shared memory that a network disk cannot give. The server sets no journal mode, so SQLite uses its default, a rollback journal. That has not been observed on this host yet.
 - **List setting names only, never values:** `az webapp config appsettings list -g didsheeat -n didsheeat --query "[].name"`
@@ -71,6 +77,8 @@ Azure sets `PORT` itself.
 - **Never pass a key on a command line.** It lands in shell history. Read it from a hidden prompt or a file outside any repository.
 
 ## Deploying
+
+**Node 22.18 or later in the 22 line is needed on the PC and on the host.** Before 22.16 the server does not start, and before 22.18 the tests of the backups fail. Before the first deploy of a version with backups, read both: `node --version` in Git Bash, and [in a shell in the app](#a-shell-in-the-app).
 
 `bash scripts/deploy.sh` from Git Bash on Windows, signed in to `az`. Add `--dry-run` for everything except the upload; it lists every reason a real deploy would be refused and exits non-zero if there is one. `--dry-run <branch>` does the same for another branch on GitHub, such as a pull request's, and always ends in a refusal because the branch is not `main`.
 
@@ -86,6 +94,10 @@ Azure sets `PORT` itself.
 
 **Do not deploy within 5 minutes of changing a setting.** The change restarts the app and its deploy service, which cuts off a deploy sent meanwhile.
 
+### A shell in the app
+
+In the portal, under the web app's Development Tools, SSH. Or, from Azure CLI 2.90, `az webapp exec -g didsheeat -n didsheeat`.
+
 ### Why the zip is already built
 
 The zip holds the server compiled to JavaScript, its production packages, and `client/dist`. Azure unpacks it and runs `npm start`, which the zip's own `package.json` defines as `node server/src/index.js`, so the web app needs no startup command.
@@ -96,11 +108,251 @@ The zip holds the server compiled to JavaScript, its production packages, and `c
 
 A package the running server imports belongs in `dependencies` in `server/package.json` or `shared/package.json`. Anything else is left out of the zip.
 
+## Backups
+
+The server saves a copy of the whole database once a day to a private container in Azure Blob Storage, where a rule deletes it once it is more than 30 days old. How and why: [`0007-backups.md`](decisions/0007-backups.md).
+
+### Is there a recent backup?
+
+Anybody can ask, without signing in:
+
+```sh
+bash scripts/check-backup.sh
+```
+
+| Prints                                                                                           | Exit code | Means                                                                           |
+| ------------------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------- |
+| `BACKUP IS RECENT: https://didsheeat.com has had a backup within two days.`                      | 0         | The newest backup is at most two days old.                                      |
+| `NO RECENT BACKUP: https://didsheeat.com does not say that it has had a backup within two days.` | 1         | It is older, there is none, backups are not set up, or no answer could be read. |
+
+- **Treat anything but the first line with exit code 0 as no backup.** A deploy that changes the database waits until there is one.
+- It reads `is_backup_recent` in the answer of `https://didsheeat.com/api/health`. Until the first check after a start of the server has ended, it is `false` although there may be a backup: ask again after a minute.
+- **The check can go on saying that a backup is recent for up to two days after the daily backup starts to fail.** The reason of each failure is in the server's log at once.
+- The server also writes `NO RECENT BACKUP` to its log every 15 minutes while that is so, with the reason above it. After a backup that failed it waits an hour before it tries again.
+
+### Setting them up
+
+Not done yet. Each step needs the owner's approval. Run them from Git Bash at the repository's root, signed in to `az`, in this order:
+
+1. Read the host's Node version, as under [Deploying](#deploying).
+2. See what would be created, then create it. Creating a role needs Owner or User Access Administrator on the resource group.
+
+   ```sh
+   bash scripts/set-up-backups.sh --dry-run
+   bash scripts/set-up-backups.sh
+   ```
+
+   The script gives the web app an identity and creates what is in `azure/backup-storage.json`: the storage account, the container, the rule that deletes files more than 30 days old, and a role with which the web app can list backups and add one. Then it checks that the storage account is in the resource group, and last it sets `BACKUP_CONTAINER_URL`, which restarts the site. It stops at the first error, says `NOT SET UP`, and can be run again. If Azure says that the principal does not exist, the identity is too new: run it again after a minute.
+
+3. Protect the storage account from being deleted by mistake. The lock covers the account, not the backups in it, which the 30-day rule still deletes.
+
+   ```sh
+   export MSYS_NO_PATHCONV=1
+   account="$(az storage account list -g didsheeat --query "[?starts_with(name, 'didsheeat')].name | [0]" -o tsv | tr -d '\r')"
+   az lock create --name keep-backups --lock-type CanNotDelete -g didsheeat --resource-type Microsoft.Storage/storageAccounts --resource "$account"
+   ```
+
+4. Deploy a version that has backups, if the site does not run one.
+5. Run `bash scripts/check-backup.sh`. The first backup is taken as the server starts. A new role can take some minutes to work. The server asks for the list again every 15 minutes, and tries an upload again an hour after one that failed.
+6. Check that the web app can list backups and cannot read one. In [a shell in the app](#a-shell-in-the-app), with the day of a backup that is there:
+
+   ```sh
+   token="$(printf 'x-identity-header: %s' "$IDENTITY_HEADER" | curl -s -H @- "$IDENTITY_ENDPOINT?resource=https://storage.azure.com/&api-version=2019-08-01" | node -p 'JSON.parse(require("fs").readFileSync(0)).access_token')"
+   ask() { printf 'Authorization: Bearer %s' "$token" | curl -s -o /dev/null -w '%{http_code}\n' -H @- -H 'x-ms-version: 2023-11-03' "$BACKUP_CONTAINER_URL$1"; }
+   ask '?restype=container&comp=list'
+   ask /2026-01-02.db
+   ```
+
+   The first must print `200` and the second `403`. Not yet run on the host: if the shell there lacks these settings, both print something else, and that proves nothing.
+
+7. Prove a restore, as below.
+
+The cost, at the prices for Central US on 2026-12-25 (https://prices.azure.com/api/retail/prices): $0.0184 a month for each GB kept, so 30 copies of a 10 MB database cost less than one cent a month, and $0.05 for 10,000 uploads or lists, so the server's requests cost about 2 cents a month.
+
+### Downloading a backup
+
+Only the owner can, and only while they have a role for it. Owning the storage account does not include reading what is in it. From Git Bash:
+
+1. Take the role. It can need some minutes to work. It is given on the resource group, because the lock on the storage account would keep it from being removed there.
+
+   ```sh
+   export MSYS_NO_PATHCONV=1
+   group="$(az group show -n didsheeat --query id -o tsv | tr -d '\r')"
+   me="$(az ad signed-in-user show --query id -o tsv | tr -d '\r')"
+   az role assignment create --role "Storage Blob Data Reader" --assignee-object-id "$me" --assignee-principal-type User --scope "$group"
+   ```
+
+2. List the backups, and choose one by the time it was created as well as by its name. The two should be of the same day. A file created on another day than its name says is no backup. When a day has two, such as `2026-01-02.db` and `2026-01-02-2.db`, download and [prove](#proving-a-restore) both, and compare their times, sizes and rows before choosing. After a suspected break-in, choose one created before it.
+
+   ```sh
+   account="$(az storage account list -g didsheeat --query "[?starts_with(name, 'didsheeat')].name | [0]" -o tsv | tr -d '\r')"
+   az storage blob list --auth-mode login --account-name "$account" --container-name database --query "[].{name:name, created:properties.creationTime, bytes:properties.contentLength}" -o table
+   ```
+
+3. Download it to a folder outside any repository. Restore there too.
+
+   ```sh
+   az storage blob download --auth-mode login --account-name "$account" --container-name database --name 2026-01-02.db --file <backup file>
+   ```
+
+4. Give the role back, at once. This works in a new window too. The last command lists who still has it, and must print nothing.
+
+   ```sh
+   export MSYS_NO_PATHCONV=1
+   group="$(az group show -n didsheeat --query id -o tsv | tr -d '\r')"
+   me="$(az ad signed-in-user show --query id -o tsv | tr -d '\r')"
+   az role assignment delete --role "Storage Blob Data Reader" --assignee "$me" --scope "$group"
+   az role assignment list --role "Storage Blob Data Reader" --scope "$group" --query "[].principalName" -o tsv
+   ```
+
+The file holds everybody's entries. Delete it when the restore is done.
+
+### Proving a restore
+
+Download the newest backup, and restore it to a new file on the PC, which touches nothing else. Use Node 22.18 or later:
+
+```sh
+npx tsx server/src/restore-backup.ts <backup file> <new file>
+```
+
+The new file belongs outside any repository, as the backup does.
+
+The command checks that the file is whole and that this server can run on it, empties the tables of sessions and mailed links in a copy, writes the copy to the given path, checks it again there and prints how many rows each table has. It ends with `RESTORED ... and checked.`, or with `NOT RESTORED:`, the reason and exit code 1. It prints no entry, name or address. Delete both files afterwards, and the empty one beside the new file with `.nothing-before-` in its name.
+
+### Restoring the live database
+
+**This loses every entry recorded since the backup, and brings back entries deleted since.** Ask the owner first. The same steps apply when the server does not start because the database file is damaged. They have not been run on the host yet.
+
+**The site stays closed from step 2 to step 8.** Do not open it before step 7 is done.
+
+Run the `az` commands in Git Bash at the repository's root, after `export MSYS_NO_PATHCONV=1`.
+
+1. Download the backup, and prove it as above.
+2. Close the site. The deploy service and the shell have rules of their own and stay open.
+
+   ```sh
+   az webapp config access-restriction add -g didsheeat -n didsheeat --rule-name closed-4 --action Deny --ip-address 0.0.0.0/0 --priority 1 --output none
+   az webapp config access-restriction add -g didsheeat -n didsheeat --rule-name closed-6 --action Deny --ip-address ::/0 --priority 2 --output none
+   curl -s -o /dev/null -w '%{http_code}\n' https://didsheeat.com/api/health
+   ```
+
+   Go on only when the last prints `403`. Note the time in UTC, as `date -u` prints it: step 5 may need it.
+
+3. Stop backups, then give the server an empty database elsewhere, so that it runs and has the live file closed. In this order, or the empty one could be saved as today's backup.
+
+   ```sh
+   az webapp config appsettings delete -g didsheeat -n didsheeat --setting-names BACKUP_CONTAINER_URL --output none
+   az webapp config appsettings set -g didsheeat -n didsheeat --output none --settings DATABASE_PATH=/home/data/restore/spare.db
+   ```
+
+4. Wait 5 minutes. Then send the backup to the host, outside the site's own files:
+
+   ```sh
+   az webapp deploy -g didsheeat -n didsheeat --type static --src-path <backup file> --target-path /home/data/restore/backup.db --restart false --clean false
+   ```
+
+5. In [a shell in the app](#a-shell-in-the-app), check that the server uses the spare: `ls /home/data/restore` must list `spare.db`. Then restore:
+
+   ```sh
+   cd /home/site/wwwroot
+   node server/src/restore-backup.js /home/data/restore/backup.db /home/data/didsheeat.db --replace
+   ```
+
+   It moves the old file aside as it is, even a damaged one, and prints its new path and the time after `The database from before the restore:`. The path ends in `.replaced-` and a number. Without an old file it prints `there was none`. A `WARNING` names a file to delete in step 9. If it says `NOT RESTORED`, nothing was changed, and the message says why. Every session has ended and no link that was mailed works any more, so everybody signs in again.
+
+   **If a `.replaced-` or `.nothing-before-` file from an earlier incident is in `/home/data`, move it to another folder first.** `ls -a /home/data` shows them, with the time in UTC in the name.
+
+   **If the command was cut off, its output was lost or another backup is to be restored, run it again.**
+
+   - First make sure that the earlier run has ended: `ps aux | grep '[r]estore-backup'` must print nothing. If the command then says that another restore has not ended, delete the file it names and run it again.
+   - To restore another backup after step 6, do step 3 again first and wait 5 minutes.
+   - If the site has been opened since, start again from step 2, with a new time.
+
+   When an earlier run has already replaced the live file, the command changes nothing and lists each kept file with its time. The one from before the restore is the oldest since the time noted in step 2. Name it, and the command goes on with it and prints its path again:
+
+   ```sh
+   node server/src/restore-backup.js /home/data/restore/backup.db /home/data/didsheeat.db --replace --keep /home/data/didsheeat.db.replaced-<number>
+   ```
+
+   What the earlier run had put in place then gets a name with `.set-aside-` and a number, and is not used again. If every kept file is older than step 2, move them to another folder and run the command without `--keep`. If there was no database before the restore, an empty file with `.nothing-before-` in its name says so, and no `--keep` is needed.
+
+6. Give the server the restored database. It then makes the changes that a backup from an older version lacks.
+
+   ```sh
+   az webapp config appsettings set -g didsheeat -n didsheeat --output none --settings DATABASE_PATH=/home/data/didsheeat.db
+   ```
+
+7. **End every password, then settle who belongs in each household.** Do this after every restore. Wait until the server has restarted. In the shell, first end every password and Google link, so that each caregiver chooses a new password by mail:
+
+   ```sh
+   node - /home/data/didsheeat.db <<'JS'
+   const { existsSync } = require('node:fs');
+   const { DatabaseSync } = require('node:sqlite');
+   const [, , live] = process.argv;
+   if (!existsSync(live)) throw new Error(`There is no file at ${live}.`);
+   new DatabaseSync(live).exec(`
+     BEGIN IMMEDIATE;
+     UPDATE caregivers SET password_hash = 'scrypt$32768$8$3$' ||
+       substr(hex(randomblob(16)), 1, 22) || '$' || substr(hex(randomblob(32)), 1, 43);
+     DELETE FROM google_identities;
+     COMMIT;
+   `);
+   console.log('PASSWORDS ENDED');
+   JS
+   ```
+
+   Go on only when it prints `PASSWORDS ENDED`. Then list every household with its caregivers. Each line has the caregiver's id, when they joined and their address. The app holds no names of caregivers.
+
+   ```sh
+   cd /home/site/wwwroot
+   node server/src/household-caregivers.js /home/data/didsheeat.db list
+   ```
+
+   The owner of the site goes through the whole list by hand, asking the households where needed. For a caregiver who should not be in a household, use the id from the list and one of these. They do what the app does, by the same code:
+
+   ```sh
+   node server/src/household-caregivers.js /home/data/didsheeat.db remove <id>
+   node server/src/household-caregivers.js /home/data/didsheeat.db delete-account <id>
+   node server/src/household-caregivers.js /home/data/didsheeat.db make-owner <id>
+   ```
+
+   - `remove` moves the caregiver into a household of their own. Their account stays.
+   - `delete-account` deletes the account. With the last caregiver of a household it deletes the household and everything in it.
+   - The owner of a household with others in it cannot be removed or deleted. First make another caregiver its owner with `make-owner`.
+   - `NOTHING WAS CHANGED` is followed by the reason.
+
+   List them again at the end, and do step 8 only when the list is right. The kept file is not needed for this step. It is kept only as a record until step 9.
+
+8. Open the site, and turn backups on again once it answers. `--action Deny` is needed: without it the command looks for a rule that allows.
+
+   ```sh
+   az webapp config access-restriction remove -g didsheeat -n didsheeat --rule-name closed-4 --action Deny --output none
+   az webapp config access-restriction remove -g didsheeat -n didsheeat --rule-name closed-6 --action Deny --output none
+   for _ in $(seq 30); do
+     status="$(curl -s -o /dev/null --max-time 20 -w '%{http_code}' https://didsheeat.com/api/health)"
+     if [ "$status" = 200 ]; then break; fi
+     sleep 10
+   done
+   if [ "$status" = 200 ]; then
+     echo 'THE SITE IS OPEN' && bash scripts/set-up-backups.sh
+   else
+     echo "THE SITE IS STILL CLOSED: it answers $status. Backups were not turned on." >&2
+   fi
+   ```
+
+   If it stays closed, apply `azure/origin-access.json` as under [The app and Cloudflare](#the-app-and-cloudflare), which replaces the whole list of rules, and run the commands again from `for` on. Then check that the direct address still answers 403, and sign in.
+
+9. Delete every copy that is no longer needed. Each holds everybody's entries until somebody deletes it.
+
+   - On the host: `/home/data/restore`, and any `/home/data/didsheeat.db.restoring-<number>`, which a restore that was cut off leaves, `/home/data/didsheeat.db.nothing-before-<number>` and `/home/data/didsheeat.db.restore-lock`, which are empty.
+   - On the host, once it is certain that it is not needed: `/home/data/didsheeat.db.replaced-<number>` and `/home/data/didsheeat.db.set-aside-<number>`, any file with such a name that ends in `-journal`, `-wal` or `-shm`, and every file that was moved to another folder in step 5.
+   - On the PC: the backup that was downloaded, and the file it was proved with.
+
 ## Not in place yet
 
 - The first deploy. Until then the site shows Azure's default page.
 - `scripts/deploy.sh` has only been run with `--dry-run` and against stand-ins: the real upload and the steps after it are untested.
 - The server reading `SQLITE_JOURNAL`: #21.
 - Node 24 LTS (#20). The web app runs `NODE|22-lts` until that lands.
-- Database backups: #11.
+- Database backups: built, but [not set up](#setting-them-up), and no real backup or restore has been run (#11).
 - Real email: #12, and its key on the host: #17.

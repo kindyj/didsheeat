@@ -9,11 +9,13 @@ test('every setting has a default', () => {
     port: 3000,
     data_dir: 'data',
     database_path: 'data/didsheeat.db',
+    web_dir: 'client/dist',
     public_url: 'http://127.0.0.1:3000',
     visitor_header: undefined,
     resend_api_key: undefined,
     mail_from: 'Did She Eat <no-reply@mail.didsheeat.com>',
     google: undefined,
+    backup_container: undefined,
   });
 });
 
@@ -114,6 +116,41 @@ for (const secret of ['', 'too-short', 'two words that are long enough', GOOGLE.
       () => parseSettings({ ...GOOGLE, GOOGLE_CLIENT_SECRET: secret }),
       ({ message }: Error) =>
         message.includes('GOOGLE_CLIENT_SECRET must be') && (!secret || !message.includes(secret)),
+    );
+  });
+}
+
+const CONTAINER_URL = 'https://examplebackups.blob.core.windows.net/database';
+
+test('backups are kept once their container is named, as the identity Azure gives the app', () => {
+  const identity = {
+    IDENTITY_ENDPOINT: 'http://127.0.0.1:1/token',
+    IDENTITY_HEADER: 'not-a-secret',
+  };
+  assert.equal(parseSettings(identity).backup_container, undefined);
+  assert.deepEqual(
+    parseSettings({ ...identity, BACKUP_CONTAINER_URL: CONTAINER_URL }).backup_container,
+    {
+      container_url: CONTAINER_URL,
+      identity_endpoint: identity.IDENTITY_ENDPOINT,
+      identity_header: identity.IDENTITY_HEADER,
+    },
+  );
+});
+
+for (const container_url of [
+  '',
+  'http://examplebackups.blob.core.windows.net/database',
+  'https://examplebackups.blob.core.windows.net',
+  `${CONTAINER_URL}/`,
+  `${CONTAINER_URL}?sig=not-a-signature`,
+  'https://examplebackups.blob.core.windows.net.example.com/database',
+  'https://example.com/examplebackups.blob.core.windows.net/database',
+]) {
+  test(`refuses "${container_url}" as the backup container, naming the setting`, () => {
+    assert.throws(
+      () => parseSettings({ BACKUP_CONTAINER_URL: container_url }),
+      /BACKUP_CONTAINER_URL must be/,
     );
   });
 }

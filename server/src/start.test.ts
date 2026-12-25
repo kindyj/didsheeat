@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { newTestFolder } from './testing/test-folder.ts';
 
 const API_KEY = 're_not_a_key';
 
 test('the server does not start with a mail key and no usable sender', async (t) => {
-  const DATA_DIR = await mkdtemp(join(tmpdir(), 'didsheeat-start-'));
+  const DATA_DIR = await newTestFolder();
   t.after(() => rm(DATA_DIR, { recursive: true }));
 
   const { status, stdout, stderr } = spawnSync(

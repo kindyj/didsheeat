@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { noContent, recordedServer, refusal } from '../testing/index.ts';
 import { createApi } from './request.ts';
 
-const REPLY = { status: 'ok', checked_at: '2026-01-02T03:04:05.000Z' };
+const REPLY = { status: 'ok', checked_at: '2026-01-02T03:04:05.000Z', is_backup_recent: true };
 const ACCEPTING = { token: 'link-1', is_household_deletion_confirmed: false };
 
 function apiAnswering(...replies: (Response | Error)[]) {

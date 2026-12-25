@@ -2,7 +2,9 @@ import { join, resolve } from 'node:path';
 
 import { afterAnswer } from './after-answer.ts';
 import { createApp } from './app.ts';
+import { startBackups } from './backups/index.ts';
 import { migrate } from './migrations.ts';
+import { azureBlobStorage } from './ports/azure-blob-storage.ts';
 import { chooseMail } from './ports/choose-mail.ts';
 import { googleHttp } from './ports/google-http.ts';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
@@ -15,7 +17,17 @@ const SHUTDOWN_LIMIT_MS = 4000;
 
 const repository_root = join(import.meta.dirname, '..', '..');
 const settings = parseSettings(process.env);
-const { host, port, data_dir, database_path, public_url, visitor_header, google } = settings;
+const {
+  host,
+  port,
+  data_dir,
+  database_path,
+  web_dir,
+  public_url,
+  visitor_header,
+  google,
+  backup_container,
+} = settings;
 
 const database = openSqliteDatabase(resolve(repository_root, database_path));
 migrate(database);
@@ -26,14 +38,25 @@ const { mail, description } = chooseMail({
 });
 console.log(description);
 
+const backups = startBackups({
+  database,
+  clock: systemClock,
+  storage:
+    backup_container &&
+    azureBlobStorage({ ...backup_container, clock: systemClock, log_error: console.error }),
+  log_error: console.error,
+});
+console.log(backups.description);
+
 const after_answer = afterAnswer(console.error);
 const app = createApp({
   ports: { database, clock: systemClock, mail, google: google && googleHttp(google) },
-  web_dir: join(repository_root, 'client', 'dist'),
+  web_dir: resolve(repository_root, web_dir),
   public_url,
   visitor_header,
   log_error: console.error,
   after_answer,
+  isBackupRecent: backups.isRecent,
 });
 
 const server = app.listen(port, host, (error) => {
@@ -44,6 +67,7 @@ shutDownWhenTold({
   server,
   database,
   after_answer,
+  backups,
   log_error: console.error,
   onStop: (stop) => process.on('SIGTERM', stop),
   exit: (code) => process.exit(code),

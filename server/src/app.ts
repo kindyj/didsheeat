@@ -26,6 +26,8 @@ interface AppOptions {
   log_error: (error: unknown) => void;
   /** Given to the shutdown too, which waits for it. */
   after_answer: AfterAnswer;
+  /** Whether a backup of the database is known to have succeeded within two days. */
+  isBackupRecent: () => boolean;
 }
 
 export function createApp({
@@ -35,6 +37,7 @@ export function createApp({
   visitor_header,
   log_error,
   after_answer,
+  isBackupRecent,
 }: AppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -46,7 +49,7 @@ export function createApp({
     next();
   });
   app.use('/api', express.json());
-  app.use('/api', healthRoutes(ports));
+  app.use('/api', healthRoutes({ ...ports, isBackupRecent }));
   app.use('/api', authRoutes({ ...ports, public_url, countAttempt, log_error, after_answer }));
   app.use('/api', householdRoutes({ ...ports, public_url, countAttempt }));
   app.use('/api', babyRoutes(ports));
