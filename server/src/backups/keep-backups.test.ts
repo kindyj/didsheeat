@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -9,6 +9,7 @@ import { test, type TestContext } from 'node:test';
 import type { Database } from '../ports/index.ts';
 import { openSqliteDatabase } from '../ports/sqlite-database.ts';
 import { everythingIn, serverWithEntries } from '../testing/backups.ts';
+import { leftInTemporaryFolder } from '../testing/test-folder.ts';
 import { startBackups } from './index.ts';
 import { backupKeeper } from './keep-backups.ts';
 
@@ -128,6 +129,8 @@ for (const { name, size_bytes, age_ms = 0 } of [
   { name: TODAY, size_bytes: 0 },
   { name: TODAY, size_bytes: 511 },
   { name: TODAY, size_bytes: 4096, age_ms: -60_000 },
+  { name: TODAY, size_bytes: 4096, age_ms: 24 * HOUR_MS },
+  { name: '2026-01-01.db', size_bytes: 4096 },
 ]) {
   test(`${name} of ${size_bytes} bytes, ${age_ms} ms old, is no backup, and one is taken beside it`, async (t) => {
     const { keeper, storage, blobs, clock, newErrors } = await keeperWithEntries(t);
@@ -154,11 +157,10 @@ for (const { name, size_bytes, age_ms = 0 } of [
 
 test('the newest backup is the one that counts, wherever it is in the list', async (t) => {
   const { storage, start, clock } = await keeperWithEntries(t);
-  const saved = [1, 60].map((hours) => ({
-    name: `2025-12-${hours === 1 ? 31 : 30}.db`,
-    saved_at: new Date(clock.now().getTime() - hours * HOUR_MS),
-    size_bytes: 4096,
-  }));
+  const saved = [10, 60].map((hours) => {
+    const saved_at = new Date(clock.now().getTime() - hours * HOUR_MS);
+    return { name: `${saved_at.toISOString().slice(0, 10)}.db`, saved_at, size_bytes: 4096 };
+  });
   storage.upload = () => Promise.reject(new Error('no room'));
   for (const list of [saved, saved.toReversed()]) {
     storage.list = () => Promise.resolve(list);
@@ -197,7 +199,7 @@ const SPOILED: { name: string; spoil: (copy: Database) => void; reason: RegExp }
   {
     name: 'holds nothing',
     spoil: (copy) => dropEverything(copy),
-    reason: /does not have the tables of this server/,
+    reason: /does not have the schema of this server/,
   },
   {
     name: 'breaks a rule of its own schema',
@@ -238,9 +240,6 @@ function dropEverything(database: Database) {
   for (const { name } of tables) database.exec(`DROP TABLE ${String(name)}`);
 }
 
-const ownFolders = async () =>
-  (await readdir(tmpdir())).filter((name) => name.startsWith(`didsheeat-backup-${process.pid}-`));
-
 for (const moment of ['copyTo', 'upload'] as const) {
   test(`told to stop during ${moment}, it leaves nothing behind and logs nothing`, async (t) => {
     const { keeper, database, storage, blobs, newErrors } = await keeperWithEntries(t);
@@ -255,10 +254,10 @@ for (const moment of ['copyTo', 'upload'] as const) {
 
     void keeper.check();
     await reached.promise;
-    assert.equal((await ownFolders()).length, 1);
+    assert.equal(leftInTemporaryFolder().length, 1);
     await keeper.stop();
 
-    assert.deepEqual(await ownFolders(), []);
+    assert.deepEqual(leftInTemporaryFolder(), []);
     assert.deepEqual(blobs.names(), []);
     assert.deepEqual(newErrors(), []);
     await keeper.check();
@@ -278,26 +277,43 @@ test('told to stop while the copy is checked, it leaves nothing behind', async (
   await copied.promise;
   await new Promise(setImmediate);
   await keeper.stop();
-  assert.deepEqual(await ownFolders(), []);
+  assert.deepEqual(leftInTemporaryFolder(), []);
   assert.deepEqual(blobs.names(), []);
   assert.deepEqual(newErrors(), []);
 });
 
-test('what a server that was cut off left behind is deleted at the next start', async (t) => {
+test('what was cut off left behind is deleted at the next start, and nothing else', async (t) => {
   const { database, clock } = await keeperWithEntries(t);
   const ended = spawnSync(process.execPath, ['--version']).pid;
-  const names = [process.pid, ended, process.ppid].map((id) => `didsheeat-backup-${id}-test00`);
-  const paths = names.map((name) => join(tmpdir(), name));
+  const deleted = [
+    `didsheeat-backup-${process.pid}-test00`,
+    `didsheeat-backup-${ended}-test00`,
+    `didsheeat-restore-${ended}-test00`,
+  ];
+  const kept = [
+    // A process that is running.
+    `didsheeat-backup-${process.ppid}-test00`,
+    `didsheeat-backup-${ended}-test000`,
+    `didsheeat-backup-${ended}-test00.db`,
+    `my-didsheeat-backup-${ended}-test00`,
+  ];
+  const kept_file = join(tmpdir(), `didsheeat-backup-${ended}-file00`);
+  const pathOf = (name: string) => join(tmpdir(), name);
+  const paths = [...[...deleted, ...kept].map(pathOf), kept_file];
   t.after(() => Promise.all(paths.map((path) => rm(path, { recursive: true, force: true }))));
-  for (const path of paths) await mkdir(path);
+  for (const name of [...deleted, ...kept]) await mkdir(pathOf(name));
+  await writeFile(kept_file, '');
 
   startBackups({
     ...{ database, clock, storage: undefined },
     log_error: (error) => assert.fail(String(error)),
   });
 
-  // The last belongs to a process that is running.
-  assert.deepEqual(paths.map(existsSync), [false, false, true]);
+  assert.deepEqual(deleted.map(pathOf).filter(existsSync), []);
+  assert.deepEqual(
+    [...kept.map(pathOf), kept_file].filter((path) => !existsSync(path)),
+    [],
+  );
 });
 
 test('taking a backup leaves the database as it was', async (t) => {

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 
@@ -15,10 +14,11 @@ import { addCaregiver } from './caregivers.ts';
 import { addBaby, bottleFeeding, weighIn, wetDiaper } from './entries.ts';
 import { interruptibleDatabase } from './interruptible-database.ts';
 import { startTestServer, TEST_NOW } from './test-server.ts';
+import { newTestFolder } from './test-folder.ts';
 
 /** A database file in use by a server, with a baby's entries in it, and a place to keep backups. */
 export async function serverWithEntries(t: TestContext) {
-  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-backups-'));
+  const folder = await newTestFolder();
   const database_path = join(folder, 'live.db');
   const database = interruptibleDatabase(openSqliteDatabase(database_path));
   migrate(database);

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { inspect } from 'node:util';
@@ -9,6 +8,7 @@ import { blobStorageInMemory, TEST_CONTAINER } from '../testing/blob-storage.ts'
 import { azureBlobStorage } from './azure-blob-storage.ts';
 import { fixedClock } from './fixed-clock.ts';
 import type { SendRequest } from './send-request.ts';
+import { newTestFolder } from '../testing/test-folder.ts';
 
 const NOW = '2026-01-02T03:04:05.000Z';
 const clock = fixedClock(NOW);
@@ -16,7 +16,7 @@ const connect = (sendRequest: SendRequest, change = {}) =>
   azureBlobStorage({ ...TEST_CONTAINER, clock, sendRequest, ...change });
 
 async function scratchFile(t: TestContext, contents: string) {
-  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-blob-'));
+  const folder = await newTestFolder();
   t.after(() => rm(folder, { recursive: true, maxRetries: 5 }));
   const path = join(folder, 'upload');
   await writeFile(path, contents);
@@ -46,6 +46,27 @@ test('a list that comes in several pages is read to its end', async () => {
     backups.map(({ name }) => name),
     names,
   );
+});
+
+test('a blob in the list that cannot be read is left out, and the others are not', async () => {
+  const time = '<Creation-Time>Fri, 02 Jan 2026 03:04:05 GMT</Creation-Time>';
+  const size = '<Content-Length>9</Content-Length>';
+  const blobs = [
+    `<Name>no-size</Name>${time}`,
+    `<Name>no-time</Name>${size}`,
+    `<Name>bad-time</Name><Creation-Time>soon</Creation-Time>${size}`,
+    `<Name></Name>${time}${size}`,
+    `<Name>one.db</Name>${time}${size}`,
+  ].map((blob) => `<Blob>${blob}</Blob>`);
+  const storage = connect(
+    storageAnswers(
+      () =>
+        new Response(`<EnumerationResults><Blobs>${blobs.join('')}</Blobs></EnumerationResults>`),
+    ),
+  );
+  assert.deepEqual(await storage.list(), [
+    { name: 'one.db', saved_at: new Date(NOW), size_bytes: 9 },
+  ]);
 });
 
 test('a backup is never uploaded over another', async (t) => {
@@ -145,27 +166,6 @@ const FAILURES: { name: string; answer: SendRequest; reason: string }[] = [
   {
     name: 'a list that is cut off',
     answer: storageAnswers(() => new Response(`<EnumerationResults><Blobs>${LEAK}`)),
-    reason: 'its list could not be read',
-  },
-  {
-    name: 'a backup without a size',
-    answer: storageAnswers(
-      () =>
-        new Response(
-          `<EnumerationResults><Blobs><Blob><Name>${LEAK}</Name><Creation-Time>${NOW}` +
-            '</Creation-Time></Blob></Blobs></EnumerationResults>',
-        ),
-    ),
-    reason: 'its list could not be read',
-  },
-  {
-    name: 'a backup without a time',
-    answer: storageAnswers(
-      () =>
-        new Response(
-          `<EnumerationResults><Blobs><Blob><Name>${LEAK}</Name><Content-Length>9</Content-Length></Blob></Blobs></EnumerationResults>`,
-        ),
-    ),
     reason: 'its list could not be read',
   },
 ];

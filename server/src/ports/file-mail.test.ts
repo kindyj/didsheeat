@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { fileMail } from './file-mail.ts';
 import { fixedClock } from './fixed-clock.ts';
+import { newTestFolder } from '../testing/test-folder.ts';
 
 test('writes each message as its own file, creating the folder', async (t) => {
-  const parent = await mkdtemp(join(tmpdir(), 'didsheeat-mail-'));
+  const parent = await newTestFolder();
   t.after(() => rm(parent, { recursive: true }));
   const folder = join(parent, 'outbox-mail');
   const mail = fileMail(folder, fixedClock('2026-01-02T03:04:05.000Z'));

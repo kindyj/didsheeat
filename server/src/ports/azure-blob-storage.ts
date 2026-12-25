@@ -125,17 +125,20 @@ export function azureBlobStorage({
   };
 }
 
-/** Reads one page of the XML that lists blobs. The list goes on when there is a next marker. */
+/**
+ * Reads one page of the XML that lists blobs. The list goes on when there is a next marker. A blob
+ * without a name, a time or a size that can be read is left out: it is none of the server's.
+ */
 function readPage(xml: string): { backups: SavedBackup[]; next_marker: string | undefined } {
   if (!xml.includes('</EnumerationResults>')) throw failure('its list could not be read');
-  const backups = [...xml.matchAll(/<Blob>(.*?)<\/Blob>/gs)].map(([, blob = '']) => {
+  const backups = [...xml.matchAll(/<Blob>(.*?)<\/Blob>/gs)].flatMap(([, blob = '']) => {
     const name = /<Name>([^<]+)<\/Name>/.exec(blob)?.[1];
     const saved_at = new Date(/<Creation-Time>([^<]+)<\/Creation-Time>/.exec(blob)?.[1] ?? '');
-    const size_bytes = Number(/<Content-Length>(\d+)<\/Content-Length>/.exec(blob)?.[1] ?? NaN);
-    if (name === undefined || Number.isNaN(saved_at.getTime()) || Number.isNaN(size_bytes)) {
-      throw failure('its list could not be read');
+    const size_bytes = /<Content-Length>(\d+)<\/Content-Length>/.exec(blob)?.[1];
+    if (name === undefined || size_bytes === undefined || Number.isNaN(saved_at.getTime())) {
+      return [];
     }
-    return { name, saved_at, size_bytes };
+    return [{ name, saved_at, size_bytes: Number(size_bytes) }];
   });
   const next_marker = /<NextMarker>([^<]+)<\/NextMarker>/.exec(xml)?.[1];
   return { backups, next_marker: next_marker?.replaceAll('&amp;', '&') };

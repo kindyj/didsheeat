@@ -18,11 +18,14 @@ function documentedScript(last_line: string): string {
   return script ?? assert.fail(`docs/hosting.md has no script that prints ${last_line}`);
 }
 
-function runScript(last_line: string, ...paths: string[]) {
-  const { stdout, stderr, status } = spawnSync(process.execPath, ['-', ...paths], {
+const start = (last_line: string, ...paths: string[]) =>
+  spawnSync(process.execPath, ['-', ...paths], {
     input: documentedScript(last_line),
     encoding: 'utf8',
   });
+
+function runScript(last_line: string, ...paths: string[]) {
+  const { stdout, stderr, status } = start(last_line, ...paths);
   assert.equal(status, 0, stderr);
   assert.match(stdout, new RegExp(last_line));
 }
@@ -54,7 +57,7 @@ async function restoredAndKept(t: TestContext) {
     INSERT INTO google_identities VALUES ('google-2', 'joined');
     DELETE FROM feedings;
   `);
-  const kept_path = join(folder, 'kept.db');
+  const kept_path = join(folder, 'live.db.replaced-1');
   await database.copyTo(kept_path);
   return { restored_path, kept_path };
 }
@@ -73,6 +76,27 @@ test('the accounts are as they were before the restore, and the entries as in th
   assert.deepEqual(google_identities, kept.google_identities);
   assert.equal(others.feedings?.length, 1);
   for (const [name, rows] of Object.entries(others)) assert.deepEqual(rows, restored[name], name);
+});
+
+test('given the files the wrong way round, or only one, it changes nothing', async (t) => {
+  const { restored_path, kept_path } = await restoredAndKept(t);
+  const before = [restored_path, kept_path].map(everythingInFile);
+  for (const paths of [
+    [kept_path, restored_path],
+    [restored_path, restored_path],
+    [kept_path, kept_path],
+    [restored_path],
+  ]) {
+    const { status, stdout, stderr } = start('ACCOUNTS PUT RIGHT', ...paths);
+    assert.equal(status, 1);
+    assert.equal(stdout, '');
+    assert.match(stderr, /Give the live file first/);
+  }
+  assert.deepEqual([restored_path, kept_path].map(everythingInFile), before);
+});
+
+test('the old file is attached so that it cannot be written to', () => {
+  assert.match(documentedScript('ACCOUNTS PUT RIGHT'), /ATTACH \? AS kept'\)\.run\(.+\?mode=ro`\)/);
 });
 
 test('without the old file, every password and Google link is ended', async (t) => {

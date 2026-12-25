@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 
 import { openSqliteDatabase } from './sqlite-database.ts';
+import { newTestFolder } from '../testing/test-folder.ts';
 
 function databaseWithNumbers() {
   const database = openSqliteDatabase(':memory:');
@@ -33,7 +33,7 @@ async function holdWriteLock(t: TestContext, path: string) {
 }
 
 test('a write waits for another connection to let go of its lock', async (t) => {
-  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-lock-'));
+  const folder = await newTestFolder();
   const path = join(folder, 'locked.db');
   const database = openSqliteDatabase(path);
   const impatient = openSqliteDatabase(path);
@@ -96,7 +96,7 @@ test('a transaction refuses work that returns a promise, and keeps nothing', () 
 
 /** A database file with 2,000 rows, more than is copied in one step. */
 async function databaseFile(t: TestContext) {
-  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-copy-'));
+  const folder = await newTestFolder();
   const source_path = join(folder, 'source.db');
   const database = openSqliteDatabase(source_path);
   const copy_path = join(folder, 'copy.db');

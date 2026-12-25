@@ -20,14 +20,10 @@ interface SchemaTables {
 }
 
 /**
- * Throws unless this server can run on the database: whole, and with exactly the tables and indexes
- * that its migrations make. Returns the names of those tables, taken from the migrations.
+ * Throws unless this server can run on the database: whole, and with exactly the schema that its
+ * migrations make. Returns the names of the tables, taken from the migrations.
  */
 export function checkUsable(database: Database, known: KnownSchema): SchemaTables {
-  // Reads every page of the file.
-  const { integrity_check } = integrityRowSchema.parse(database.get('PRAGMA integrity_check'));
-  if (integrity_check !== 'ok') throw new Error('The database file is damaged.');
-
   const newest_version = known.migrations.length;
   const { user_version } = versionRowSchema.parse(database.get('PRAGMA user_version'));
   if (user_version < 1) throw new Error('The file is not a database of this server.');
@@ -41,9 +37,13 @@ export function checkUsable(database: Database, known: KnownSchema): SchemaTable
   const example = known.openDatabase(':memory:');
   try {
     migrate(example, known.migrations.slice(0, user_version));
-    if (schemaNames(database).join('\n') !== schemaNames(example).join('\n')) {
-      throw new Error('The database does not have the tables of this server.');
+    // First, so that nothing a different schema defines is run.
+    if (schemaOf(database).join('\n') !== schemaOf(example).join('\n')) {
+      throw new Error('The database does not have the schema of this server.');
     }
+    // Reads every page of the file.
+    const { integrity_check } = integrityRowSchema.parse(database.get('PRAGMA integrity_check'));
+    if (integrity_check !== 'ok') throw new Error('The database file is damaged.');
     if (database.get('PRAGMA foreign_key_check')) {
       throw new Error('The database has rows that refer to nothing.');
     }
@@ -68,11 +68,12 @@ export function quoted(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
-/** Every table, index, trigger and view, but those SQLite makes for itself. */
-function schemaNames(database: Database): string[] {
+/** Every row that defines something, as SQLite keeps it, those it makes for itself included. */
+function schemaOf(database: Database): string[] {
   return database
-    .all("SELECT type, name FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY type, name")
-    .map(({ type, name }) => JSON.stringify([type, name]));
+    .all('SELECT type, name, tbl_name, sql FROM sqlite_schema')
+    .map(({ type, name, tbl_name, sql }) => JSON.stringify([type, name, tbl_name, sql]))
+    .toSorted();
 }
 
 /** The tables, or only those with this column. */

@@ -181,7 +181,7 @@ Only the owner can, and only while they have a role for it. Owning the storage a
    az role assignment create --role "Storage Blob Data Reader" --assignee-object-id "$me" --assignee-principal-type User --scope "$group"
    ```
 
-2. List the backups, and choose one by the time it was created as well as by its name. The two should be of the same day. When a day has two, take the one with a number, such as `2026-01-02-2.db`: the other is no backup.
+2. List the backups, and choose one by the time it was created as well as by its name. The two should be of the same day. A file created on another day than its name says is no backup. When a day has two, such as `2026-01-02.db` and `2026-01-02-2.db`, download and [prove](#proving-a-restore) both, and compare their times, sizes and rows before choosing. After a suspected break-in, choose one created before it.
 
    ```sh
    account="$(az storage account list -g didsheeat --query "[?starts_with(name, 'didsheeat')].name | [0]" -o tsv | tr -d '\r')"
@@ -257,7 +257,7 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    node server/src/restore-backup.js /home/data/restore/backup.db /home/data/didsheeat.db --replace
    ```
 
-   It moves the old file aside as it is, even a damaged one, and prints its new path, which ends in `.replaced-` and a number. If it says `NOT RESTORED`, the live file is as it was, and the message names the file that is at fault. Every session has ended and no link that was mailed works any more, so everybody signs in again.
+   It moves the old file aside as it is, even a damaged one, and prints its new path, which ends in `.replaced-` and a number. If it says `NOT RESTORED`, the live file is as it was, and the message names the file that is at fault. If the command was cut off, run it again. Every session has ended and no link that was mailed works any more, so everybody signs in again.
 
 6. Give the server the restored database. It then makes the changes that a backup from an older version lacks.
 
@@ -270,8 +270,13 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    ```sh
    node - /home/data/didsheeat.db /home/data/didsheeat.db.replaced-<number> <<'JS'
    const { DatabaseSync } = require('node:sqlite');
-   const database = new DatabaseSync(process.argv[2]);
-   database.prepare('ATTACH ? AS kept').run(process.argv[3]);
+   const { pathToFileURL } = require('node:url');
+   const [, , live, kept] = process.argv;
+   if (live.includes('.replaced-') || !kept?.includes('.replaced-')) {
+     throw new Error('Give the live file first, then the one with .replaced- in its name.');
+   }
+   const database = new DatabaseSync(live);
+   database.prepare('ATTACH ? AS kept').run(`${pathToFileURL(kept)}?mode=ro`);
    database.exec(`
      BEGIN IMMEDIATE;
      INSERT INTO households SELECT * FROM kept.households
@@ -299,7 +304,7 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    JS
    ```
 
-   Every household, caregiver, password and linked Google account is then as it was just before the restore, and only the entries are of the backup's day. Without the last line, nothing was changed.
+   It changes the live file only. Every household, caregiver, password and linked Google account is then as it was just before the restore, and only the entries are of the backup's day. Unless it ends with `ACCOUNTS PUT RIGHT`, nothing was changed.
 
    **If the old file cannot be read,** nothing says who was removed, which account was deleted or which password was changed. End every password and Google link, so that each caregiver chooses a new password by mail:
 
@@ -317,19 +322,32 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    JS
    ```
 
-   A caregiver who was removed since the backup can still choose one and be back in the household. The owner decides what to do about that before step 8.
+   Before step 8, the owner goes through the caregivers of each household and settles who belongs in it.
 
-8. Open the site, and turn backups on again:
+8. Open the site, and turn backups on again once it answers. `--action Deny` is needed: without it the command looks for a rule that allows.
 
    ```sh
-   az webapp config access-restriction remove -g didsheeat -n didsheeat --rule-name closed-4 --output none
-   az webapp config access-restriction remove -g didsheeat -n didsheeat --rule-name closed-6 --output none
-   bash scripts/set-up-backups.sh
+   az webapp config access-restriction remove -g didsheeat -n didsheeat --rule-name closed-4 --action Deny --output none
+   az webapp config access-restriction remove -g didsheeat -n didsheeat --rule-name closed-6 --action Deny --output none
+   for _ in $(seq 30); do
+     status="$(curl -s -o /dev/null --max-time 20 -w '%{http_code}' https://didsheeat.com/api/health)"
+     if [ "$status" = 200 ]; then break; fi
+     sleep 10
+   done
+   if [ "$status" = 200 ]; then
+     echo 'THE SITE IS OPEN' && bash scripts/set-up-backups.sh
+   else
+     echo "THE SITE IS STILL CLOSED: it answers $status. Backups were not turned on." >&2
+   fi
    ```
 
-   Check https://didsheeat.com/api/health, that the direct address still answers 403 (see [The app and Cloudflare](#the-app-and-cloudflare)), and sign in.
+   If it stays closed, apply `azure/origin-access.json` as under [The app and Cloudflare](#the-app-and-cloudflare), which replaces the whole list of rules, and run the commands again from `for` on. Then check that the direct address still answers 403, and sign in.
 
-9. Delete `/home/data/restore`. **The `.replaced-` file holds everybody's entries until somebody deletes it:** do so, and with it any file of the same name that ends in `-journal`, once it is certain that it is not needed.
+9. Delete every copy that is no longer needed. Each holds everybody's entries until somebody deletes it.
+
+   - On the host: `/home/data/restore`, and any `/home/data/didsheeat.db.restoring-<number>`, which a restore that was cut off leaves.
+   - On the host, once it is certain that it is not needed: `/home/data/didsheeat.db.replaced-<number>`, and any file with that name that ends in `-journal`.
+   - On the PC: the backup that was downloaded, and the file it was proved with.
 
 ## Not in place yet
 

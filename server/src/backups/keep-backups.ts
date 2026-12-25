@@ -33,9 +33,11 @@ export function backupKeeper({ database, clock, storage, log_error }: KeeperOpti
   const isRecent = () =>
     last_backup_at_ms !== undefined && clock.now().getTime() - last_backup_at_ms <= RECENT_MS;
 
-  /** Whether it can be a backup of this server: by its name, its size and a time that has been. */
+  /** Whether it can be a backup of this server: by its size, and saved on the day in its name. */
   const counts = ({ name, saved_at, size_bytes }: SavedBackup) =>
-    BACKUP_NAME.test(name) && size_bytes >= SMALLEST_DATABASE_BYTES && saved_at <= clock.now();
+    dayOf(name) === dayAt(saved_at) &&
+    size_bytes >= SMALLEST_DATABASE_BYTES &&
+    saved_at <= clock.now();
 
   async function listSaved(): Promise<SavedBackup[]> {
     try {
@@ -51,9 +53,9 @@ export function backupKeeper({ database, clock, storage, log_error }: KeeperOpti
 
   async function keepTodaysBackup() {
     const now_ms = clock.now().getTime();
-    const today = new Date(now_ms).toISOString().slice(0, 10);
+    const today = dayAt(new Date(now_ms));
     const saved = await listSaved();
-    if (saved.some((backup) => counts(backup) && dayOf(backup) === today)) return;
+    if (saved.some((backup) => counts(backup) && dayOf(backup.name) === today)) return;
     if (last_failure_at_ms !== undefined && now_ms - last_failure_at_ms < TRY_AGAIN_MS) return;
     try {
       await takeBackup(freeName(today, saved), { database, storage, signal });
@@ -93,7 +95,12 @@ export function backupKeeper({ database, clock, storage, log_error }: KeeperOpti
   };
 }
 
-function dayOf({ name }: SavedBackup): string | undefined {
+/** The UTC day, such as `2026-01-02`. */
+function dayAt(time: Date): string {
+  return time.toISOString().slice(0, 10);
+}
+
+function dayOf(name: string): string | undefined {
   return BACKUP_NAME.exec(name)?.[1];
 }
 

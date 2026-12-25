@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { parseSettings } from '../settings.ts';
 import { chooseMail } from './choose-mail.ts';
 import { fixedClock } from './fixed-clock.ts';
+import { newTestFolder } from '../testing/test-folder.ts';
 
 const MESSAGE = { to: 'ada@example.com', subject: 'Hello', text: 'Hello\n' };
 
@@ -16,7 +16,7 @@ for (const { environment, requests, files } of [
 ]) {
   const mailer = requests ? 'Resend' : 'files';
   test(`mail goes to ${mailer} ${requests ? 'with' : 'without'} a key`, async (t) => {
-    const parent = await mkdtemp(join(tmpdir(), 'didsheeat-mail-'));
+    const parent = await newTestFolder();
     t.after(() => rm(parent, { recursive: true }));
     const urls: string[] = [];
     const { mail, description } = chooseMail({

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { mkdir, rename, rm } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { mkdir, readdir, rename, rm } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 
 import type { Clock, Database } from '../ports/index.ts';
 import { checkUsable, countRows, type KnownSchema, quoted } from './check-database.ts';
@@ -61,16 +61,23 @@ export function restoreBackup({
         // A session or link that has ended since the backup would otherwise work again.
         const { token_tables } = checkUsable(prepared, known);
         for (const name of token_tables) prepared.run(`DELETE FROM ${quoted(name)}`);
-        prepared.exec('VACUUM');
+        // The host's disk cannot carry a write-ahead log, and a backup may ask for one.
+        prepared.exec('PRAGMA journal_mode = DELETE; VACUUM;');
         await prepared.copyTo(new_path);
       });
       const checked = await withDatabase('The restored database', new_path, async (restored) => {
         const { tables, token_tables } = checkUsable(restored, known);
-        return { row_counts: countRows(restored, tables), emptied_tables: token_tables };
+        const row_counts = countRows(restored, tables);
+        const filled = token_tables.filter((name) => row_counts[name] !== 0);
+        if (filled.length > 0) throw new Error(`There are still rows in ${filled.join(', ')}.`);
+        if (restored.get('PRAGMA journal_mode')?.journal_mode !== 'delete') {
+          throw new Error('It does not use a rollback journal.');
+        }
+        return { row_counts, emptied_tables: token_tables };
       });
-      const replaced_path = `${database_path}.replaced-${stamp}`;
+      const replaced_path = await whereToKeep(database_path, stamp);
       await swapIn(new_path, { database_path, replaced_path, old_files });
-      return { ...checked, replaced_path: old_files.length > 0 ? replaced_path : undefined };
+      return { ...checked, replaced_path: existsSync(replaced_path) ? replaced_path : undefined };
     } finally {
       for (const ending of COMPANIONS) await rm(new_path + ending, { force: true });
     }
@@ -96,6 +103,26 @@ export function restoreBackup({
   }
 }
 
+/**
+ * The path that the old file is moved to. When a run was cut off after it had moved the file and
+ * before what SQLite keeps beside it, that is the path the file has already, so that they stay
+ * together.
+ */
+async function whereToKeep(database_path: string, stamp: string): Promise<string> {
+  const start = `${basename(database_path)}.replaced-`;
+  if (
+    !existsSync(database_path) &&
+    COMPANIONS.some((ending) => existsSync(database_path + ending))
+  ) {
+    const kept = (await readdir(dirname(database_path)))
+      .filter((name) => name.startsWith(start) && /^\d+$/.test(name.slice(start.length)))
+      .toSorted();
+    const newest = kept.at(-1);
+    if (newest !== undefined) return join(dirname(database_path), newest);
+  }
+  return `${database_path}.replaced-${stamp}`;
+}
+
 /** Moves the old files aside and the new one in. Puts the old ones back if that fails. */
 async function swapIn(
   new_path: string,
@@ -106,6 +133,7 @@ async function swapIn(
   try {
     for (const from of old_files) {
       const to = replaced_path + from.slice(database_path.length);
+      if (existsSync(to)) throw new Error(`There is already a file at ${to}.`);
       await rename(from, to);
       moved.push({ from, to });
     }

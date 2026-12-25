@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -9,16 +8,20 @@ import { pathToFileURL } from 'node:url';
 import { healthReplySchema } from '@didsheeat/shared';
 
 import { TEST_CONTAINER } from './blob-storage.ts';
+import { newTestFolder } from './test-folder.ts';
 import { PORTS_FETCH_REFUSES } from './test-server.ts';
 
+const WAIT_LIMIT_MS = 30_000;
 const stand_in = pathToFileURL(join(import.meta.dirname, 'blob-storage-for-server.ts')).href;
 
+/** `stops-server` tells the server to stop while it uploads, and never answers. */
+export type StorageBehaviour = 'works' | 'is-down' | 'stops-server';
+
 /** Starts the real server as its own process, with a folder standing in for the storage. */
-export async function startRunningServer(t: TestContext, { is_storage_down = false } = {}) {
-  const folder = await mkdtemp(join(tmpdir(), 'didsheeat-start-'));
+export async function startRunningServer(t: TestContext, storage: StorageBehaviour) {
+  const folder = await newTestFolder();
   const blobs_folder = join(folder, 'blobs');
   await mkdir(blobs_folder);
-  if (is_storage_down) await writeFile(join(blobs_folder, 'down'), '');
 
   const server = spawn(
     process.execPath,
@@ -32,6 +35,7 @@ export async function startRunningServer(t: TestContext, { is_storage_down = fal
         WEB_DIR: join(import.meta.dirname, 'web-export'),
         PORT: '0',
         BLOBS_FOLDER: blobs_folder,
+        STORAGE_BEHAVIOUR: storage,
         BACKUP_CONTAINER_URL: TEST_CONTAINER.container_url,
         IDENTITY_ENDPOINT: TEST_CONTAINER.identity_endpoint,
         IDENTITY_HEADER: TEST_CONTAINER.identity_header,
@@ -50,22 +54,28 @@ export async function startRunningServer(t: TestContext, { is_storage_down = fal
     stream.setEncoding('utf8').on('data', (text) => (log += text));
   }
 
-  /** Looks until there is something. The test's own time limit ends a wait for nothing. */
+  /** Looks until there is something. Fails when the server has ended, or after half a minute. */
   async function waitFor<T>(look: () => T | Promise<T>): Promise<NonNullable<T>> {
+    const limit = AbortSignal.timeout(WAIT_LIMIT_MS);
     for (;;) {
       const found = await look();
       if (found) return found;
-      if (server.exitCode !== null) assert.fail(`The server stopped: ${log}`);
+      // Windows gives a server that was killed a signal and no exit code.
+      const has_stopped = server.exitCode !== null || server.signalCode !== null;
+      if (has_stopped) assert.fail(`The server stopped: ${log}`);
+      if (limit.aborted) assert.fail(`Waited in vain. The server says: ${log}`);
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
   const port = Number(await waitFor(() => /port: (\d+)/.exec(log)?.[1]));
-  if (PORTS_FETCH_REFUSES.includes(port)) return startRunningServer(t, { is_storage_down });
+  if (PORTS_FETCH_REFUSES.includes(port)) return startRunningServer(t, storage);
 
   return {
     blobs_folder,
     waitFor,
     log: () => log,
+    /** Resolves with its exit code once it has ended. */
+    ended: () => has_ended.then(() => server.exitCode),
     async isBackupRecent(): Promise<boolean> {
       const response = await fetch(`http://127.0.0.1:${port}/api/health`);
       return healthReplySchema.parse(await response.json()).is_backup_recent;
