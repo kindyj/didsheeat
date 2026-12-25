@@ -6,6 +6,7 @@ import { createSession, type Session, type SessionStatus } from '@/auth/session'
 import { createSignOuts, type SignOuts } from '@/auth/sign-outs';
 import { browserFor, type Browser } from '@/browser';
 import { systemDevice, type Device } from '@/device';
+import { createShownHousehold, type ShownHousehold } from '@/households/shown-household';
 import { newBuildFor, NO_NEW_BUILD, type NewBuild } from '@/install/new-build';
 import { createKeptChoice, storageFor, type KeptChoice, type TextStorage } from '@/storage';
 import { readThemeName, type ThemeName } from '@/theme/palettes';
@@ -24,6 +25,8 @@ export interface Services {
   display_units: KeptChoice<DisplayUnits>;
   /** The id of the baby last switched to, or nothing. */
   chosen_baby_id: KeptChoice<string>;
+  /** Told when the household changes, so that nothing of the old one stays. */
+  shown_household: ShownHousehold;
 }
 
 // The website calls the origin it was loaded from. The iPhone app has no origin.
@@ -49,6 +52,12 @@ export function createServices({
   // An answer means the server can be reached, so it is time to send what is waiting.
   const api = createApi({ ...options, session, onAnswer: () => void sign_outs.sendAll() });
   const sign_outs = createSignOuts({ storage, signOut: api.signOut });
+  const chosen_baby_id = createKeptChoice({
+    storage,
+    key: 'chosen_baby_id',
+    first_value: '',
+    read: (text) => text,
+  });
   return {
     api,
     session,
@@ -68,12 +77,8 @@ export function createServices({
       first_value: 'us',
       read: readDisplayUnits,
     }),
-    chosen_baby_id: createKeptChoice({
-      storage,
-      key: 'chosen_baby_id',
-      first_value: '',
-      read: (text) => text,
-    }),
+    chosen_baby_id,
+    shown_household: createShownHousehold(() => void chosen_baby_id.forget()),
   };
 }
 

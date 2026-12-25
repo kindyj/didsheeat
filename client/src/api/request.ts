@@ -33,6 +33,11 @@ export interface Api extends EntryCalls {
   acceptInvitation(accepting: AcceptInvitationRequest): Promise<Household>;
   getHousehold(): Promise<Household>;
   inviteCaregiver(email: string): Promise<void>;
+  /** Answers with the fresh household the caregiver is in now. */
+  leaveHousehold(): Promise<Household>;
+  removeCaregiver(caregiver_id: string): Promise<void>;
+  /** Hands the owner's role to another caregiver of the household. */
+  makeOwner(caregiver_id: string): Promise<Household>;
   deleteAccount(): Promise<void>;
 }
 
@@ -118,6 +123,16 @@ export function createApi({ base_url, session, onAnswer, send = fetch }: ApiOpti
     },
     async inviteCaregiver(email) {
       await callSignedIn('POST', '/household/invitations', { email });
+    },
+    async leaveHousehold() {
+      return householdSchema.parse(await (await callSignedIn('POST', '/household/leave')).json());
+    },
+    async removeCaregiver(caregiver_id) {
+      await callSignedIn('DELETE', `/household/caregivers/${caregiver_id}`);
+    },
+    async makeOwner(caregiver_id) {
+      const response = await callSignedIn('PUT', '/household/owner', { caregiver_id });
+      return householdSchema.parse(await response.json());
     },
     async deleteAccount() {
       await callSignedIn('DELETE', '/account');

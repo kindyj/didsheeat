@@ -1,23 +1,40 @@
 import type { Household } from '@didsheeat/shared';
-import { useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 
 import { useServices } from '@/services';
 import { Form, Heading, LoadProblem, Paragraph, useLoaded } from '@/ui';
+import { CaregiverControls } from './caregiver-controls';
+import { LeaveHousehold } from './leave-household';
 
-/** Who tracks the same babies, and the owner's way to invite another. */
+/** Who tracks the same babies, the owner's ways to change that, and the way to leave. */
 export function HouseholdSection() {
-  const { api } = useServices();
+  const { api, shown_household } = useServices();
   const { loaded: household, problem, reload } = useLoaded(api.getHousehold);
+  const household_id = household?.id;
+  useEffect(() => {
+    if (household_id !== undefined) shown_household.seeHousehold(household_id);
+  }, [household_id, shown_household]);
+
+  const is_owner = household?.owner_caregiver_id === household?.signed_in_caregiver_id;
   return (
     <>
       <Heading>Household</Heading>
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
-      {household?.caregivers.map(({ id, email }) => (
-        <Paragraph key={id}>
-          {id === household.signed_in_caregiver_id ? `${email} (you)` : email}
-        </Paragraph>
-      ))}
+      {household?.caregivers.map((caregiver) => {
+        const is_signed_in_caregiver = caregiver.id === household.signed_in_caregiver_id;
+        return (
+          <Fragment key={caregiver.id}>
+            <Paragraph>
+              {is_signed_in_caregiver ? `${caregiver.email} (you)` : caregiver.email}
+            </Paragraph>
+            {is_owner && !is_signed_in_caregiver && (
+              <CaregiverControls caregiver={caregiver} onChanged={reload} />
+            )}
+          </Fragment>
+        );
+      })}
       {household && <Inviting household={household} />}
+      {household && household.caregivers.length > 1 && <LeaveHousehold />}
     </>
   );
 }

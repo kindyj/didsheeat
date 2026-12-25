@@ -1,10 +1,9 @@
-import { useServices } from '@/services';
-import { Heading, LoadProblem, TextLink, useLoaded } from '@/ui';
+import { Heading, LoadProblem, TextLink } from '@/ui';
+import { useBabies } from './use-babies';
 
 /** Every baby in the household, each leading to its form, and the way to add another. */
 export function BabyList() {
-  const { api } = useServices();
-  const { loaded: babies, problem, reload } = useLoaded(api.getBabies);
+  const { loaded: babies, problem, reload } = useBabies();
   return (
     <>
       <Heading>Babies</Heading>

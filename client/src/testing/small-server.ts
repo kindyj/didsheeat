@@ -95,6 +95,8 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
   if (kind === 'diapers') return answerEntries('diapers', kept.diapers);
   if (kind === 'pumpings') return answerEntries('pumpings', kept.pumpings);
   if (kind === 'weigh-ins') return answerEntries('weigh_ins', kept.weigh_ins);
+  if (kind === 'household' && method !== 'GET')
+    return answerHousehold(kept, method, id, body, action);
 
   switch (`${method} ${kind}${action ? ` ${action}` : ''}`) {
     case 'GET babies':
@@ -163,6 +165,38 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
     const about = deleted && 'baby_id' in deleted ? { baby_id: deleted.baby_id } : {};
     return Response.json({ id, is_deleted: true, updated_at_ms, ...about });
   }
+}
+
+/** The household left behind is out of reach, and the fresh one is empty. */
+export const FRESH_HOUSEHOLD_ID = '5a1e9c1d-2b7f-4f63-8a4e-9d0b7c3e1f88';
+
+export function moveToFreshHousehold(kept: Kept): void {
+  const { signed_in_caregiver_id, caregivers } = kept.household;
+  const household: Household = {
+    ...kept.household,
+    id: FRESH_HOUSEHOLD_ID,
+    caregivers: caregivers.filter(({ id }) => id === signed_in_caregiver_id),
+    owner_caregiver_id: signed_in_caregiver_id,
+  };
+  Object.assign(kept, structuredClone(EMPTY), { household, babies: [] });
+}
+
+/** Leaving, removing another caregiver (`id` is `caregivers`) and handing the role on. */
+function answerHousehold(kept: Kept, method: string, id: string, body: unknown, removed_id = '') {
+  const { household } = kept;
+  if (method === 'POST') {
+    moveToFreshHousehold(kept);
+    return Response.json(kept.household);
+  }
+  // A new object each time: a test may hand the same household to the next one.
+  if (method === 'DELETE') {
+    const caregivers = household.caregivers.filter((known) => known.id !== removed_id);
+    kept.household = { ...household, caregivers };
+    return noContent();
+  }
+  const { caregiver_id } = body as { caregiver_id: string };
+  kept.household = { ...household, owner_caregiver_id: caregiver_id };
+  return Response.json(kept.household);
 }
 
 const byTime = (one: { occurred_at_ms: number }, other: { occurred_at_ms: number }) =>
