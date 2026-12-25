@@ -9,6 +9,7 @@ test('every setting has a default', () => {
     port: 3000,
     data_dir: 'data',
     database_path: 'data/didsheeat.db',
+    web_dir: 'client/dist',
     public_url: 'http://127.0.0.1:3000',
     visitor_header: undefined,
     resend_api_key: undefined,

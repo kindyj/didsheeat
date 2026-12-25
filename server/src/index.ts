@@ -22,6 +22,7 @@ const {
   port,
   data_dir,
   database_path,
+  web_dir,
   public_url,
   visitor_header,
   google,
@@ -48,7 +49,7 @@ console.log(backups.description);
 const after_answer = afterAnswer(console.error);
 const app = createApp({
   ports: { database, clock: systemClock, mail, google: google && googleHttp(google) },
-  web_dir: join(repository_root, 'client', 'dist'),
+  web_dir: resolve(repository_root, web_dir),
   public_url,
   visitor_header,
   log_error: console.error,

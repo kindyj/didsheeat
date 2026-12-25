@@ -28,6 +28,8 @@ export async function startRunningServer(t: TestContext, { is_storage_down = fal
         ...process.env,
         DATA_DIR: folder,
         DATABASE_PATH: join(folder, 'live.db'),
+        // The website is not built when the tests run in CI.
+        WEB_DIR: join(import.meta.dirname, 'web-export'),
         PORT: '0',
         BLOBS_FOLDER: blobs_folder,
         BACKUP_CONTAINER_URL: TEST_CONTAINER.container_url,

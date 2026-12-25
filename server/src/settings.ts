@@ -29,6 +29,8 @@ const settingsSchema = z.object({
   /** The folder for everything the server writes. A relative path is from the repository root. */
   DATA_DIR: z.string().min(1).default('data'),
   DATABASE_PATH: z.string().min(1).optional(),
+  /** The folder with the built website. A relative path is from the repository root. */
+  WEB_DIR: z.string().min(1).default('client/dist'),
   /** Where people open the site. Links in mail start with it. */
   PUBLIC_URL: z
     .string()
@@ -92,6 +94,7 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     PORT,
     DATA_DIR,
     DATABASE_PATH,
+    WEB_DIR,
     PUBLIC_URL,
     VISITOR_HEADER,
     RESEND_API_KEY,
@@ -107,6 +110,7 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     port: PORT,
     data_dir: DATA_DIR,
     database_path: DATABASE_PATH ?? posix.join(DATA_DIR, 'didsheeat.db'),
+    web_dir: WEB_DIR,
     public_url: PUBLIC_URL,
     visitor_header: VISITOR_HEADER,
     resend_api_key: RESEND_API_KEY,
