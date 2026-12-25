@@ -19,7 +19,7 @@ test('reports each forbidden import, and only those', () => {
       ...['--config', join(repository_root, '.dependency-cruiser.js')],
       ...['--output-type', 'json'],
     ],
-    { cwd: join(import.meta.dirname, 'fixtures', 'boundaries'), encoding: 'utf8' },
+    { cwd: join(import.meta.dirname, 'fixtures', 'boundaries'), encoding: 'utf8', timeout: 60_000 },
   );
   assert.equal(stderr, '');
 

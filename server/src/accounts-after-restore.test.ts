@@ -1,13 +1,15 @@
 // Runs the commands that docs/hosting.md gives for the accounts after a restore.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { copyFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 
 import { isPasswordCorrect } from './auth/passwords.ts';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { everythingInFile, serverWithEntries } from './testing/backups.ts';
+import { runRestore, runRestoreUntilMove } from './testing/restore-command.ts';
 
 const hosting = readFileSync(join(import.meta.dirname, '..', '..', 'docs', 'hosting.md'), 'utf8');
 
@@ -22,6 +24,7 @@ const start = (last_line: string, ...paths: string[]) =>
   spawnSync(process.execPath, ['-', ...paths], {
     input: documentedScript(last_line),
     encoding: 'utf8',
+    timeout: 60_000,
   });
 
 function runScript(last_line: string, ...paths: string[]) {
@@ -59,7 +62,7 @@ async function restoredAndKept(t: TestContext) {
   `);
   const kept_path = join(folder, 'live.db.replaced-1');
   await database.copyTo(kept_path);
-  return { restored_path, kept_path };
+  return { folder, database, restored_path, kept_path };
 }
 
 test('the accounts are as they were before the restore, and the entries as in the backup', async (t) => {
@@ -112,3 +115,103 @@ test('without the old file, every password and Google link is ended', async (t) 
   assert.equal(new Set(hashes).size, 4);
   for (const hash of hashes) assert.equal(await isPasswordCorrect('old', hash), false);
 });
+
+test('a live path with nothing there is refused, and no file is made', async (t) => {
+  const { folder, kept_path } = await restoredAndKept(t);
+  const missing = join(folder, 'mistyped.db');
+  for (const [last_line, ...paths] of [
+    ['ACCOUNTS PUT RIGHT', missing, kept_path],
+    ['PASSWORDS ENDED', missing],
+    ['PASSWORDS ENDED'],
+  ] as const) {
+    const { status, stderr } = start(last_line, ...paths);
+    assert.equal(status, 1);
+    assert.match(stderr, /There is no file at/);
+    assert.equal(existsSync(missing), false);
+  }
+});
+
+test('an old file with an unfinished journal is refused until SQLite has opened it once', async (t) => {
+  const { database, folder, restored_path, kept_path } = await restoredAndKept(t);
+  const kept = everythingInFile(kept_path).rows;
+  const live_path = join(folder, 'writing.db');
+  await database.copyTo(live_path);
+  const live = openSqliteDatabase(live_path);
+  // With so small a cache, a change is written to the file before it is committed.
+  live.exec(`
+    PRAGMA cache_size = 1; BEGIN; UPDATE caregivers SET password_hash = 'unfinished';
+    CREATE TABLE more (text TEXT);
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500)
+      INSERT INTO more SELECT hex(randomblob(500)) FROM n;
+  `);
+  for (const ending of ['', '-journal']) await copyFile(live_path + ending, kept_path + ending);
+  live.exec('ROLLBACK');
+  live.close();
+
+  const refused = start('ACCOUNTS PUT RIGHT', restored_path, kept_path);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /attempt to write a readonly database/);
+
+  runScript('JOURNAL FINISHED', kept_path);
+  runScript('ACCOUNTS PUT RIGHT', restored_path, kept_path);
+  assert.deepEqual(everythingInFile(restored_path).rows.caregivers, kept.caregivers);
+});
+
+/** A closed site as it was before any restore, with a journal, and its backup. */
+async function closedSite(t: TestContext) {
+  const { folder, restored_path: backup_path, kept_path } = await restoredAndKept(t);
+  const live_path = join(folder, 'closed.db');
+  await copyFile(kept_path, live_path);
+  // Nothing but zeros is a journal that SQLite has finished with.
+  await writeFile(`${live_path}-journal`, Buffer.alloc(512));
+  const { households, caregivers, google_identities } = everythingInFile(live_path).rows;
+  return { backup_path, live_path, accounts: { households, caregivers, google_identities } };
+}
+
+/** Does what the docs say after a run that may have been cut off, and returns the path to use. */
+function runAgain(backup_path: string, live_path: string): string {
+  let again = runRestore(backup_path, live_path, '--replace');
+  if (again.status !== 0) {
+    const [, oldest = ''] = /^ {2}(.+\.replaced-\d+) {2}\(/m.exec(again.stderr) ?? [];
+    assert.ok(existsSync(oldest), again.stderr);
+    again = runRestore(backup_path, live_path, '--replace', '--keep', oldest);
+  }
+  assert.equal(again.status, 0, again.stderr);
+  const [, kept_path] = /^The database from before the restore: (.+)$/m.exec(again.stdout) ?? [];
+  return kept_path ?? assert.fail(again.stdout);
+}
+
+function assertAccountsPutRight(live_path: string, kept_path: string, accounts: object) {
+  runScript('ACCOUNTS PUT RIGHT', live_path, kept_path);
+  const { households, caregivers, google_identities } = everythingInFile(live_path).rows;
+  assert.deepEqual({ households, caregivers, google_identities }, accounts);
+}
+
+test('after a second and a third restore, the accounts are those from before the first', async (t) => {
+  const { backup_path, live_path, accounts } = await closedSite(t);
+  assert.equal(runRestore(backup_path, live_path, '--replace').status, 0);
+  runAgain(backup_path, live_path);
+  assertAccountsPutRight(live_path, runAgain(backup_path, live_path), accounts);
+});
+
+// The database, its journal, and then the restored file.
+for (const moves of [0, 1, 2, 3]) {
+  test(`cut off after ${moves} moves and run again, it names the file from before the restore`, async (t) => {
+    const { backup_path, live_path, accounts } = await closedSite(t);
+    const first = runRestoreUntilMove(moves, backup_path, live_path, '--replace');
+    assert.notEqual(first.status, 0);
+    assert.equal(first.stdout, '');
+    assertAccountsPutRight(live_path, runAgain(backup_path, live_path), accounts);
+  });
+
+  test(`so it does when a second restore is cut off after ${moves} moves`, async (t) => {
+    const { backup_path, live_path, accounts } = await closedSite(t);
+    const kept_path = runAgain(backup_path, live_path);
+    await writeFile(`${live_path}-journal`, Buffer.alloc(512));
+    const second = [backup_path, live_path, '--replace', '--keep', kept_path];
+    assert.equal(runRestoreUntilMove(moves, ...second).stdout, '');
+    const named_path = runAgain(backup_path, live_path);
+    assert.equal(named_path, kept_path);
+    assertAccountsPutRight(live_path, named_path, accounts);
+  });
+}

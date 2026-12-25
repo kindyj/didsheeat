@@ -8,7 +8,7 @@ import { test, type TestContext } from 'node:test';
 
 import type { Database } from '../ports/index.ts';
 import { openSqliteDatabase } from '../ports/sqlite-database.ts';
-import { everythingIn, serverWithEntries } from '../testing/backups.ts';
+import { everythingIn, rewriteSchema, serverWithEntries } from '../testing/backups.ts';
 import { leftInTemporaryFolder } from '../testing/test-folder.ts';
 import { startBackups } from './index.ts';
 import { backupKeeper } from './keep-backups.ts';
@@ -202,6 +202,12 @@ const SPOILED: { name: string; spoil: (copy: Database) => void; reason: RegExp }
     reason: /does not have the schema of this server/,
   },
   {
+    name: 'has a table with another definition',
+    spoil: (copy) =>
+      copy.exec(rewriteSchema("sql = replace(sql, 'ON DELETE SET NULL', 'ON DELETE CASCADE')")),
+    reason: /does not have the schema of this server/,
+  },
+  {
     name: 'breaks a rule of its own schema',
     spoil: (copy) =>
       copy.exec(
@@ -284,7 +290,7 @@ test('told to stop while the copy is checked, it leaves nothing behind', async (
 
 test('what was cut off left behind is deleted at the next start, and nothing else', async (t) => {
   const { database, clock } = await keeperWithEntries(t);
-  const ended = spawnSync(process.execPath, ['--version']).pid;
+  const ended = spawnSync(process.execPath, ['--version'], { timeout: 60_000 }).pid;
   const deleted = [
     `didsheeat-backup-${process.pid}-test00`,
     `didsheeat-backup-${ended}-test00`,

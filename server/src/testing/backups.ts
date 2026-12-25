@@ -41,7 +41,10 @@ export async function serverWithEntries(t: TestContext) {
 
   const clock = movableClock(TEST_NOW);
   const blobs = blobStorageInMemory(clock.now);
-  const storage = azureBlobStorage({ ...TEST_CONTAINER, clock, sendRequest: blobs.sendRequest });
+  const storage = azureBlobStorage({
+    ...{ ...TEST_CONTAINER, clock, sendRequest: blobs.sendRequest },
+    log_error: (error) => assert.fail(String(error)),
+  });
   return {
     folder,
     database,
@@ -107,3 +110,7 @@ export function everythingInFile(path: string) {
     database.close();
   }
 }
+
+/** Rewrites rows of the schema, as no statement of SQL would. */
+export const rewriteSchema = (change: string) =>
+  `PRAGMA writable_schema = ON; UPDATE sqlite_schema SET ${change}; PRAGMA writable_schema = OFF`;

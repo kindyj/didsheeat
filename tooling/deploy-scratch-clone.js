@@ -106,7 +106,10 @@ exec "$REAL_GIT" -c "url.$GITHUB.insteadOf=https://github.com/kindyj/didsheeat.g
 export function findBash() {
   if (process.platform !== 'win32') return 'bash';
   // Plain "bash" may be Windows' Linux subsystem. Git's own is beside git.
-  const git_core = execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim();
+  const git_core = execFileSync('git', ['--exec-path'], {
+    encoding: 'utf8',
+    timeout: 60_000,
+  }).trim();
   return join(git_core, '..', '..', '..', 'bin', 'bash.exe');
 }
 

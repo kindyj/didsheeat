@@ -35,6 +35,21 @@ jobs:
           mkdir "$RUNNER_TEMP/package"
           bash scripts/deploy-package.sh "$GITHUB_SHA" "$RUNNER_TEMP/package"
 
+  oldest-node:
+    name: test on the oldest Node that package.json allows
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.18.0
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   gitleaks:
     runs-on: ubuntu-latest
     timeout-minutes: 10

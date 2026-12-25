@@ -21,6 +21,7 @@ export interface AzureBlobOptions {
   identity_endpoint: string | undefined;
   identity_header: string | undefined;
   clock: Clock;
+  log_error: (error: unknown) => void;
   sendRequest?: SendRequest | undefined;
 }
 
@@ -46,6 +47,7 @@ export function azureBlobStorage({
   identity_endpoint,
   identity_header,
   clock,
+  log_error,
   sendRequest = fetch,
 }: AzureBlobOptions): BackupStorage {
   async function ask(
@@ -98,6 +100,7 @@ export function azureBlobStorage({
   return {
     async list(stop) {
       const backups: SavedBackup[] = [];
+      let skipped_count = 0;
       let marker: string | undefined;
       do {
         const query = new URLSearchParams({ restype: 'container', comp: 'list' });
@@ -106,8 +109,14 @@ export function azureBlobStorage({
         if (!response.ok) throw refusal(response);
         const page = readPage(await response.text().catch(() => ''));
         backups.push(...page.backups);
+        skipped_count += page.skipped_count;
         marker = page.next_marker;
       } while (marker !== undefined);
+      if (skipped_count > 0) {
+        log_error(
+          new Error(`Skipped ${skipped_count} files in the backup storage: unreadable entry.`),
+        );
+      }
       return backups;
     },
     async upload(name, file_path, stop) {
@@ -129,9 +138,14 @@ export function azureBlobStorage({
  * Reads one page of the XML that lists blobs. The list goes on when there is a next marker. A blob
  * without a name, a time or a size that can be read is left out: it is none of the server's.
  */
-function readPage(xml: string): { backups: SavedBackup[]; next_marker: string | undefined } {
+function readPage(xml: string): {
+  backups: SavedBackup[];
+  skipped_count: number;
+  next_marker: string | undefined;
+} {
   if (!xml.includes('</EnumerationResults>')) throw failure('its list could not be read');
-  const backups = [...xml.matchAll(/<Blob>(.*?)<\/Blob>/gs)].flatMap(([, blob = '']) => {
+  const blobs = [...xml.matchAll(/<Blob>(.*?)<\/Blob>/gs)];
+  const backups = blobs.flatMap(([, blob = '']) => {
     const name = /<Name>([^<]+)<\/Name>/.exec(blob)?.[1];
     const saved_at = new Date(/<Creation-Time>([^<]+)<\/Creation-Time>/.exec(blob)?.[1] ?? '');
     const size_bytes = /<Content-Length>(\d+)<\/Content-Length>/.exec(blob)?.[1];
@@ -141,7 +155,11 @@ function readPage(xml: string): { backups: SavedBackup[]; next_marker: string | 
     return [{ name, saved_at, size_bytes: Number(size_bytes) }];
   });
   const next_marker = /<NextMarker>([^<]+)<\/NextMarker>/.exec(xml)?.[1];
-  return { backups, next_marker: next_marker?.replaceAll('&amp;', '&') };
+  return {
+    backups,
+    skipped_count: blobs.length - backups.length,
+    next_marker: next_marker?.replaceAll('&amp;', '&'),
+  };
 }
 
 function failure(reason: string): Error {

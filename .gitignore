@@ -19,6 +19,7 @@ data/
 *.db-wal
 *.db.replaced-*
 *.db.restoring-*
+*.db.set-aside-*
 
 # Generated native projects
 ios/

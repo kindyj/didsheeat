@@ -13,7 +13,11 @@ import { newTestFolder } from '../testing/test-folder.ts';
 const NOW = '2026-01-02T03:04:05.000Z';
 const clock = fixedClock(NOW);
 const connect = (sendRequest: SendRequest, change = {}) =>
-  azureBlobStorage({ ...TEST_CONTAINER, clock, sendRequest, ...change });
+  azureBlobStorage({
+    ...{ ...TEST_CONTAINER, clock, sendRequest },
+    log_error: (error) => assert.fail(String(error)),
+    ...change,
+  });
 
 async function scratchFile(t: TestContext, contents: string) {
   const folder = await newTestFolder();
@@ -48,7 +52,7 @@ test('a list that comes in several pages is read to its end', async () => {
   );
 });
 
-test('a blob in the list that cannot be read is left out, and the others are not', async () => {
+test('a blob in the list that cannot be read is left out and counted, and the others are not', async () => {
   const time = '<Creation-Time>Fri, 02 Jan 2026 03:04:05 GMT</Creation-Time>';
   const size = '<Content-Length>9</Content-Length>';
   const blobs = [
@@ -58,15 +62,18 @@ test('a blob in the list that cannot be read is left out, and the others are not
     `<Name></Name>${time}${size}`,
     `<Name>one.db</Name>${time}${size}`,
   ].map((blob) => `<Blob>${blob}</Blob>`);
+  const logged: string[] = [];
   const storage = connect(
     storageAnswers(
       () =>
         new Response(`<EnumerationResults><Blobs>${blobs.join('')}</Blobs></EnumerationResults>`),
     ),
+    { log_error: (error: unknown) => logged.push(String(error)) },
   );
   assert.deepEqual(await storage.list(), [
     { name: 'one.db', saved_at: new Date(NOW), size_bytes: 9 },
   ]);
+  assert.deepEqual(logged, ['Error: Skipped 4 files in the backup storage: unreadable entry.']);
 });
 
 test('a backup is never uploaded over another', async (t) => {

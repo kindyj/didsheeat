@@ -41,7 +41,9 @@ console.log(description);
 const backups = startBackups({
   database,
   clock: systemClock,
-  storage: backup_container && azureBlobStorage({ ...backup_container, clock: systemClock }),
+  storage:
+    backup_container &&
+    azureBlobStorage({ ...backup_container, clock: systemClock, log_error: console.error }),
   log_error: console.error,
 });
 console.log(backups.description);

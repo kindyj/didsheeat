@@ -45,7 +45,8 @@ export async function startRunningServer(t: TestContext, storage: StorageBehavio
   );
   const has_ended = new Promise((resolve) => server.once('close', resolve));
   t.after(async () => {
-    server.kill();
+    // Not asked to stop, as one that hangs would not.
+    server.kill('SIGKILL');
     await has_ended;
     await rm(folder, { recursive: true, maxRetries: 5 });
   });
@@ -74,10 +75,19 @@ export async function startRunningServer(t: TestContext, storage: StorageBehavio
     blobs_folder,
     waitFor,
     log: () => log,
-    /** Resolves with its exit code once it has ended. */
-    ended: () => has_ended.then(() => server.exitCode),
+    /** Resolves with its exit code once it has ended by itself. */
+    async ended(): Promise<number | null> {
+      const limit = AbortSignal.timeout(WAIT_LIMIT_MS);
+      while (server.exitCode === null && server.signalCode === null) {
+        if (limit.aborted) assert.fail(`The server goes on. It says: ${log}`);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      return server.exitCode;
+    },
     async isBackupRecent(): Promise<boolean> {
-      const response = await fetch(`http://127.0.0.1:${port}/api/health`);
+      const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
+        signal: AbortSignal.timeout(WAIT_LIMIT_MS),
+      });
       return healthReplySchema.parse(await response.json()).is_backup_recent;
     },
   };

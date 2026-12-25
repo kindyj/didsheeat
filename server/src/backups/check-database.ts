@@ -81,9 +81,10 @@ function tablesIn(database: Database, column?: string): string[] {
   return database
     .all(
       `SELECT name FROM sqlite_schema AS tables
-       WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND (?1 IS NULL OR EXISTS (
-         SELECT 1 FROM pragma_table_info(tables.name) AS columns WHERE columns.name = ?1
+       WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND (? IS NULL OR EXISTS (
+         SELECT 1 FROM pragma_table_info(tables.name) AS columns WHERE columns.name = ?
        )) ORDER BY name`,
+      column ?? null,
       column ?? null,
     )
     .map(({ name }) => String(name));

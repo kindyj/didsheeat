@@ -78,7 +78,7 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` once the
 
 ## Deploying
 
-**Node 22.16 or later in the 22 line is needed on the PC and on the host.** An older one cannot start the server. Before the first deploy of a version with backups, read both: `node --version` in Git Bash, and [in a shell in the app](#a-shell-in-the-app).
+**Node 22.18 or later in the 22 line is needed on the PC and on the host.** An older one cannot start the server. Before the first deploy of a version with backups, read both: `node --version` in Git Bash, and [in a shell in the app](#a-shell-in-the-app).
 
 `bash scripts/deploy.sh` from Git Bash on Windows, signed in to `az`. Add `--dry-run` for everything except the upload; it lists every reason a real deploy would be refused and exits non-zero if there is one. `--dry-run <branch>` does the same for another branch on GitHub, such as a pull request's, and always ends in a refusal because the branch is not `main`.
 
@@ -127,6 +127,7 @@ bash scripts/check-backup.sh
 
 - **Treat anything but the first line with exit code 0 as no backup.** A deploy that changes the database waits until there is one.
 - It reads `is_backup_recent` in the answer of `https://didsheeat.com/api/health`. Until the first check after a start of the server has ended, it is `false` although there may be a backup: ask again after a minute.
+- **The check can go on saying that a backup is recent for up to two days after the daily backup starts to fail.** The reason of each failure is in the server's log at once.
 - The server also writes `NO RECENT BACKUP` to its log every 15 minutes while that is so, with the reason above it. After a backup that failed it waits an hour before it tries again.
 
 ### Setting them up
@@ -208,7 +209,7 @@ The file holds everybody's entries. Delete it when the restore is done.
 
 ### Proving a restore
 
-Download the newest backup, and restore it to a new file on the PC, which touches nothing else. Use Node 22.16 or later:
+Download the newest backup, and restore it to a new file on the PC, which touches nothing else. Use Node 22.18 or later:
 
 ```sh
 npx tsx server/src/restore-backup.ts <backup file> <new file>
@@ -257,7 +258,15 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    node server/src/restore-backup.js /home/data/restore/backup.db /home/data/didsheeat.db --replace
    ```
 
-   It moves the old file aside as it is, even a damaged one, and prints its new path, which ends in `.replaced-` and a number. If it says `NOT RESTORED`, the live file is as it was, and the message names the file that is at fault. If the command was cut off, run it again. Every session has ended and no link that was mailed works any more, so everybody signs in again.
+   It moves the old file aside as it is, even a damaged one, and prints its new path after `The database from before the restore:`. The path ends in `.replaced-` and a number. Note it: step 7 needs it. If it says `NOT RESTORED`, nothing was changed, and the message says why. Every session has ended and no link that was mailed works any more, so everybody signs in again.
+
+   **If the command was cut off, its output was lost or another backup is to be restored, run it again.** When an earlier run has already replaced the live file, it changes nothing and lists each kept file with the time it was replaced. The one from before the restore is the oldest that was replaced since the site was closed in step 2. Name it, and the command goes on with it and prints its path again:
+
+   ```sh
+   node server/src/restore-backup.js /home/data/restore/backup.db /home/data/didsheeat.db --replace --keep /home/data/didsheeat.db.replaced-<number>
+   ```
+
+   What the earlier run had put in place then gets a name with `.set-aside-` and a number, and is not used again. If every kept file is older than step 2, they are of an earlier restore: move them to another folder or delete them, and run the command without `--keep`.
 
 6. Give the server the restored database. It then makes the changes that a backup from an older version lacks.
 
@@ -265,16 +274,18 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    az webapp config appsettings set -g didsheeat -n didsheeat --output none --settings DATABASE_PATH=/home/data/didsheeat.db
    ```
 
-7. **Put the accounts right: removed caregivers, deleted accounts and changed passwords.** Wait until the server has restarted. Then, in the shell, with the path from step 5 at the end of the first line:
+7. **Put the accounts right: removed caregivers, deleted accounts and changed passwords.** Wait until the server has restarted. Then, in the shell, with the path that the last run in step 5 printed after `The database from before the restore:` at the end of the first line:
 
    ```sh
    node - /home/data/didsheeat.db /home/data/didsheeat.db.replaced-<number> <<'JS'
+   const { existsSync } = require('node:fs');
    const { DatabaseSync } = require('node:sqlite');
    const { pathToFileURL } = require('node:url');
    const [, , live, kept] = process.argv;
    if (live.includes('.replaced-') || !kept?.includes('.replaced-')) {
      throw new Error('Give the live file first, then the one with .replaced- in its name.');
    }
+   if (!existsSync(live)) throw new Error(`There is no file at ${live}.`);
    const database = new DatabaseSync(live);
    database.prepare('ATTACH ? AS kept').run(`${pathToFileURL(kept)}?mode=ro`);
    database.exec(`
@@ -306,12 +317,30 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
 
    It changes the live file only. Every household, caregiver, password and linked Google account is then as it was just before the restore, and only the entries are of the backup's day. Unless it ends with `ACCOUNTS PUT RIGHT`, nothing was changed.
 
+   If it stops with `attempt to write a readonly database`, the old file has an unfinished journal beside it. Have SQLite finish it, then run the commands above again:
+
+   ```sh
+   node - /home/data/didsheeat.db.replaced-<number> <<'JS'
+   const { existsSync } = require('node:fs');
+   const { DatabaseSync } = require('node:sqlite');
+   const [, , kept] = process.argv;
+   if (!existsSync(kept)) throw new Error(`There is no file at ${kept}.`);
+   new DatabaseSync(kept).prepare('SELECT count(*) FROM sqlite_schema').get();
+   console.log('JOURNAL FINISHED');
+   JS
+   ```
+
+   **After a suspected break-in, do not use the old file:** use the commands below instead, and go through the caregivers by hand.
+
    **If the old file cannot be read,** nothing says who was removed, which account was deleted or which password was changed. End every password and Google link, so that each caregiver chooses a new password by mail:
 
    ```sh
    node - /home/data/didsheeat.db <<'JS'
+   const { existsSync } = require('node:fs');
    const { DatabaseSync } = require('node:sqlite');
-   new DatabaseSync(process.argv[2]).exec(`
+   const [, , live] = process.argv;
+   if (!existsSync(live)) throw new Error(`There is no file at ${live}.`);
+   new DatabaseSync(live).exec(`
      BEGIN IMMEDIATE;
      UPDATE caregivers SET password_hash = 'scrypt$32768$8$3$' ||
        substr(hex(randomblob(16)), 1, 22) || '$' || substr(hex(randomblob(32)), 1, 43);
@@ -345,7 +374,7 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
 
 9. Delete every copy that is no longer needed. Each holds everybody's entries until somebody deletes it.
 
-   - On the host: `/home/data/restore`, and any `/home/data/didsheeat.db.restoring-<number>`, which a restore that was cut off leaves.
+   - On the host: `/home/data/restore`, and any `/home/data/didsheeat.db.restoring-<number>`, which a restore that was cut off leaves, and `/home/data/didsheeat.db.set-aside-<number>`, which a repeated one leaves.
    - On the host, once it is certain that it is not needed: `/home/data/didsheeat.db.replaced-<number>`, and any file with that name that ends in `-journal`.
    - On the PC: the backup that was downloaded, and the file it was proved with.
 
