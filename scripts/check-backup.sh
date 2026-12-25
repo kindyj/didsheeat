@@ -7,8 +7,10 @@
 set -euo pipefail
 site=https://didsheeat.com
 
-health="$(curl -sS --fail --max-time 20 "$site/api/health")" || health=""
-if [[ "$health" == *'"is_backup_recent":true'* ]]; then
+# -q leaves out this user's own curl settings, which could follow a redirect.
+answer="$(curl -q -sS --max-time 20 -w '\n%{http_code}' "$site/api/health")" || answer=""
+expected='^\{"status":"ok","checked_at":"[^"]+","is_backup_recent":true\}'$'\n''200$'
+if [[ "$answer" =~ $expected ]]; then
   echo "BACKUP IS RECENT: $site has had a backup within two days."
 else
   echo "NO RECENT BACKUP: $site does not say that it has had a backup within two days." >&2

@@ -91,7 +91,7 @@ export function everythingIn(database: Database) {
       tables.map((name) => [
         name,
         database
-          .all(`SELECT * FROM "${name}"`)
+          .all(`SELECT * FROM "${name.replaceAll('"', '""')}"`)
           .map((row) => JSON.stringify(row))
           .toSorted(),
       ]),

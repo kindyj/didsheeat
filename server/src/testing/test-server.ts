@@ -88,7 +88,7 @@ export async function startTestServer(
  * The ports `fetch` refuses, by the standard, that a system may give out as free. Windows can give
  * any from 1024 up. https://fetch.spec.whatwg.org/#port-blocking
  */
-const PORTS_FETCH_REFUSES = [
+export const PORTS_FETCH_REFUSES = [
   1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669,
   6679, 6697, 10080,
 ];

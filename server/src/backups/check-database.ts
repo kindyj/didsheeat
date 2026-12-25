@@ -1,42 +1,89 @@
 import { z } from 'zod';
 
+import { migrate } from '../migrations.ts';
 import type { Database } from '../ports/index.ts';
 
 const integrityRowSchema = z.object({ integrity_check: z.string() });
 const versionRowSchema = z.object({ user_version: z.int() });
 const countRowSchema = z.object({ row_count: z.int() });
 
-/** Reads every page of the file, and throws when SQLite finds a fault in it. */
-export function checkIntegrity(database: Database): void {
-  const { integrity_check } = integrityRowSchema.parse(database.get('PRAGMA integrity_check'));
-  if (integrity_check !== 'ok') throw new Error('The database file is damaged.');
+/** What a server knows of its own schema. */
+export interface KnownSchema {
+  migrations: string[];
+  openDatabase: (path: string) => Database;
 }
 
-/** Throws unless this server can run on the database: whole, and of a schema it knows. */
-export function checkUsable(database: Database, newest_version: number): void {
-  checkIntegrity(database);
+interface SchemaTables {
+  tables: string[];
+  /** Those that keep the hash of a token: a session, or a link that was mailed. */
+  token_tables: string[];
+}
+
+/**
+ * Throws unless this server can run on the database: whole, and with exactly the tables and indexes
+ * that its migrations make. Returns the names of those tables, taken from the migrations.
+ */
+export function checkUsable(database: Database, known: KnownSchema): SchemaTables {
+  // Reads every page of the file.
+  const { integrity_check } = integrityRowSchema.parse(database.get('PRAGMA integrity_check'));
+  if (integrity_check !== 'ok') throw new Error('The database file is damaged.');
+
+  const newest_version = known.migrations.length;
   const { user_version } = versionRowSchema.parse(database.get('PRAGMA user_version'));
   if (user_version < 1) throw new Error('The file is not a database of this server.');
   if (user_version > newest_version) {
     throw new Error(
       `The database has had ${user_version} migrations and this server knows ${newest_version}. ` +
-        'Restore it with the version of the server that made it, or a later one.',
+        'Use the version of the server that made it, or a later one.',
     );
   }
-  if (database.get('PRAGMA foreign_key_check')) {
-    throw new Error('The database has rows that refer to nothing.');
+
+  const example = known.openDatabase(':memory:');
+  try {
+    migrate(example, known.migrations.slice(0, user_version));
+    if (schemaNames(database).join('\n') !== schemaNames(example).join('\n')) {
+      throw new Error('The database does not have the tables of this server.');
+    }
+    if (database.get('PRAGMA foreign_key_check')) {
+      throw new Error('The database has rows that refer to nothing.');
+    }
+    return { tables: tablesIn(example), token_tables: tablesIn(example, 'token_hash') };
+  } finally {
+    example.close();
   }
 }
 
-/** How many rows each table has, by the table's name. */
-export function countRows(database: Database): Record<string, number> {
-  const tables = database.all(
-    "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
-  );
+/** How many rows each of these tables has, by the table's name. */
+export function countRows(database: Database, tables: string[]): Record<string, number> {
   return Object.fromEntries(
-    tables.map(({ name }) => {
-      const row = database.get(`SELECT COUNT(*) AS row_count FROM "${String(name)}"`);
-      return [String(name), countRowSchema.parse(row).row_count];
+    tables.map((name) => {
+      const row = database.get(`SELECT COUNT(*) AS row_count FROM ${quoted(name)}`);
+      return [name, countRowSchema.parse(row).row_count];
     }),
   );
+}
+
+/** A name as SQL reads it, whatever is in it. */
+export function quoted(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
+}
+
+/** Every table, index, trigger and view, but those SQLite makes for itself. */
+function schemaNames(database: Database): string[] {
+  return database
+    .all("SELECT type, name FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY type, name")
+    .map(({ type, name }) => JSON.stringify([type, name]));
+}
+
+/** The tables, or only those with this column. */
+function tablesIn(database: Database, column?: string): string[] {
+  return database
+    .all(
+      `SELECT name FROM sqlite_schema AS tables
+       WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND (?1 IS NULL OR EXISTS (
+         SELECT 1 FROM pragma_table_info(tables.name) AS columns WHERE columns.name = ?1
+       )) ORDER BY name`,
+      column ?? null,
+    )
+    .map(({ name }) => String(name));
 }

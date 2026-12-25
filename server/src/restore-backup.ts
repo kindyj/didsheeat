@@ -22,14 +22,13 @@ try {
     backup_path,
     database_path,
     may_replace: values.replace,
-    newest_version: MIGRATIONS.length,
+    migrations: MIGRATIONS,
     clock: systemClock,
     openDatabase: openSqliteDatabase,
   });
   console.log('Rows in each table:', row_counts);
   console.log(`Emptied, so everybody signs in again: ${emptied_tables.join(', ')}`);
-  if (replaced_path !== undefined)
-    console.log(`The database it replaced is kept: ${replaced_path}`);
+  if (replaced_path !== undefined) console.log(`The file it replaced is kept: ${replaced_path}`);
   console.log(`RESTORED ${backup_path} to ${database_path}, and checked.`);
 } catch (error) {
   console.error('NOT RESTORED:', error instanceof Error ? error.message : error);

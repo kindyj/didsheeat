@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 
+import type { Database } from '../ports/index.ts';
 import { openSqliteDatabase } from '../ports/sqlite-database.ts';
 import { everythingIn, serverWithEntries } from '../testing/backups.ts';
 import { startBackups } from './index.ts';
@@ -17,7 +23,6 @@ async function keeperWithEntries(t: TestContext) {
   const start = () =>
     backupKeeper({
       ...site,
-      openDatabase: openSqliteDatabase,
       log_error: (error) => logged_errors.push(error),
     });
   /** What was logged since this was last called. */
@@ -101,7 +106,7 @@ test("after a restart, a server that cannot take today's backup still knows of y
 });
 
 test('a backup that has gone from the storage is not counted, and is taken again', async (t) => {
-  const { keeper, blobs, storage, newErrors } = await keeperWithEntries(t);
+  const { keeper, blobs, storage, clock, newErrors } = await keeperWithEntries(t);
   await keeper.check();
   blobs.remove(TODAY);
 
@@ -112,17 +117,187 @@ test('a backup that has gone from the storage is not counted, and is taken again
   assert.match(newErrors().join(), NO_RECENT_BACKUP);
 
   storage.upload = upload;
+  clock.advance(HOUR_MS);
   await keeper.check();
   assert.equal(keeper.isRecent(), true);
   assert.deepEqual(blobs.names(), [TODAY]);
 });
 
-test('a file with another name is not counted as a backup', async (t) => {
-  const { keeper, storage, blobs } = await keeperWithEntries(t);
-  blobs.put('notes.txt');
+for (const { name, size_bytes, age_ms = 0 } of [
+  { name: 'notes.txt', size_bytes: 4096 },
+  { name: TODAY, size_bytes: 0 },
+  { name: TODAY, size_bytes: 511 },
+  { name: TODAY, size_bytes: 4096, age_ms: -60_000 },
+]) {
+  test(`${name} of ${size_bytes} bytes, ${age_ms} ms old, is no backup, and one is taken beside it`, async (t) => {
+    const { keeper, storage, blobs, clock, newErrors } = await keeperWithEntries(t);
+    blobs.put(name, size_bytes, new Date(clock.now().getTime() - age_ms));
+    const { upload } = storage;
+    storage.upload = () => Promise.reject(new Error('no room'));
+    await keeper.check();
+    assert.equal(keeper.isRecent(), false);
+    assert.match(newErrors().join(), NO_RECENT_BACKUP);
+
+    storage.upload = upload;
+    clock.advance(HOUR_MS);
+    if (age_ms < 0) blobs.put(name, size_bytes, new Date(clock.now().getTime() - age_ms));
+    await keeper.check();
+    const taken = name === TODAY ? '2026-01-02-2.db' : TODAY;
+    assert.deepEqual(blobs.names(), [name, taken]);
+    assert.equal(keeper.isRecent(), true);
+
+    await keeper.check();
+    assert.equal(blobs.names().length, 2);
+    assert.deepEqual(newErrors(), []);
+  });
+}
+
+test('the newest backup is the one that counts, wherever it is in the list', async (t) => {
+  const { storage, start, clock } = await keeperWithEntries(t);
+  const saved = [1, 60].map((hours) => ({
+    name: `2025-12-${hours === 1 ? 31 : 30}.db`,
+    saved_at: new Date(clock.now().getTime() - hours * HOUR_MS),
+    size_bytes: 4096,
+  }));
+  storage.upload = () => Promise.reject(new Error('no room'));
+  for (const list of [saved, saved.toReversed()]) {
+    storage.list = () => Promise.resolve(list);
+    const keeper = start();
+    await keeper.check();
+    assert.equal(keeper.isRecent(), true);
+  }
+});
+
+test('after a failure it looks at every check, but copies again only after an hour', async (t) => {
+  const { keeper, database, storage, clock, blobs, newErrors } = await keeperWithEntries(t);
+  let copies = 0;
+  const { copyTo } = database;
+  database.copyTo = (...values) => {
+    copies += 1;
+    return copyTo(...values);
+  };
+  const { upload } = storage;
   storage.upload = () => Promise.reject(new Error('no room'));
   await keeper.check();
-  assert.equal(keeper.isRecent(), false);
+  clock.advance(HOUR_MS - 1);
+  await keeper.check();
+  assert.equal(copies, 1);
+  assert.equal(newErrors().filter((line) => NO_RECENT_BACKUP.test(line)).length, 2);
+
+  clock.advance(1);
+  await keeper.check();
+  assert.equal(copies, 2);
+  storage.upload = upload;
+  clock.advance(HOUR_MS);
+  await keeper.check();
+  assert.deepEqual(blobs.names(), [TODAY]);
+});
+
+const SPOILED: { name: string; spoil: (copy: Database) => void; reason: RegExp }[] = [
+  {
+    name: 'holds nothing',
+    spoil: (copy) => dropEverything(copy),
+    reason: /does not have the tables of this server/,
+  },
+  {
+    name: 'breaks a rule of its own schema',
+    spoil: (copy) =>
+      copy.exec(
+        "PRAGMA ignore_check_constraints = ON; UPDATE households SET display_units = 'stone'",
+      ),
+    reason: /The database file is damaged/,
+  },
+  {
+    name: 'has rows that refer to nothing',
+    spoil: (copy) => copy.exec('PRAGMA foreign_keys = OFF; DELETE FROM households'),
+    reason: /rows that refer to nothing/,
+  },
+];
+for (const { name, spoil, reason } of SPOILED) {
+  test(`a copy that ${name} is not sent`, async (t) => {
+    const { keeper, database, blobs, newErrors } = await keeperWithEntries(t);
+    const { copyTo } = database;
+    database.copyTo = async (path, signal) => {
+      await copyTo(path, signal);
+      const copy = openSqliteDatabase(path);
+      spoil(copy);
+      copy.close();
+    };
+    await keeper.check();
+    assert.deepEqual(blobs.names(), []);
+    assert.equal(keeper.isRecent(), false);
+    assert.match(newErrors()[0] ?? '', reason);
+  });
+}
+
+function dropEverything(database: Database) {
+  database.exec('PRAGMA foreign_keys = OFF');
+  const tables = database.all(
+    "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*'",
+  );
+  for (const { name } of tables) database.exec(`DROP TABLE ${String(name)}`);
+}
+
+const ownFolders = async () =>
+  (await readdir(tmpdir())).filter((name) => name.startsWith(`didsheeat-backup-${process.pid}-`));
+
+for (const moment of ['copyTo', 'upload'] as const) {
+  test(`told to stop during ${moment}, it leaves nothing behind and logs nothing`, async (t) => {
+    const { keeper, database, storage, blobs, newErrors } = await keeperWithEntries(t);
+    const reached = Promise.withResolvers<void>();
+    const untilStopped = (signal: AbortSignal | undefined) =>
+      new Promise<void>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason));
+        reached.resolve();
+      });
+    if (moment === 'copyTo') database.copyTo = (_path, signal) => untilStopped(signal);
+    else storage.upload = (_name, _path, signal) => untilStopped(signal);
+
+    void keeper.check();
+    await reached.promise;
+    assert.equal((await ownFolders()).length, 1);
+    await keeper.stop();
+
+    assert.deepEqual(await ownFolders(), []);
+    assert.deepEqual(blobs.names(), []);
+    assert.deepEqual(newErrors(), []);
+    await keeper.check();
+    assert.deepEqual(blobs.names(), []);
+  });
+}
+
+test('told to stop while the copy is checked, it leaves nothing behind', async (t) => {
+  const { keeper, database, blobs, newErrors } = await keeperWithEntries(t);
+  const { copyTo } = database;
+  const copied = Promise.withResolvers<void>();
+  database.copyTo = async (...values) => {
+    await copyTo(...values);
+    copied.resolve();
+  };
+  void keeper.check();
+  await copied.promise;
+  await new Promise(setImmediate);
+  await keeper.stop();
+  assert.deepEqual(await ownFolders(), []);
+  assert.deepEqual(blobs.names(), []);
+  assert.deepEqual(newErrors(), []);
+});
+
+test('what a server that was cut off left behind is deleted at the next start', async (t) => {
+  const { database, clock } = await keeperWithEntries(t);
+  const ended = spawnSync(process.execPath, ['--version']).pid;
+  const names = [process.pid, ended, process.ppid].map((id) => `didsheeat-backup-${id}-test00`);
+  const paths = names.map((name) => join(tmpdir(), name));
+  t.after(() => Promise.all(paths.map((path) => rm(path, { recursive: true, force: true }))));
+  for (const path of paths) await mkdir(path);
+
+  startBackups({
+    ...{ database, clock, storage: undefined },
+    log_error: (error) => assert.fail(String(error)),
+  });
+
+  // The last belongs to a process that is running.
+  assert.deepEqual(paths.map(existsSync), [false, false, true]);
 });
 
 test('taking a backup leaves the database as it was', async (t) => {
@@ -139,7 +314,6 @@ test('with nowhere to keep them, no backups are taken and none is recent', async
     database,
     clock,
     storage: undefined,
-    openDatabase: () => assert.fail('opened a copy'),
     log_error: (error) => assert.fail(String(error)),
   });
   assert.equal(isRecent(), false);
@@ -152,13 +326,12 @@ test('checks as it starts, and again every 15 minutes', async (t) => {
   let checks = 0;
   const list = () => {
     checks += 1;
-    return Promise.resolve([{ name: TODAY, saved_at: clock.now() }]);
+    return Promise.resolve([{ name: TODAY, saved_at: clock.now(), size_bytes: 4096 }]);
   };
   startBackups({
     database,
     clock,
     storage: { list, upload: assert.fail },
-    openDatabase: assert.fail,
     log_error: (error) => assert.fail(String(error)),
   });
   assert.equal(checks, 1);

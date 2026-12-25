@@ -94,7 +94,7 @@ test('a transaction refuses work that returns a promise, and keeps nothing', () 
   assert.equal(count(), 0);
 });
 
-/** A database file with 2,000 rows. */
+/** A database file with 2,000 rows, more than is copied in one step. */
 async function databaseFile(t: TestContext) {
   const folder = await mkdtemp(join(tmpdir(), 'didsheeat-copy-'));
   const source_path = join(folder, 'source.db');
@@ -138,12 +138,24 @@ test('a copy made while the database is written to holds whole transactions only
   assert.ok(copied_rows >= 2000 && copied_rows % 2 === 0, `${copied_rows} rows`);
 });
 
-test('a copy started in the middle of a transaction leaves the transaction out', async (t) => {
+test('a copy started in the middle of a transaction waits for its end', async (t) => {
   const { database, copy_path, rowsInCopy } = await databaseFile(t);
-  database.exec("BEGIN IMMEDIATE; INSERT INTO lines VALUES ('not yet kept')");
-  await database.copyTo(copy_path);
+  database.exec("BEGIN IMMEDIATE; INSERT INTO lines VALUES ('soon kept')");
+  const copying = database.copyTo(copy_path);
+  for (let turn = 0; turn < 10; turn += 1) await new Promise(setImmediate);
   database.exec('COMMIT');
-  assert.equal(rowsInCopy().length, 2000);
+  await copying;
+  assert.equal(rowsInCopy().length, 2001);
+});
+
+test('a copy that is told to stop does, and its database can then be closed', async (t) => {
+  const { source_path, copy_path } = await databaseFile(t);
+  const stopping = new AbortController();
+  const database = openSqliteDatabase(source_path);
+  const copying = database.copyTo(copy_path, stopping.signal);
+  stopping.abort();
+  await assert.rejects(copying, { name: 'AbortError' });
+  database.close();
 });
 
 test('a copy replaces a database that another connection has open, which then reads it', async (t) => {
@@ -159,12 +171,4 @@ test('a copy replaces a database that another connection has open, which then re
     database.all('SELECT line FROM lines ORDER BY rowid'),
   );
   other.close();
-});
-
-test('a database closed while it is copied closes without an error', async (t) => {
-  const { source_path, copy_path } = await databaseFile(t);
-  const stopping = openSqliteDatabase(source_path);
-  const copying = stopping.copyTo(copy_path);
-  stopping.close();
-  await copying;
 });

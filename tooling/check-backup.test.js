@@ -8,15 +8,16 @@ import { findBash, forBash, run, scratchFolder } from './deploy-scratch-clone.js
 
 const script = join(import.meta.dirname, '..', 'scripts', 'check-backup.sh');
 
-// Answers only a request for the live site's health that fails on an error answer.
+// Answers only a request for the live site's health that follows no redirect and asks for the status.
 const CURL = `#!/usr/bin/env bash
-[[ " $* " == *" --fail "* && " $* " == *" https://didsheeat.com/api/health "* ]] || exit 2
-printf '%s' "$SITE_ANSWER"
+[[ "$1" == -q && "$*" != *-L* && "$*" != *--location* ]] || exit 2
+[[ "$*" == *'\\n%{http_code}'* && "$*" == *" https://didsheeat.com/api/health" ]] || exit 2
+printf '%s\\n%s' "$SITE_ANSWER" "$SITE_STATUS"
 exit "$CURL_EXIT"
 `;
 
-/** Runs the check when curl prints this and ends with this exit code. */
-function checkWhenAnswered(t, body, exit_code = 0) {
+/** Runs the check when the site gives this answer and curl ends with this exit code. */
+function checkWhenAnswered(t, body, { status = 200, exit_code = 0 } = {}) {
   const folder = scratchFolder(t);
   writeFileSync(join(folder, 'curl'), CURL, { mode: 0o755 });
   const command = 'PATH="$(cd "$STAND_INS" && pwd):$PATH" exec bash "$1"';
@@ -25,6 +26,7 @@ function checkWhenAnswered(t, body, exit_code = 0) {
       ...process.env,
       STAND_INS: forBash(folder),
       SITE_ANSWER: body,
+      SITE_STATUS: String(status),
       CURL_EXIT: String(exit_code),
     },
   });
@@ -44,8 +46,11 @@ for (const [name, ...answer] of [
   ['the server says nothing of backups', health(undefined)],
   ['the answer is not from the server', '<html>is_backup_recent</html>'],
   ['the answer is empty', ''],
-  ['the site answers with an error or not at all', '', 22],
-  ['the answer is cut off', health(true), 18],
+  ['the site does not answer', '', { status: '000', exit_code: 7 }],
+  ['the answer is cut off', health(true), { exit_code: 18 }],
+  ['the answer is a redirect', health(true), { status: 301 }],
+  ['the answer is an error', health(true), { status: 503 }],
+  ['the answer is a page that holds the words', `<p>${health(true)}</p>`],
 ]) {
   test(`fails loudly when ${name}`, async (t) => {
     const { status, output } = await checkWhenAnswered(t, ...answer);

@@ -31,14 +31,16 @@ test('a file is uploaded whole, and is then in the list with the time it was sav
   assert.deepEqual(await storage.list(), []);
   await storage.upload('one.db', path);
 
-  assert.deepEqual(await storage.list(), [{ name: 'one.db', saved_at: new Date(NOW) }]);
+  assert.deepEqual(await storage.list(), [
+    { name: 'one.db', saved_at: new Date(NOW), size_bytes: 'some bytes'.length },
+  ]);
   assert.equal(blobs.contents('one.db').toString(), 'some bytes');
 });
 
 test('a list that comes in several pages is read to its end', async () => {
   const blobs = blobStorageInMemory(clock.now, { page_size: 2 });
   const names = ['1.db', '2.db', '3.db', '4.db', '5.db'];
-  for (const name of names) blobs.put(name);
+  for (const name of names) blobs.put(name, 1);
   const backups = await connect(blobs.sendRequest).list();
   assert.deepEqual(
     backups.map(({ name }) => name),
@@ -55,6 +57,19 @@ test('a backup is never uploaded over another', async (t) => {
 
   await assert.rejects(storage.upload('one.db', path), /answered 412 \(ConditionNotMet\)/);
   assert.equal(blobs.contents('one.db').toString(), 'the first');
+});
+
+test('a request under way ends when it is told to stop', async () => {
+  const stopping = new AbortController();
+  const storage = connect(
+    (_url, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason));
+      }),
+  );
+  const listing = storage.list(stopping.signal);
+  stopping.abort();
+  await assert.rejects(listing, /it could not be reached/);
 });
 
 test('without a managed identity nothing is sent', async () => {
@@ -133,11 +148,22 @@ const FAILURES: { name: string; answer: SendRequest; reason: string }[] = [
     reason: 'its list could not be read',
   },
   {
+    name: 'a backup without a size',
+    answer: storageAnswers(
+      () =>
+        new Response(
+          `<EnumerationResults><Blobs><Blob><Name>${LEAK}</Name><Creation-Time>${NOW}` +
+            '</Creation-Time></Blob></Blobs></EnumerationResults>',
+        ),
+    ),
+    reason: 'its list could not be read',
+  },
+  {
     name: 'a backup without a time',
     answer: storageAnswers(
       () =>
         new Response(
-          `<EnumerationResults><Blobs><Blob><Name>${LEAK}</Name></Blob></Blobs></EnumerationResults>`,
+          `<EnumerationResults><Blobs><Blob><Name>${LEAK}</Name><Content-Length>9</Content-Length></Blob></Blobs></EnumerationResults>`,
         ),
     ),
     reason: 'its list could not be read',

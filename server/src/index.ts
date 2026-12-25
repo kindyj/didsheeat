@@ -41,7 +41,6 @@ const backups = startBackups({
   database,
   clock: systemClock,
   storage: backup_container && azureBlobStorage({ ...backup_container, clock: systemClock }),
-  openDatabase: openSqliteDatabase,
   log_error: console.error,
 });
 console.log(backups.description);
@@ -65,6 +64,7 @@ shutDownWhenTold({
   server,
   database,
   after_answer,
+  backups,
   log_error: console.error,
   onStop: (stop) => process.on('SIGTERM', stop),
   exit: (code) => process.exit(code),

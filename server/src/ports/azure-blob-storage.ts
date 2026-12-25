@@ -24,6 +24,12 @@ export interface AzureBlobOptions {
   sendRequest?: SendRequest | undefined;
 }
 
+/** When to give up on a request. */
+interface Limits {
+  timeout_ms?: number;
+  stop: AbortSignal | undefined;
+}
+
 const tokenSchema = z.object({ access_token: z.string().min(1) });
 
 /**
@@ -42,16 +48,20 @@ export function azureBlobStorage({
   clock,
   sendRequest = fetch,
 }: AzureBlobOptions): BackupStorage {
-  async function ask(url: string, init: RequestInit, timeout_ms = TIMEOUT_MS): Promise<Response> {
+  async function ask(
+    url: string,
+    init: RequestInit,
+    { timeout_ms = TIMEOUT_MS, stop }: Limits,
+  ): Promise<Response> {
     try {
-      const signal = AbortSignal.timeout(timeout_ms);
+      const signal = AbortSignal.any([AbortSignal.timeout(timeout_ms), ...(stop ? [stop] : [])]);
       return await sendRequest(url, { ...init, redirect: 'error', signal });
     } catch (error) {
       throw failure(`it could not be reached (${failureName(error)})`);
     }
   }
 
-  async function accessToken(): Promise<string> {
+  async function accessToken(stop: AbortSignal | undefined): Promise<string> {
     if (identity_endpoint === undefined || identity_header === undefined) {
       throw failure('the web app has no managed identity');
     }
@@ -59,9 +69,11 @@ export function azureBlobStorage({
       resource: STORAGE_RESOURCE,
       'api-version': IDENTITY_VERSION,
     });
-    const response = await ask(`${identity_endpoint}?${query}`, {
-      headers: { 'x-identity-header': identity_header },
-    });
+    const response = await ask(
+      `${identity_endpoint}?${query}`,
+      { headers: { 'x-identity-header': identity_header } },
+      { stop },
+    );
     if (!response.ok) throw failure(`asking for a token was answered ${response.status}`);
     const answer = tokenSchema.safeParse(await response.json().catch(() => undefined));
     if (!answer.success) throw failure('the answer holding its token could not be read');
@@ -72,25 +84,25 @@ export function azureBlobStorage({
   async function askStorage(
     path: string,
     { headers, ...init }: { method: string; headers?: Record<string, string>; body?: Blob },
-    timeout_ms?: number,
+    limits: Limits,
   ): Promise<Response> {
-    const authorization = `Bearer ${await accessToken()}`;
+    const authorization = `Bearer ${await accessToken(limits.stop)}`;
     const dated = { 'x-ms-version': STORAGE_VERSION, 'x-ms-date': clock.now().toUTCString() };
     return ask(
       `${container_url}${path}`,
       { ...init, headers: { ...headers, ...dated, authorization } },
-      timeout_ms,
+      limits,
     );
   }
 
   return {
-    async list() {
+    async list(stop) {
       const backups: SavedBackup[] = [];
       let marker: string | undefined;
       do {
         const query = new URLSearchParams({ restype: 'container', comp: 'list' });
         if (marker !== undefined) query.set('marker', marker);
-        const response = await askStorage(`?${query}`, { method: 'GET' });
+        const response = await askStorage(`?${query}`, { method: 'GET' }, { stop });
         if (!response.ok) throw refusal(response);
         const page = readPage(await response.text().catch(() => ''));
         backups.push(...page.backups);
@@ -98,7 +110,7 @@ export function azureBlobStorage({
       } while (marker !== undefined);
       return backups;
     },
-    async upload(name, file_path) {
+    async upload(name, file_path, stop) {
       const response = await askStorage(
         `/${name}`,
         {
@@ -106,7 +118,7 @@ export function azureBlobStorage({
           headers: { 'x-ms-blob-type': 'BlockBlob', 'if-none-match': '*' },
           body: await openAsBlob(file_path),
         },
-        TRANSFER_TIMEOUT_MS,
+        { timeout_ms: TRANSFER_TIMEOUT_MS, stop },
       );
       if (response.status !== 201) throw refusal(response);
     },
@@ -119,10 +131,11 @@ function readPage(xml: string): { backups: SavedBackup[]; next_marker: string | 
   const backups = [...xml.matchAll(/<Blob>(.*?)<\/Blob>/gs)].map(([, blob = '']) => {
     const name = /<Name>([^<]+)<\/Name>/.exec(blob)?.[1];
     const saved_at = new Date(/<Creation-Time>([^<]+)<\/Creation-Time>/.exec(blob)?.[1] ?? '');
-    if (name === undefined || Number.isNaN(saved_at.getTime())) {
+    const size_bytes = Number(/<Content-Length>(\d+)<\/Content-Length>/.exec(blob)?.[1] ?? NaN);
+    if (name === undefined || Number.isNaN(saved_at.getTime()) || Number.isNaN(size_bytes)) {
       throw failure('its list could not be read');
     }
-    return { name, saved_at };
+    return { name, saved_at, size_bytes };
   });
   const next_marker = /<NextMarker>([^<]+)<\/NextMarker>/.exec(xml)?.[1];
   return { backups, next_marker: next_marker?.replaceAll('&amp;', '&') };

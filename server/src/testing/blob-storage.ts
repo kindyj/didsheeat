@@ -33,9 +33,9 @@ export function blobStorageInMemory(now: () => Date, { page_size = 5000 } = {}) 
     const page = [...blobs]
       .slice(start, start + page_size)
       .map(
-        ([name, { saved_at }]) =>
+        ([name, { contents, saved_at }]) =>
           `<Blob><Name>${name}</Name><Properties><Creation-Time>${saved_at.toUTCString()}` +
-          '</Creation-Time><BlobType>BlockBlob</BlobType></Properties><OrMetadata /></Blob>',
+          `</Creation-Time><Content-Length>${contents.length}</Content-Length><BlobType>BlockBlob</BlobType></Properties><OrMetadata /></Blob>`,
       );
     const end = start + page_size;
     const next = end < blobs.size ? `<NextMarker>from&amp;${end}</NextMarker>` : '<NextMarker />';
@@ -80,7 +80,8 @@ export function blobStorageInMemory(now: () => Date, { page_size = 5000 } = {}) 
     contents: (name: string) => blobs.get(name)?.contents ?? assert.fail(name),
     remove: (name: string) => blobs.delete(name),
     /** Puts a blob there, as somebody other than the server. */
-    put: (name: string) => blobs.set(name, { contents: Buffer.from(''), saved_at: now() }),
+    put: (name: string, size_bytes: number, saved_at = now()) =>
+      blobs.set(name, { contents: Buffer.alloc(size_bytes), saved_at }),
     goDown: () => (is_down = true),
     comeBack: () => (is_down = false),
   };

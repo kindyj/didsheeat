@@ -17,6 +17,8 @@ data/
 *.db
 *.db-shm
 *.db-wal
+*.db.replaced-*
+*.db.restoring-*
 
 # Generated native projects
 ios/

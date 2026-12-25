@@ -1,7 +1,7 @@
 import type { BackupStorage } from '../ports/index.ts';
 import { backupKeeper, type KeeperOptions } from './keep-backups.ts';
+import { deleteLeftoverFolders } from './scratch-folder.ts';
 
-/** Often enough that a failed backup is soon tried again. */
 const CHECK_EVERY_MS = 15 * 60 * 1000;
 
 interface BackupsOptions extends Omit<KeeperOptions, 'storage'> {
@@ -9,21 +9,39 @@ interface BackupsOptions extends Omit<KeeperOptions, 'storage'> {
   storage: BackupStorage | undefined;
 }
 
-/** Checks on the backups now and every 15 minutes from here on. `description` is for the log. */
-export function startBackups({ storage, ...options }: BackupsOptions): {
+export interface Backups {
   isRecent: () => boolean;
+  /** Breaks off a backup under way and takes no more. Call it before the database is closed. */
+  stop: () => Promise<void>;
+  /** For the log. */
   description: string;
-} {
+}
+
+/** Checks on the backups now and every 15 minutes from here on. */
+export function startBackups({ storage, ...options }: BackupsOptions): Backups {
+  try {
+    deleteLeftoverFolders();
+  } catch (error) {
+    options.log_error(error);
+  }
   if (storage === undefined) {
     return {
       isRecent: () => false,
+      stop: () => Promise.resolve(),
       description: 'NO BACKUPS are taken: BACKUP_CONTAINER_URL is not set.',
     };
   }
-  const { isRecent, check } = backupKeeper({ storage, ...options });
+  const { isRecent, check, stop } = backupKeeper({ storage, ...options });
   void check();
-  setInterval(check, CHECK_EVERY_MS).unref();
-  return { isRecent, description: 'The database is backed up once a day.' };
+  const timer = setInterval(check, CHECK_EVERY_MS).unref();
+  return {
+    isRecent,
+    stop: () => {
+      clearInterval(timer);
+      return stop();
+    },
+    description: 'The database is backed up once a day.',
+  };
 }
 
 export { restoreBackup } from './restore-backup.ts';

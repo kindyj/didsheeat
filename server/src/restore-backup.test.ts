@@ -36,7 +36,7 @@ test('the command restores a file, says how many rows it holds, and replaces onl
 
   const third = run(backup_path, restored_path, '--replace');
   assert.equal(third.status, 0, third.stderr);
-  assert.match(third.stdout, /The database it replaced is kept: .+replaced-\d+/);
+  assert.match(third.stdout, /The file it replaced is kept: .+replaced-\d+/);
 });
 
 test('the command explains itself when used wrongly', () => {

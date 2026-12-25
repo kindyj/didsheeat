@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 
 import type { AfterAnswer } from './after-answer.ts';
+import type { Backups } from './backups/index.ts';
 import type { Database } from './ports/index.ts';
 
 interface ShutdownOptions {
@@ -8,6 +9,7 @@ interface ShutdownOptions {
   database: Pick<Database, 'close'>;
   /** What requests have started and not waited for. */
   after_answer: Pick<AfterAnswer, 'finished' | 'unfinished_count'>;
+  backups: Pick<Backups, 'stop'>;
   log_error: (error: unknown) => void;
   /** Called once, here, with what to call when the server is to stop. */
   onStop: (stop: () => void) => void;
@@ -18,12 +20,13 @@ interface ShutdownOptions {
 
 /**
  * When told to stop: takes no more connections, lets the requests in progress and the work they
- * started finish, closes the database and asks to exit.
+ * started finish, breaks off a backup under way, closes the database and asks to exit.
  */
 export function shutDownWhenTold({
   server,
   database,
   after_answer,
+  backups,
   log_error,
   onStop,
   exit,
@@ -41,6 +44,8 @@ export function shutDownWhenTold({
   onStop(() => {
     if (is_stopping) return;
     is_stopping = true;
+    // Now, because it reads the database, which cannot be closed before it has stopped.
+    const backups_stopped = backups.stop();
     const time_is_up = Promise.withResolvers<void>();
     const cut_off = setTimeout(() => {
       server.closeAllConnections();
@@ -48,7 +53,10 @@ export function shutDownWhenTold({
     }, limit_ms);
     // Stops listening and closes idle connections now. Calls back once every connection has gone.
     server.close(async () => {
-      await Promise.race([after_answer.finished(), time_is_up.promise]);
+      await Promise.race([
+        Promise.all([after_answer.finished(), backups_stopped]),
+        time_is_up.promise,
+      ]);
       clearTimeout(cut_off);
       const left = after_answer.unfinished_count();
       if (left > 0) {

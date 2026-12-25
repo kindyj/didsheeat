@@ -12,8 +12,9 @@ export interface Database {
   transaction<T>(work: () => T): T;
   /**
    * Copies the whole database, as it is at one moment, into the file at `path`, replacing what a
-   * database there held. Both can be in use meanwhile. Not for a database in memory.
+   * database there held. This one can be in use meanwhile, but not be closed: stop the copy with
+   * `signal` first.
    */
-  copyTo(path: string): Promise<void>;
+  copyTo(path: string, signal?: AbortSignal): Promise<void>;
   close(): void;
 }
