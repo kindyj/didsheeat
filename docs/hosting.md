@@ -78,7 +78,7 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` once the
 
 ## Deploying
 
-**Node 22.18 or later in the 22 line is needed on the PC and on the host.** An older one cannot start the server. Before the first deploy of a version with backups, read both: `node --version` in Git Bash, and [in a shell in the app](#a-shell-in-the-app).
+**Node 22.18 or later in the 22 line is needed on the PC and on the host.** Before 22.16 the server does not start, and before 22.18 the tests of the backups fail. Before the first deploy of a version with backups, read both: `node --version` in Git Bash, and [in a shell in the app](#a-shell-in-the-app).
 
 `bash scripts/deploy.sh` from Git Bash on Windows, signed in to `az`. Add `--dry-run` for everything except the upload; it lists every reason a real deploy would be refused and exits non-zero if there is one. `--dry-run <branch>` does the same for another branch on GitHub, such as a pull request's, and always ends in a refusal because the branch is not `main`.
 
@@ -217,13 +217,13 @@ npx tsx server/src/restore-backup.ts <backup file> <new file>
 
 The new file belongs outside any repository, as the backup does.
 
-The command checks that the file is whole and that this server can run on it, empties the tables of sessions and mailed links in a copy, writes the copy to the given path, checks it again there and prints how many rows each table has. It ends with `RESTORED ... and checked.`, or with `NOT RESTORED:`, the reason and exit code 1. It prints no entry, name or address. Delete both files afterwards.
+The command checks that the file is whole and that this server can run on it, empties the tables of sessions and mailed links in a copy, writes the copy to the given path, checks it again there and prints how many rows each table has. It ends with `RESTORED ... and checked.`, or with `NOT RESTORED:`, the reason and exit code 1. It prints no entry, name or address. Delete both files afterwards, and the empty one beside the new file with `.nothing-before-` in its name.
 
 ### Restoring the live database
 
 **This loses every entry recorded since the backup, and brings back entries deleted since.** Ask the owner first. The same steps apply when the server does not start because the database file is damaged. They have not been run on the host yet.
 
-**The site stays closed from step 2 to step 8.** Until the accounts are put right in step 7, a caregiver who was removed is back in the household, a deleted account exists again and an old password works.
+**The site stays closed from step 2 to step 8.** Do not open it before step 7 is done.
 
 Run the `az` commands in Git Bash at the repository's root, after `export MSYS_NO_PATHCONV=1`.
 
@@ -236,7 +236,7 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    curl -s -o /dev/null -w '%{http_code}\n' https://didsheeat.com/api/health
    ```
 
-   Go on only when the last prints `403`.
+   Go on only when the last prints `403`. Note the time in UTC, as `date -u` prints it: step 5 may need it.
 
 3. Stop backups, then give the server an empty database elsewhere, so that it runs and has the live file closed. In this order, or the empty one could be saved as today's backup.
 
@@ -258,15 +258,20 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    node server/src/restore-backup.js /home/data/restore/backup.db /home/data/didsheeat.db --replace
    ```
 
-   It moves the old file aside as it is, even a damaged one, and prints its new path after `The database from before the restore:`. The path ends in `.replaced-` and a number. Note it: step 7 needs it. If it says `NOT RESTORED`, nothing was changed, and the message says why. Every session has ended and no link that was mailed works any more, so everybody signs in again.
+   It moves the old file aside as it is, even a damaged one, and prints its new path after `The database from before the restore:`. The path ends in `.replaced-` and a number. Note it: step 7 needs it. When it prints `USE THE "PASSWORDS ENDED" COMMANDS`, note that too. A `WARNING` names a file to delete in step 9. If it says `NOT RESTORED`, nothing was changed, and the message says why. Every session has ended and no link that was mailed works any more, so everybody signs in again.
 
-   **If the command was cut off, its output was lost or another backup is to be restored, run it again.** When an earlier run has already replaced the live file, it changes nothing and lists each kept file with the time it was replaced. The one from before the restore is the oldest that was replaced since the site was closed in step 2. Name it, and the command goes on with it and prints its path again:
+   **If the command was cut off, its output was lost or another backup is to be restored, run it again.**
+
+   - First make sure that the earlier run has ended: `ps aux | grep '[r]estore-backup'` must print nothing. If the command then says that another restore has not ended, delete the file it names and run it again.
+   - To restore another backup after step 6, do step 3 again first and wait 5 minutes.
+
+   When an earlier run has already replaced the live file, the command changes nothing and lists each kept file with its time. The one from before the restore is the oldest since the time noted in step 2. Name it, and the command goes on with it and prints its path again:
 
    ```sh
    node server/src/restore-backup.js /home/data/restore/backup.db /home/data/didsheeat.db --replace --keep /home/data/didsheeat.db.replaced-<number>
    ```
 
-   What the earlier run had put in place then gets a name with `.set-aside-` and a number, and is not used again. If every kept file is older than step 2, they are of an earlier restore: move them to another folder or delete them, and run the command without `--keep`.
+   What the earlier run had put in place then gets a name with `.set-aside-` and a number, and is not used again. If every kept file is older than step 2, they are of an earlier restore: move them to another folder or delete them, and run the command without `--keep`. If there was no database before the restore, an empty file with `.nothing-before-` in its name says so, and no `--keep` is needed.
 
 6. Give the server the restored database. It then makes the changes that a backup from an older version lacks.
 
@@ -274,7 +279,14 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    az webapp config appsettings set -g didsheeat -n didsheeat --output none --settings DATABASE_PATH=/home/data/didsheeat.db
    ```
 
-7. **Put the accounts right: removed caregivers, deleted accounts and changed passwords.** Wait until the server has restarted. Then, in the shell, with the path that the last run in step 5 printed after `The database from before the restore:` at the end of the first line:
+7. **Put the accounts right: removed caregivers, deleted accounts and changed passwords.** Wait until the server has restarted. Then choose the commands:
+
+   - **If the database was lost or is empty, or step 5 printed `USE THE "PASSWORDS ENDED" COMMANDS`,** do not run the accounts commands. Use the `PASSWORDS ENDED` commands at the end of this step.
+   - **After a suspected break-in,** do not use the old file. Use the `PASSWORDS ENDED` commands, and go through the caregivers by hand.
+   - **If the old file cannot be read,** use the `PASSWORDS ENDED` commands.
+   - Otherwise use the accounts commands, which come first.
+
+   **The accounts commands.** In the shell, with the path that the last run in step 5 printed after `The database from before the restore:` at the end of the first line:
 
    ```sh
    node - /home/data/didsheeat.db /home/data/didsheeat.db.replaced-<number> <<'JS'
@@ -288,6 +300,9 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    if (!existsSync(live)) throw new Error(`There is no file at ${live}.`);
    const database = new DatabaseSync(live);
    database.prepare('ATTACH ? AS kept').run(`${pathToFileURL(kept)}?mode=ro`);
+   if (!database.prepare('SELECT 1 FROM kept.caregivers LIMIT 1').get()) {
+     throw new Error('The old file has no caregivers. Use the commands that end every password.');
+   }
    database.exec(`
      BEGIN IMMEDIATE;
      INSERT INTO households SELECT * FROM kept.households
@@ -330,9 +345,7 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    JS
    ```
 
-   **After a suspected break-in, do not use the old file:** use the commands below instead, and go through the caregivers by hand.
-
-   **If the old file cannot be read,** nothing says who was removed, which account was deleted or which password was changed. End every password and Google link, so that each caregiver chooses a new password by mail:
+   **The `PASSWORDS ENDED` commands.** They end every password and Google link, so that each caregiver chooses a new password by mail:
 
    ```sh
    node - /home/data/didsheeat.db <<'JS'
@@ -374,8 +387,8 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
 
 9. Delete every copy that is no longer needed. Each holds everybody's entries until somebody deletes it.
 
-   - On the host: `/home/data/restore`, and any `/home/data/didsheeat.db.restoring-<number>`, which a restore that was cut off leaves, and `/home/data/didsheeat.db.set-aside-<number>`, which a repeated one leaves.
-   - On the host, once it is certain that it is not needed: `/home/data/didsheeat.db.replaced-<number>`, and any file with that name that ends in `-journal`.
+   - On the host: `/home/data/restore`, and any `/home/data/didsheeat.db.restoring-<number>`, which a restore that was cut off leaves, and `/home/data/didsheeat.db.nothing-before-<number>`, which is empty.
+   - On the host, once it is certain that it is not needed: `/home/data/didsheeat.db.replaced-<number>` and `/home/data/didsheeat.db.set-aside-<number>`, and any file with such a name that ends in `-journal`.
    - On the PC: the backup that was downloaded, and the file it was proved with.
 
 ## Not in place yet

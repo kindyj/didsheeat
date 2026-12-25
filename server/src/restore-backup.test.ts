@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -27,9 +29,17 @@ test('the command restores a file, says how many rows it holds, and replaces onl
   assert.equal(second.status, 1);
   assert.match(second.stderr, /NOT RESTORED: There is already a file/);
 
+  await rm(restored_path);
+  await writeFile(restored_path, 'an old one');
+  await rm(
+    join(folder, readdirSync(folder).find((name) => name.includes('.nothing-before-')) ?? ''),
+  );
+  await mkdir(`${restored_path}.restoring-20260101000000000`);
   const third = runRestore(backup_path, restored_path, '--replace');
   assert.equal(third.status, 0, third.stderr);
   assert.match(third.stdout, /The database from before the restore: .+replaced-\d+/);
+  assert.match(third.stdout, /WARNING: could not be deleted: .+restoring-20260101000000000/);
+  assert.match(third.stdout, /RESTORED/);
 });
 
 test('the command explains itself when used wrongly', () => {

@@ -1,12 +1,13 @@
 // Runs the commands that docs/hosting.md gives for the accounts after a restore.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { copyFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 
 import { isPasswordCorrect } from './auth/passwords.ts';
+import { migrate } from './migrations.ts';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { everythingInFile, serverWithEntries } from './testing/backups.ts';
 import { runRestore, runRestoreUntilMove } from './testing/restore-command.ts';
@@ -168,17 +169,23 @@ async function closedSite(t: TestContext) {
   return { backup_path, live_path, accounts: { households, caregivers, google_identities } };
 }
 
-/** Does what the docs say after a run that may have been cut off, and returns the path to use. */
+/** Does what the docs say after a run that may have been cut off, and returns what it names. */
 function runAgain(backup_path: string, live_path: string): string {
-  let again = runRestore(backup_path, live_path, '--replace');
+  const replace = [backup_path, live_path, '--replace'];
+  let again = runRestore(...replace);
+  if (again.stderr.includes('Another restore began')) {
+    const [, lock_path = ''] = /^ {2}(.+\.restore-lock)$/m.exec(again.stderr) ?? [];
+    rmSync(lock_path);
+    again = runRestore(...replace);
+  }
   if (again.status !== 0) {
     const [, oldest = ''] = /^ {2}(.+\.replaced-\d+) {2}\(/m.exec(again.stderr) ?? [];
     assert.ok(existsSync(oldest), again.stderr);
-    again = runRestore(backup_path, live_path, '--replace', '--keep', oldest);
+    again = runRestore(...replace, '--keep', oldest);
   }
   assert.equal(again.status, 0, again.stderr);
-  const [, kept_path] = /^The database from before the restore: (.+)$/m.exec(again.stdout) ?? [];
-  return kept_path ?? assert.fail(again.stdout);
+  const [, named] = /^The database from before the restore: (.+)$/m.exec(again.stdout) ?? [];
+  return named ?? assert.fail(again.stdout);
 }
 
 function assertAccountsPutRight(live_path: string, kept_path: string, accounts: object) {
@@ -213,5 +220,69 @@ for (const moves of [0, 1, 2, 3]) {
     const named_path = runAgain(backup_path, live_path);
     assert.equal(named_path, kept_path);
     assertAccountsPutRight(live_path, named_path, accounts);
+  });
+}
+
+const USE_OTHER_COMMANDS = /USE THE "PASSWORDS ENDED" COMMANDS in step 7/;
+
+function makeEmptyDatabase(path: string) {
+  const database = openSqliteDatabase(path);
+  migrate(database);
+  database.close();
+}
+
+/** Ends the passwords as the docs say, and checks that everything else of the backup is there. */
+function assertRestoredWithPasswordsEnded(live_path: string, backup_path: string) {
+  runScript('PASSWORDS ENDED', live_path);
+  const live = everythingInFile(live_path).rows;
+  const backup = everythingInFile(backup_path).rows;
+  for (const table of ['caregivers', 'households', 'babies', 'feedings']) {
+    assert.ok(backup[table]?.length, table);
+    assert.equal(live[table]?.length, backup[table].length, table);
+  }
+}
+
+test('when an empty database was replaced, it says which commands to use, and the others refuse', async (t) => {
+  const { folder, restored_path: backup_path } = await restoredAndKept(t);
+  const live_path = join(folder, 'closed.db');
+  makeEmptyDatabase(live_path);
+  const { status, stdout } = runRestore(backup_path, live_path, '--replace');
+  assert.equal(status, 0);
+  assert.match(stdout, USE_OTHER_COMMANDS);
+  const kept_path = runAgain(backup_path, live_path);
+
+  const before = everythingInFile(live_path);
+  const refused = start('ACCOUNTS PUT RIGHT', live_path, kept_path);
+  assert.equal(refused.status, 1);
+  assert.equal(refused.stdout, '');
+  assert.match(refused.stderr, /The old file has no caregivers/);
+  assert.deepEqual(everythingInFile(live_path), before);
+  assertRestoredWithPasswordsEnded(live_path, backup_path);
+});
+
+test('the other commands are not named when the old file has caregivers', async (t) => {
+  const { backup_path, live_path } = await closedSite(t);
+  assert.doesNotMatch(runRestore(backup_path, live_path, '--replace').stdout, USE_OTHER_COMMANDS);
+});
+
+for (const moves of [0, 1, undefined]) {
+  const how = moves === undefined ? 'whole' : `cut off after ${moves} moves`;
+  test(`without a database before, every run after one that was ${how} says so`, async (t) => {
+    const { folder, restored_path: backup_path } = await restoredAndKept(t);
+    const live_path = join(folder, 'closed.db');
+    const first = [backup_path, live_path, '--replace'];
+    if (moves === undefined) assert.match(runRestore(...first).stdout, USE_OTHER_COMMANDS);
+    else assert.equal(runRestoreUntilMove(moves, ...first).stdout, '');
+    // As a server does that is started without its database.
+    if (!existsSync(live_path)) makeEmptyDatabase(live_path);
+
+    for (const run of [2, 3]) {
+      assert.equal(runAgain(backup_path, live_path), 'there was none', `run ${run}`);
+    }
+    assert.deepEqual(
+      readdirSync(folder).filter((name) => name.startsWith('closed.db.replaced-')),
+      [],
+    );
+    assertRestoredWithPasswordsEnded(live_path, backup_path);
   });
 }

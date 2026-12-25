@@ -15,9 +15,12 @@ dist/
 # The database and anything else the server writes.
 data/
 *.db
+*.db-journal
 *.db-shm
 *.db-wal
+*.db.nothing-before-*
 *.db.replaced-*
+*.db.restore-lock
 *.db.restoring-*
 *.db.set-aside-*
 

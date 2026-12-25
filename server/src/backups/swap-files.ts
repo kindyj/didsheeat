@@ -1,33 +1,41 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { rename, rm } from 'node:fs/promises';
-import { basename, dirname, resolve } from 'node:path';
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { rename, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 
 /** What SQLite keeps beside a database file. Left there, it would be applied to the next one. */
 export const COMPANIONS = ['', '-journal', '-wal', '-shm'];
+
+const OWN_ENDING =
+  /^(?:-journal|-wal|-shm|\.(?:restoring|replaced|nothing-before|set-aside|restore-lock).*)?$/;
 
 /**
  * The files a restore leaves beside the database, each with the time of its run in its name:
  * - `restoring`: the new file, until it is put in place.
  * - `replaced`: the database from before the restore.
+ * - `nothing-before`: an empty file that says that there was no database before the restore.
  * - `set-aside`: what an earlier run of the same restore had put in place.
  */
-type Kind = 'restoring' | 'replaced' | 'set-aside';
+type Kind = 'restoring' | 'replaced' | 'nothing-before' | 'set-aside';
 
 interface SwapOptions {
   database_path: string;
   /** Whether a file already there may be replaced. */
   may_replace: boolean;
-  /** The `replaced` file of an earlier run that this one is to go on with. */
+  /** The `replaced` or `nothing-before` file of an earlier run that this one is to go on with. */
   keep_path: string | undefined;
   /** The time of this run, as in the names of its files. */
   stamp: string;
 }
 
 export interface Swap {
-  /** The database from before the restore, once the swap is done. */
+  /** The database from before the restore, once the swap is done. Absent when there was none. */
   kept_path: string | undefined;
   /** Where to move each file that is there now. */
   moves: { from: string; to: string }[];
+  /** The `nothing-before` file to make. */
+  marker_path: string | undefined;
+  /** Whether the database there now is taken for one that an earlier run put in place. */
+  replaces_restored: boolean;
 }
 
 export function pathBeside(database_path: string, kind: Kind, stamp: string): string {
@@ -40,9 +48,12 @@ export function pathBeside(database_path: string, kind: Kind, stamp: string): st
  */
 export function planSwap({ database_path, may_replace, keep_path, stamp }: SwapOptions): Swap {
   const pathOf = (kind: Kind, of_stamp: string) => pathBeside(database_path, kind, of_stamp);
+  const pathsOf = (kind: Kind) =>
+    stampsBeside(database_path, kind).map((of_stamp) => pathOf(kind, of_stamp));
   const old_files = COMPANIONS.map((ending) => database_path + ending).filter(existsSync);
-  const kept = stampsBeside(database_path, 'replaced');
-  const [in_the_way] = [...old_files, ...kept.map((of_stamp) => pathOf('replaced', of_stamp))];
+  const kept = pathsOf('replaced');
+  const markers = pathsOf('nothing-before');
+  const [in_the_way] = [...old_files, ...kept];
   if (in_the_way !== undefined && !may_replace) {
     throw new Error(`There is already a file at ${in_the_way}. Nothing was changed.`);
   }
@@ -50,38 +61,68 @@ export function planSwap({ database_path, may_replace, keep_path, stamp }: SwapO
     old_files.map((from) => ({ from, to: path + from.slice(database_path.length) }));
 
   const has_database = existsSync(database_path);
-  if (kept.length === 0 && keep_path === undefined) {
+  if (kept.length === 0 && markers.length === 0 && keep_path === undefined) {
     const kept_path = has_database ? pathOf('replaced', stamp) : undefined;
-    return { kept_path, moves: moveTo(kept_path ?? pathOf('set-aside', stamp)) };
+    return {
+      kept_path,
+      moves: moveTo(kept_path ?? pathOf('set-aside', stamp)),
+      marker_path: has_database ? undefined : pathOf('nothing-before', stamp),
+      replaces_restored: false,
+    };
   }
 
   // A run that was cut off between its first move and its last has left both of its files.
-  const restoring = stampsBeside(database_path, 'restoring');
-  const cut_off = has_database ? undefined : kept.find((of_stamp) => restoring.includes(of_stamp));
+  const cut_off = has_database
+    ? undefined
+    : stampsBeside(database_path, 'restoring')
+        .map((of_stamp) => pathOf('replaced', of_stamp))
+        .find((path) => kept.includes(path));
+  // With files of both kinds, or a file that may be of an older restore, only the owner can tell.
+  const unasked = markers.length === 0 ? cut_off : kept.length === 0 ? markers[0] : undefined;
   const chosen =
     keep_path === undefined
-      ? cut_off
-      : kept.find((of_stamp) => resolve(pathOf('replaced', of_stamp)) === resolve(keep_path));
-  if (chosen === undefined) throw new Error(explainKept(database_path, kept));
+      ? unasked
+      : [...kept, ...markers].find((path) => resolve(path) === resolve(keep_path));
+  if (chosen === undefined) throw new Error(explainKept(database_path));
 
-  const kept_path = pathOf('replaced', chosen);
-  if (has_database) return { kept_path, moves: moveTo(pathOf('set-aside', stamp)) };
   // Without the database itself, what is left of it belongs to the file that was moved last.
-  const last_kept = kept.at(-1) ?? chosen;
-  const last_aside = stampsBeside(database_path, 'set-aside').at(-1) ?? '';
-  const last =
-    last_aside > last_kept ? pathOf('set-aside', last_aside) : pathOf('replaced', last_kept);
-  return { kept_path, moves: moveTo(last) };
+  const last_moved = [...kept, ...pathsOf('set-aside')].toSorted(byTime).at(-1);
+  const aside_path = pathOf('set-aside', stamp);
+  return {
+    kept_path: kept.includes(chosen) ? chosen : undefined,
+    moves: moveTo(has_database ? aside_path : (last_moved ?? aside_path)),
+    marker_path: undefined,
+    replaces_restored: has_database,
+  };
+}
+
+/** The database's own files and those of restores, except this run's new one, to compare later. */
+export function filesBeside(database_path: string, new_path: string): string {
+  const folder = dirname(database_path);
+  const name_length = basename(database_path).length;
+  const names = readdirSync(folder).filter(
+    (name) =>
+      name.startsWith(basename(database_path)) &&
+      !name.startsWith(basename(new_path)) &&
+      OWN_ENDING.test(name.slice(name_length)),
+  );
+  return JSON.stringify(
+    names.toSorted().map((name) => {
+      const { size, mtimeMs, ino } = statSync(join(folder, name));
+      return [name, size, mtimeMs, ino];
+    }),
+  );
 }
 
 /** Moves the old files aside and the new one in. Puts the old ones back if that fails. */
 export async function swapIn(
   new_path: string,
   database_path: string,
-  moves: Swap['moves'],
+  { moves, marker_path }: Swap,
 ): Promise<void> {
   const moved: Swap['moves'] = [];
   try {
+    if (marker_path !== undefined) await writeFile(marker_path, '', { flag: 'wx' });
     for (const { from, to } of moves) {
       if (existsSync(to)) throw new Error(`There is already a file at ${to}.`);
       await rename(from, to);
@@ -89,7 +130,9 @@ export async function swapIn(
     }
     await rename(new_path, database_path);
   } catch (error) {
-    for (const { from, to } of moved) await rename(to, from);
+    // The database itself last: until it is back, the next run sees that this one was cut off.
+    for (const { from, to } of moved.toReversed()) await rename(to, from);
+    if (marker_path !== undefined) await rm(marker_path, { force: true });
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(
       `The file at ${database_path} could not be replaced. Is a server using it? ${reason}`,
@@ -98,14 +141,15 @@ export async function swapIn(
   }
 }
 
-/** Deletes the new files of runs that were cut off, which nothing needs once one has succeeded. */
-export async function deleteUnfinished(database_path: string): Promise<void> {
-  for (const stamp of stampsBeside(database_path, 'restoring')) {
-    for (const ending of COMPANIONS) {
-      await rm(pathBeside(database_path, 'restoring', stamp) + ending, { force: true });
-    }
-  }
+/** The new files of runs that were cut off, which nothing needs once one has succeeded. */
+export function unfinishedFiles(database_path: string): string[] {
+  return stampsBeside(database_path, 'restoring').flatMap((stamp) =>
+    COMPANIONS.map((ending) => pathBeside(database_path, 'restoring', stamp) + ending),
+  );
 }
+
+const stampIn = (path: string) => path.slice(-17);
+const byTime = (one: string, other: string) => stampIn(one).localeCompare(stampIn(other));
 
 /** The times in the names of these files, the oldest first. */
 function stampsBeside(database_path: string, kind: Kind): string[] {
@@ -119,18 +163,31 @@ function stampsBeside(database_path: string, kind: Kind): string[] {
     .toSorted();
 }
 
-function explainKept(database_path: string, kept: string[]): string {
-  if (kept.length === 0) return `No file of an earlier restore is kept beside ${database_path}.`;
-  const lines = kept.map((stamp) => {
-    const time = stamp.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\d+$/, '$1-$2-$3 $4:$5:$6');
-    return `  ${pathBeside(database_path, 'replaced', stamp)}  (replaced at ${time} UTC)`;
-  });
+function explainKept(database_path: string): string {
+  const lines = (['replaced', 'nothing-before'] as const)
+    .flatMap((kind) =>
+      stampsBeside(database_path, kind).map((stamp) => ({
+        path: pathBeside(database_path, kind, stamp),
+        what: kind === 'replaced' ? 'replaced' : 'there was no database',
+      })),
+    )
+    .toSorted((one, other) => byTime(one.path, other.path))
+    .map(({ path, what }) => {
+      const time = stampIn(path).replace(
+        /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\d+$/,
+        '$1-$2-$3 $4:$5:$6',
+      );
+      return `  ${path}  (${what} at ${time} UTC)`;
+    });
+  if (lines.length === 0) {
+    return `No file of an earlier restore is kept beside ${database_path}. Nothing was changed.`;
+  }
   return [
     'An earlier run kept these files, the oldest first. Nothing was changed.',
     ...lines,
-    'The one from before the restore is the oldest that was replaced since the site was closed.',
+    'The one from before the restore is the oldest since the site was closed.',
     'Run the command again with --replace --keep and the path of that file.',
-    'If none was replaced since then, they are of an earlier restore: move them to another folder',
+    'If none is from since then, they are of an earlier restore: move them to another folder',
     'or delete them, and run the command again without --keep.',
   ].join('\n');
 }

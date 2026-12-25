@@ -18,18 +18,25 @@ try {
   if (backup_path === undefined || database_path === undefined || others.length > 0) {
     throw new Error(USAGE);
   }
-  const { row_counts, emptied_tables, kept_path } = await restoreBackup({
-    backup_path,
-    database_path,
-    may_replace: values.replace,
-    keep_path: values.keep,
-    migrations: MIGRATIONS,
-    clock: systemClock,
-    openDatabase: openSqliteDatabase,
-  });
+  const { row_counts, emptied_tables, kept_path, accounts_missing, not_deleted } =
+    await restoreBackup({
+      backup_path,
+      database_path,
+      may_replace: values.replace,
+      keep_path: values.keep,
+      migrations: MIGRATIONS,
+      clock: systemClock,
+      openDatabase: openSqliteDatabase,
+    });
   console.log('Rows in each table:', row_counts);
   console.log(`Emptied, so everybody signs in again: ${emptied_tables.join(', ')}`);
   console.log(`The database from before the restore: ${kept_path ?? 'there was none'}`);
+  if (accounts_missing !== undefined) {
+    console.log(
+      `USE THE "PASSWORDS ENDED" COMMANDS in step 7 of the restore: ${accounts_missing}.`,
+    );
+  }
+  for (const line of not_deleted) console.log(`WARNING: could not be deleted: ${line}`);
   console.log(`RESTORED ${backup_path} to ${database_path}, and checked.`);
 } catch (error) {
   console.error('NOT RESTORED:', error instanceof Error ? error.message : error);
