@@ -258,12 +258,15 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    node server/src/restore-backup.js /home/data/restore/backup.db /home/data/didsheeat.db --replace
    ```
 
-   It moves the old file aside as it is, even a damaged one, and prints its new path after `The database from before the restore:`. The path ends in `.replaced-` and a number. Note it: step 7 needs it. When it prints `USE THE "PASSWORDS ENDED" COMMANDS`, note that too. A `WARNING` names a file to delete in step 9. If it says `NOT RESTORED`, nothing was changed, and the message says why. Every session has ended and no link that was mailed works any more, so everybody signs in again.
+   It moves the old file aside as it is, even a damaged one, and prints its new path and the time after `The database from before the restore:`. The path ends in `.replaced-` and a number. Without an old file it prints `there was none`. A `WARNING` names a file to delete in step 9. If it says `NOT RESTORED`, nothing was changed, and the message says why. Every session has ended and no link that was mailed works any more, so everybody signs in again.
+
+   **If a `.replaced-` or `.nothing-before-` file from an earlier incident is in `/home/data`, move it to another folder first.** `ls -a /home/data` shows them, with the time in UTC in the name.
 
    **If the command was cut off, its output was lost or another backup is to be restored, run it again.**
 
    - First make sure that the earlier run has ended: `ps aux | grep '[r]estore-backup'` must print nothing. If the command then says that another restore has not ended, delete the file it names and run it again.
    - To restore another backup after step 6, do step 3 again first and wait 5 minutes.
+   - If the site has been opened since, start again from step 2, with a new time.
 
    When an earlier run has already replaced the live file, the command changes nothing and lists each kept file with its time. The one from before the restore is the oldest since the time noted in step 2. Name it, and the command goes on with it and prints its path again:
 
@@ -271,7 +274,7 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    node server/src/restore-backup.js /home/data/restore/backup.db /home/data/didsheeat.db --replace --keep /home/data/didsheeat.db.replaced-<number>
    ```
 
-   What the earlier run had put in place then gets a name with `.set-aside-` and a number, and is not used again. If every kept file is older than step 2, they are of an earlier restore: move them to another folder or delete them, and run the command without `--keep`. If there was no database before the restore, an empty file with `.nothing-before-` in its name says so, and no `--keep` is needed.
+   What the earlier run had put in place then gets a name with `.set-aside-` and a number, and is not used again. If every kept file is older than step 2, move them to another folder and run the command without `--keep`. If there was no database before the restore, an empty file with `.nothing-before-` in its name says so, and no `--keep` is needed.
 
 6. Give the server the restored database. It then makes the changes that a backup from an older version lacks.
 
@@ -279,73 +282,7 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    az webapp config appsettings set -g didsheeat -n didsheeat --output none --settings DATABASE_PATH=/home/data/didsheeat.db
    ```
 
-7. **Put the accounts right: removed caregivers, deleted accounts and changed passwords.** Wait until the server has restarted. Then choose the commands:
-
-   - **If the database was lost or is empty, or step 5 printed `USE THE "PASSWORDS ENDED" COMMANDS`,** do not run the accounts commands. Use the `PASSWORDS ENDED` commands at the end of this step.
-   - **After a suspected break-in,** do not use the old file. Use the `PASSWORDS ENDED` commands, and go through the caregivers by hand.
-   - **If the old file cannot be read,** use the `PASSWORDS ENDED` commands.
-   - Otherwise use the accounts commands, which come first.
-
-   **The accounts commands.** In the shell, with the path that the last run in step 5 printed after `The database from before the restore:` at the end of the first line:
-
-   ```sh
-   node - /home/data/didsheeat.db /home/data/didsheeat.db.replaced-<number> <<'JS'
-   const { existsSync } = require('node:fs');
-   const { DatabaseSync } = require('node:sqlite');
-   const { pathToFileURL } = require('node:url');
-   const [, , live, kept] = process.argv;
-   if (live.includes('.replaced-') || !kept?.includes('.replaced-')) {
-     throw new Error('Give the live file first, then the one with .replaced- in its name.');
-   }
-   if (!existsSync(live)) throw new Error(`There is no file at ${live}.`);
-   const database = new DatabaseSync(live);
-   database.prepare('ATTACH ? AS kept').run(`${pathToFileURL(kept)}?mode=ro`);
-   if (!database.prepare('SELECT 1 FROM kept.caregivers LIMIT 1').get()) {
-     throw new Error('The old file has no caregivers. Use the commands that end every password.');
-   }
-   database.exec(`
-     BEGIN IMMEDIATE;
-     INSERT INTO households SELECT * FROM kept.households
-       WHERE id NOT IN (SELECT id FROM households);
-     DELETE FROM caregivers WHERE id NOT IN (SELECT id FROM kept.caregivers);
-     UPDATE caregivers SET is_owner = 0;
-     UPDATE caregivers SET (household_id, email, password_hash, joined_at_ms) = (
-       SELECT household_id, email, password_hash, joined_at_ms
-       FROM kept.caregivers AS now WHERE now.id = caregivers.id
-     );
-     INSERT INTO caregivers SELECT * FROM kept.caregivers
-       WHERE id NOT IN (SELECT id FROM caregivers);
-     UPDATE caregivers SET is_owner = (
-       SELECT is_owner FROM kept.caregivers AS now WHERE now.id = caregivers.id
-     );
-     DELETE FROM households WHERE id NOT IN (SELECT id FROM kept.households);
-     UPDATE households SET display_units = (
-       SELECT display_units FROM kept.households AS now WHERE now.id = households.id
-     );
-     DELETE FROM google_identities;
-     INSERT INTO google_identities SELECT * FROM kept.google_identities;
-     COMMIT;
-   `);
-   console.log('ACCOUNTS PUT RIGHT');
-   JS
-   ```
-
-   It changes the live file only. Every household, caregiver, password and linked Google account is then as it was just before the restore, and only the entries are of the backup's day. Unless it ends with `ACCOUNTS PUT RIGHT`, nothing was changed.
-
-   If it stops with `attempt to write a readonly database`, the old file has an unfinished journal beside it. Have SQLite finish it, then run the commands above again:
-
-   ```sh
-   node - /home/data/didsheeat.db.replaced-<number> <<'JS'
-   const { existsSync } = require('node:fs');
-   const { DatabaseSync } = require('node:sqlite');
-   const [, , kept] = process.argv;
-   if (!existsSync(kept)) throw new Error(`There is no file at ${kept}.`);
-   new DatabaseSync(kept).prepare('SELECT count(*) FROM sqlite_schema').get();
-   console.log('JOURNAL FINISHED');
-   JS
-   ```
-
-   **The `PASSWORDS ENDED` commands.** They end every password and Google link, so that each caregiver chooses a new password by mail:
+7. **End every password, then settle who belongs in each household.** Do this after every restore. Wait until the server has restarted. In the shell, first end every password and Google link, so that each caregiver chooses a new password by mail:
 
    ```sh
    node - /home/data/didsheeat.db <<'JS'
@@ -364,7 +301,27 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
    JS
    ```
 
-   Before step 8, the owner goes through the caregivers of each household and settles who belongs in it.
+   Go on only when it prints `PASSWORDS ENDED`. Then list every household with its caregivers. Each line has the caregiver's id, when they joined and their address. The app holds no names of caregivers.
+
+   ```sh
+   cd /home/site/wwwroot
+   node server/src/household-caregivers.js /home/data/didsheeat.db list
+   ```
+
+   The owner of the site goes through the whole list by hand, asking the households where needed. For a caregiver who should not be in a household, use the id from the list and one of these. They do what the app does, by the same code:
+
+   ```sh
+   node server/src/household-caregivers.js /home/data/didsheeat.db remove <id>
+   node server/src/household-caregivers.js /home/data/didsheeat.db delete-account <id>
+   node server/src/household-caregivers.js /home/data/didsheeat.db make-owner <id>
+   ```
+
+   - `remove` moves the caregiver into a household of their own. Their account stays.
+   - `delete-account` deletes the account. With the last caregiver of a household it deletes the household and everything in it.
+   - The owner of a household with others in it cannot be removed or deleted. First make another caregiver its owner with `make-owner`.
+   - `NOTHING WAS CHANGED` is followed by the reason.
+
+   List them again at the end, and do step 8 only when the list is right. The kept file is not needed for this step. It is kept only as a record until step 9.
 
 8. Open the site, and turn backups on again once it answers. `--action Deny` is needed: without it the command looks for a rule that allows.
 
@@ -387,8 +344,8 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
 
 9. Delete every copy that is no longer needed. Each holds everybody's entries until somebody deletes it.
 
-   - On the host: `/home/data/restore`, and any `/home/data/didsheeat.db.restoring-<number>`, which a restore that was cut off leaves, and `/home/data/didsheeat.db.nothing-before-<number>`, which is empty.
-   - On the host, once it is certain that it is not needed: `/home/data/didsheeat.db.replaced-<number>` and `/home/data/didsheeat.db.set-aside-<number>`, and any file with such a name that ends in `-journal`.
+   - On the host: `/home/data/restore`, and any `/home/data/didsheeat.db.restoring-<number>`, which a restore that was cut off leaves, `/home/data/didsheeat.db.nothing-before-<number>` and `/home/data/didsheeat.db.restore-lock`, which are empty.
+   - On the host, once it is certain that it is not needed: `/home/data/didsheeat.db.replaced-<number>` and `/home/data/didsheeat.db.set-aside-<number>`, any file with such a name that ends in `-journal`, `-wal` or `-shm`, and every file that was moved to another folder in step 5.
    - On the PC: the backup that was downloaded, and the file it was proved with.
 
 ## Not in place yet

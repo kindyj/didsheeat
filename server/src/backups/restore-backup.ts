@@ -3,8 +3,9 @@ import { mkdir, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 import type { Clock, Database } from '../ports/index.ts';
+import { reasonOf } from '../reason-of.ts';
 import { checkUsable, countRows, type KnownSchema, quoted } from './check-database.ts';
-import { countRowsInCopy } from './old-database.ts';
+import { countSessions } from './count-sessions.ts';
 import { takeLock } from './restore-lock.ts';
 import { inScratchFolder } from './scratch-folder.ts';
 import {
@@ -35,8 +36,10 @@ interface Restored {
   emptied_tables: string[];
   /** The database from before the restore. Absent when there was none. */
   kept_path: string | undefined;
-  /** Why the accounts cannot be taken from the database from before. Absent when they can. */
-  accounts_missing: string | undefined;
+  /** When that one was replaced, or when it was found that there was none. */
+  known_since: string;
+  /** Where a file is now that an earlier run had put in place, or that nothing says the origin of. */
+  set_aside_path: string | undefined;
 }
 
 interface Outcome extends Restored {
@@ -123,18 +126,25 @@ export async function restoreBackup({
       );
     }
     await swapIn(new_path, database_path, swap);
-    const { kept_path } = swap;
-    return { ...checked, kept_path, accounts_missing: await whyNoAccounts(kept_path, folder) };
+    const { kept_path, known_since, moves } = swap;
+    const set_aside_path = moves.find(({ to }) => to.includes('.set-aside-'))?.to;
+    return { ...checked, kept_path, known_since, set_aside_path };
   }
 
   /** A restored file has no sessions until the site is open again. */
   async function refuseUnlessRestored(folder: string): Promise<void> {
     let session_count: number;
     try {
-      session_count = await countRowsInCopy(database_path, 'sessions', { folder, ...known });
+      session_count = await countSessions(database_path, { folder, ...known });
     } catch (error) {
       throw new Error(
-        `The file at ${database_path} cannot be read, so nothing says whether an earlier run put it there. Nothing was changed. Move it to another folder and run the command again. ${reasonOf(error)}`,
+        [
+          `The file at ${database_path} cannot be read, so nothing says whether an earlier run put it there.`,
+          'Nothing was changed. Move it to another folder, together with those of these that are there,',
+          'and run the command again:',
+          ...COMPANIONS.slice(1).map((ending) => `  ${database_path}${ending}`),
+          `SQLite says: ${reasonOf(error)}`,
+        ].join('\n'),
         { cause: error },
       );
     }
@@ -148,20 +158,6 @@ export async function restoreBackup({
         'again without --keep.',
       ].join('\n'),
     );
-  }
-
-  /** Never throws, because the restored file is in place by now. */
-  async function whyNoAccounts(
-    kept_path: string | undefined,
-    folder: string,
-  ): Promise<string | undefined> {
-    if (kept_path === undefined) return 'there was no database before the restore';
-    try {
-      const count = await countRowsInCopy(kept_path, 'caregivers', { folder, ...known });
-      return count === 0 ? 'the database from before the restore has no caregivers' : undefined;
-    } catch (error) {
-      return `the database from before the restore cannot be read (${reasonOf(error)})`;
-    }
   }
 
   /** Gives the database to `work`, closes it however `work` ends, and says which file failed. */
@@ -183,8 +179,4 @@ export async function restoreBackup({
       });
     }
   }
-}
-
-function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

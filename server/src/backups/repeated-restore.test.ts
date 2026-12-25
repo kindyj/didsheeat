@@ -1,6 +1,6 @@
 // A restore that was cut off, is run again, or meets something else at work on the same files.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, type RmOptions } from 'node:fs';
 import files, { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
@@ -85,29 +85,37 @@ test('while files of earlier restores are kept, it names them all and asks which
   }
   assert.deepEqual(await readFile(database_path), restored);
 
-  const { kept_path, accounts_missing } = await restore({
+  const { kept_path, known_since, set_aside_path } = await restore({
     ...{ database_path, may_replace: true, keep_path: newer },
   });
   assert.equal(kept_path, newer);
-  assert.match(accounts_missing ?? '', /cannot be read/);
+  assert.equal(known_since, '2026-01-01 12:34:56 UTC');
+  assert.equal(set_aside_path, `${database_path}.set-aside-${stampOf(clock)}`);
   for (const path of [older, newer]) assert.equal(await readFile(path, 'utf8'), path);
   assert.deepEqual(await readFile(`${database_path}.set-aside-${stampOf(clock)}`), restored);
 });
 
-test('a journal left without its database goes to the file that was moved last', async (t) => {
-  const { folder, restore } = await backedUpServer(t);
-  for (const last of ['replaced', 'set-aside']) {
-    const database_path = join(folder, `${last}.db`);
-    const keep_path = `${database_path}.replaced-20260101000000000`;
-    await writeFile(keep_path, 'the old one');
-    const last_path = `${database_path}.${last}-2026010${last === 'replaced' ? 1 : 2}000000000`;
-    await writeFile(last_path, 'the last one');
-    await writeFile(`${database_path}-journal`, 'its journal');
-    const { kept_path } = await restore({ database_path, may_replace: true, keep_path });
-    assert.equal(kept_path, keep_path);
-    assert.equal(await readFile(`${last_path}-journal`, 'utf8'), 'its journal');
+for (const last of ['replaced', 'set-aside']) {
+  for (const was_cut_off of [true, false]) {
+    test(`a journal beside a ${last} file goes to it if that run was cut off: ${was_cut_off}`, async (t) => {
+      const { folder, clock, restore } = await backedUpServer(t);
+      const database_path = join(folder, 'closed.db');
+      const keep_path = `${database_path}.replaced-20260101000000000`;
+      await writeFile(keep_path, 'the old one');
+      const stamp = `2026010${last === 'replaced' ? 1 : 2}000000000`;
+      const last_path = `${database_path}.${last}-${stamp}`;
+      await writeFile(last_path, 'the last one');
+      await writeFile(`${database_path}-journal`, 'its journal');
+      if (was_cut_off) await writeFile(`${database_path}.restoring-${stamp}`, 'the new one');
+
+      const { kept_path } = await restore({ database_path, may_replace: true, keep_path });
+
+      assert.equal(kept_path, keep_path);
+      const path = was_cut_off ? last_path : `${database_path}.set-aside-${stampOf(clock)}`;
+      assert.equal(await readFile(`${path}-journal`, 'utf8'), 'its journal');
+    });
   }
-});
+}
 
 test('a journal without its database is moved aside, and not called the old file', async (t) => {
   const { folder, restore } = await backedUpServer(t);
@@ -116,6 +124,37 @@ test('a journal without its database is moved aside, and not called the old file
   const { kept_path } = await restore({ database_path, may_replace: true });
   assert.equal(kept_path, undefined);
   assert.equal(existsSync(`${database_path}-journal`), false);
+});
+
+test('after a failed swap nothing says that there was no database', async (t) => {
+  const { folder, clock, restore } = await backedUpServer(t);
+  const database_path = join(folder, 'closed.db');
+  await writeFile(`${database_path}-journal`, 'a journal');
+  await mkdir(`${database_path}.set-aside-${stampOf(clock)}-journal`);
+  await assert.rejects(restore({ database_path, may_replace: true }), /could not be replaced/);
+  assert.equal(existsSync(`${database_path}.nothing-before-${stampOf(clock)}`), false);
+  assert.equal(await readFile(`${database_path}-journal`, 'utf8'), 'a journal');
+});
+
+test('a scratch folder that cannot be deleted is named, and the restore still counts', async (t) => {
+  const { folder, restore, at_backup } = await backedUpServer(t);
+  const database_path = join(folder, 'closed.db');
+  const { rm: deleteFile } = files;
+  let scratch_path = '';
+  t.mock.method(files, 'rm', (path: string, options?: RmOptions) => {
+    if (!path.includes('didsheeat-restore-')) return deleteFile(path, options);
+    scratch_path = path;
+    return Promise.reject(new Error(`no leave to delete ${path}`));
+  });
+  syncBuiltinESMExports();
+  t.after(async () => {
+    files.rm = deleteFile;
+    syncBuiltinESMExports();
+    await deleteFile(scratch_path, { recursive: true });
+  });
+  const { not_deleted } = await restore({ database_path });
+  assert.deepEqual(not_deleted, [`no leave to delete ${scratch_path}`]);
+  assert.deepEqual(everythingInFile(database_path), withoutTokens(at_backup));
 });
 
 test('files are put back in reverse, the database itself last', async (t) => {
@@ -193,10 +232,15 @@ test('what cannot be deleted afterwards is named, and the restore still counts',
 test('that there was no database before is remembered, and no restored file is called one', async (t) => {
   const { folder, clock, restore } = await backedUpServer(t);
   const database_path = join(folder, 'closed.db');
+  let first_time = '';
   for (const run of [1, 2, 3]) {
-    const { kept_path, accounts_missing } = await restore({ database_path, may_replace: true });
+    const { kept_path, known_since, set_aside_path } = await restore({
+      ...{ database_path, may_replace: true },
+    });
+    first_time ||= known_since;
     assert.equal(kept_path, undefined, `run ${run}`);
-    assert.match(accounts_missing ?? '', /there was no database/);
+    assert.equal(known_since, first_time);
+    assert.equal(set_aside_path !== undefined, run > 1);
     clock.advance(1000);
   }
   const names = (await readdir(folder)).filter((name) => name.startsWith('closed.db.'));
@@ -223,7 +267,8 @@ test('a database with sessions, or that cannot be read, is not taken for a resto
   const database_path = join(folder, 'closed.db');
   const spoiled = {
     'does not look like a restored one': () => database.copyTo(database_path),
-    'cannot be read': () => writeFile(database_path, 'not a database at all'),
+    'closed.db-journal\n.+-wal\n.+-shm\nSQLite says: file is not a database': () =>
+      writeFile(database_path, 'not a database at all'),
   };
   for (const kind of ['replaced', 'nothing-before']) {
     const keep_path = `${database_path}.${kind}-20260101000000000`;

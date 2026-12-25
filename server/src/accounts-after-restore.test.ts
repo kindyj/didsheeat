@@ -34,6 +34,26 @@ function runScript(last_line: string, ...paths: string[]) {
   assert.match(stdout, new RegExp(last_line));
 }
 
+const CAREGIVERS_SCRIPT = join(import.meta.dirname, 'household-caregivers.ts');
+
+/** What follows the path of the live database in each command for caregivers in the docs. */
+const DOCUMENTED_ACTIONS = [
+  ...hosting.matchAll(
+    /^ *node server\/src\/household-caregivers\.js \/home\/data\/didsheeat\.db (.+?)\r?$/gm,
+  ),
+].map(([, action = '']) => action);
+
+/** Runs one of them on another file, with this caregiver in it. */
+function runCaregivers(database_path: string, action: string, caregiver_id = '') {
+  assert.ok(DOCUMENTED_ACTIONS.includes(action), `docs/hosting.md does not have: ${action}`);
+  const values = action.replace('<id>', caregiver_id).split(' ');
+  return spawnSync(
+    process.execPath,
+    ['--import', 'tsx', CAREGIVERS_SCRIPT, database_path, ...values],
+    { encoding: 'utf8', timeout: 60_000 },
+  );
+}
+
 /** A restored database, and the one it replaced, in which the accounts have changed since. */
 async function restoredAndKept(t: TestContext) {
   const { folder, database } = await serverWithEntries(t);
@@ -66,44 +86,7 @@ async function restoredAndKept(t: TestContext) {
   return { folder, database, restored_path, kept_path };
 }
 
-test('the accounts are as they were before the restore, and the entries as in the backup', async (t) => {
-  const { restored_path, kept_path } = await restoredAndKept(t);
-  const restored = everythingInFile(restored_path).rows;
-  const kept = everythingInFile(kept_path).rows;
-
-  runScript('ACCOUNTS PUT RIGHT', restored_path, kept_path);
-
-  const { households, caregivers, google_identities, ...others } =
-    everythingInFile(restored_path).rows;
-  assert.deepEqual(households, kept.households);
-  assert.deepEqual(caregivers, kept.caregivers);
-  assert.deepEqual(google_identities, kept.google_identities);
-  assert.equal(others.feedings?.length, 1);
-  for (const [name, rows] of Object.entries(others)) assert.deepEqual(rows, restored[name], name);
-});
-
-test('given the files the wrong way round, or only one, it changes nothing', async (t) => {
-  const { restored_path, kept_path } = await restoredAndKept(t);
-  const before = [restored_path, kept_path].map(everythingInFile);
-  for (const paths of [
-    [kept_path, restored_path],
-    [restored_path, restored_path],
-    [kept_path, kept_path],
-    [restored_path],
-  ]) {
-    const { status, stdout, stderr } = start('ACCOUNTS PUT RIGHT', ...paths);
-    assert.equal(status, 1);
-    assert.equal(stdout, '');
-    assert.match(stderr, /Give the live file first/);
-  }
-  assert.deepEqual([restored_path, kept_path].map(everythingInFile), before);
-});
-
-test('the old file is attached so that it cannot be written to', () => {
-  assert.match(documentedScript('ACCOUNTS PUT RIGHT'), /ATTACH \? AS kept'\)\.run\(.+\?mode=ro`\)/);
-});
-
-test('without the old file, every password and Google link is ended', async (t) => {
+test('every password and Google link is ended', async (t) => {
   const { restored_path } = await restoredAndKept(t);
   runScript('PASSWORDS ENDED', restored_path);
 
@@ -118,44 +101,18 @@ test('without the old file, every password and Google link is ended', async (t) 
 });
 
 test('a live path with nothing there is refused, and no file is made', async (t) => {
-  const { folder, kept_path } = await restoredAndKept(t);
+  const { folder } = await restoredAndKept(t);
   const missing = join(folder, 'mistyped.db');
-  for (const [last_line, ...paths] of [
-    ['ACCOUNTS PUT RIGHT', missing, kept_path],
-    ['PASSWORDS ENDED', missing],
-    ['PASSWORDS ENDED'],
-  ] as const) {
-    const { status, stderr } = start(last_line, ...paths);
+  const attempts = [
+    start('PASSWORDS ENDED', missing),
+    start('PASSWORDS ENDED'),
+    ...DOCUMENTED_ACTIONS.map((action) => runCaregivers(missing, action, 'any')),
+  ];
+  for (const { status, stderr } of attempts) {
     assert.equal(status, 1);
     assert.match(stderr, /There is no file at/);
     assert.equal(existsSync(missing), false);
   }
-});
-
-test('an old file with an unfinished journal is refused until SQLite has opened it once', async (t) => {
-  const { database, folder, restored_path, kept_path } = await restoredAndKept(t);
-  const kept = everythingInFile(kept_path).rows;
-  const live_path = join(folder, 'writing.db');
-  await database.copyTo(live_path);
-  const live = openSqliteDatabase(live_path);
-  // With so small a cache, a change is written to the file before it is committed.
-  live.exec(`
-    PRAGMA cache_size = 1; BEGIN; UPDATE caregivers SET password_hash = 'unfinished';
-    CREATE TABLE more (text TEXT);
-    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500)
-      INSERT INTO more SELECT hex(randomblob(500)) FROM n;
-  `);
-  for (const ending of ['', '-journal']) await copyFile(live_path + ending, kept_path + ending);
-  live.exec('ROLLBACK');
-  live.close();
-
-  const refused = start('ACCOUNTS PUT RIGHT', restored_path, kept_path);
-  assert.equal(refused.status, 1);
-  assert.match(refused.stderr, /attempt to write a readonly database/);
-
-  runScript('JOURNAL FINISHED', kept_path);
-  runScript('ACCOUNTS PUT RIGHT', restored_path, kept_path);
-  assert.deepEqual(everythingInFile(restored_path).rows.caregivers, kept.caregivers);
 });
 
 /** A closed site as it was before any restore, with a journal, and its backup. */
@@ -165,8 +122,7 @@ async function closedSite(t: TestContext) {
   await copyFile(kept_path, live_path);
   // Nothing but zeros is a journal that SQLite has finished with.
   await writeFile(`${live_path}-journal`, Buffer.alloc(512));
-  const { households, caregivers, google_identities } = everythingInFile(live_path).rows;
-  return { backup_path, live_path, accounts: { households, caregivers, google_identities } };
+  return { backup_path, live_path, before: everythingInFile(live_path) };
 }
 
 /** Does what the docs say after a run that may have been cut off, and returns what it names. */
@@ -184,46 +140,42 @@ function runAgain(backup_path: string, live_path: string): string {
     again = runRestore(...replace, '--keep', oldest);
   }
   assert.equal(again.status, 0, again.stderr);
-  const [, named] = /^The database from before the restore: (.+)$/m.exec(again.stdout) ?? [];
+  const [, named] =
+    /^The database from before the restore: (.+?) {2}\(.+ UTC\)$/m.exec(again.stdout) ?? [];
   return named ?? assert.fail(again.stdout);
 }
 
-function assertAccountsPutRight(live_path: string, kept_path: string, accounts: object) {
-  runScript('ACCOUNTS PUT RIGHT', live_path, kept_path);
-  const { households, caregivers, google_identities } = everythingInFile(live_path).rows;
-  assert.deepEqual({ households, caregivers, google_identities }, accounts);
-}
-
-test('after a second and a third restore, the accounts are those from before the first', async (t) => {
-  const { backup_path, live_path, accounts } = await closedSite(t);
+test('after a second and a third restore, the file named is the one from before the first', async (t) => {
+  const { backup_path, live_path, before } = await closedSite(t);
   assert.equal(runRestore(backup_path, live_path, '--replace').status, 0);
   runAgain(backup_path, live_path);
-  assertAccountsPutRight(live_path, runAgain(backup_path, live_path), accounts);
+  assert.deepEqual(everythingInFile(runAgain(backup_path, live_path)), before);
+  assertRestoredWithPasswordsEnded(live_path, backup_path);
 });
 
 // The database, its journal, and then the restored file.
 for (const moves of [0, 1, 2, 3]) {
   test(`cut off after ${moves} moves and run again, it names the file from before the restore`, async (t) => {
-    const { backup_path, live_path, accounts } = await closedSite(t);
+    const { backup_path, live_path, before } = await closedSite(t);
     const first = runRestoreUntilMove(moves, backup_path, live_path, '--replace');
     assert.notEqual(first.status, 0);
     assert.equal(first.stdout, '');
-    assertAccountsPutRight(live_path, runAgain(backup_path, live_path), accounts);
+    assert.deepEqual(everythingInFile(runAgain(backup_path, live_path)), before);
+    assertRestoredWithPasswordsEnded(live_path, backup_path);
   });
 
   test(`so it does when a second restore is cut off after ${moves} moves`, async (t) => {
-    const { backup_path, live_path, accounts } = await closedSite(t);
+    const { backup_path, live_path, before } = await closedSite(t);
     const kept_path = runAgain(backup_path, live_path);
     await writeFile(`${live_path}-journal`, Buffer.alloc(512));
     const second = [backup_path, live_path, '--replace', '--keep', kept_path];
     assert.equal(runRestoreUntilMove(moves, ...second).stdout, '');
     const named_path = runAgain(backup_path, live_path);
     assert.equal(named_path, kept_path);
-    assertAccountsPutRight(live_path, named_path, accounts);
+    assert.deepEqual(everythingInFile(named_path), before);
+    assertRestoredWithPasswordsEnded(live_path, backup_path);
   });
 }
-
-const USE_OTHER_COMMANDS = /USE THE "PASSWORDS ENDED" COMMANDS in step 7/;
 
 function makeEmptyDatabase(path: string) {
   const database = openSqliteDatabase(path);
@@ -242,36 +194,14 @@ function assertRestoredWithPasswordsEnded(live_path: string, backup_path: string
   }
 }
 
-test('when an empty database was replaced, it says which commands to use, and the others refuse', async (t) => {
-  const { folder, restored_path: backup_path } = await restoredAndKept(t);
-  const live_path = join(folder, 'closed.db');
-  makeEmptyDatabase(live_path);
-  const { status, stdout } = runRestore(backup_path, live_path, '--replace');
-  assert.equal(status, 0);
-  assert.match(stdout, USE_OTHER_COMMANDS);
-  const kept_path = runAgain(backup_path, live_path);
-
-  const before = everythingInFile(live_path);
-  const refused = start('ACCOUNTS PUT RIGHT', live_path, kept_path);
-  assert.equal(refused.status, 1);
-  assert.equal(refused.stdout, '');
-  assert.match(refused.stderr, /The old file has no caregivers/);
-  assert.deepEqual(everythingInFile(live_path), before);
-  assertRestoredWithPasswordsEnded(live_path, backup_path);
-});
-
-test('the other commands are not named when the old file has caregivers', async (t) => {
-  const { backup_path, live_path } = await closedSite(t);
-  assert.doesNotMatch(runRestore(backup_path, live_path, '--replace').stdout, USE_OTHER_COMMANDS);
-});
-
 for (const moves of [0, 1, undefined]) {
   const how = moves === undefined ? 'whole' : `cut off after ${moves} moves`;
   test(`without a database before, every run after one that was ${how} says so`, async (t) => {
     const { folder, restored_path: backup_path } = await restoredAndKept(t);
     const live_path = join(folder, 'closed.db');
     const first = [backup_path, live_path, '--replace'];
-    if (moves === undefined) assert.match(runRestore(...first).stdout, USE_OTHER_COMMANDS);
+    if (moves === undefined)
+      assert.match(runRestore(...first).stdout, /there was none .+\n.*RESTORED .+\n.+step 7/);
     else assert.equal(runRestoreUntilMove(moves, ...first).stdout, '');
     // As a server does that is started without its database.
     if (!existsSync(live_path)) makeEmptyDatabase(live_path);
@@ -286,3 +216,70 @@ for (const moves of [0, 1, undefined]) {
     assertRestoredWithPasswordsEnded(live_path, backup_path);
   });
 }
+
+test('the caregivers of every household are listed, with the address and the day they joined', async (t) => {
+  const { restored_path } = await restoredAndKept(t);
+  const before = everythingInFile(restored_path);
+  const { status, stdout } = runCaregivers(restored_path, 'list');
+  assert.equal(status, 0);
+  assert.match(
+    stdout,
+    /^Household gone\n {2}deleted {2}joined 1970-01-01 00:00 UTC {2}deleted@example\.com {2}owner\n {2}moved {2}joined 1970-01-01 00:00 UTC {2}moved@example\.com\n/,
+  );
+  assert.match(stdout, / {2}removed {2}joined .+ removed@example\.com\n/);
+  assert.match(stdout, /parent@example\.com {2}owner\n/);
+  assert.match(stdout, /ALL 2 HOUSEHOLDS LISTED/);
+  assert.deepEqual(everythingInFile(restored_path), before);
+});
+
+const rowOf = (path: string, id: string) => {
+  const database = openSqliteDatabase(path);
+  const row = database.get('SELECT household_id, is_owner FROM caregivers WHERE id = ?', id);
+  database.close();
+  return row;
+};
+
+test('a caregiver is removed as the app does it: into a household of their own', async (t) => {
+  const { restored_path } = await restoredAndKept(t);
+  const before = everythingInFile(restored_path).rows;
+  const { status, stdout } = runCaregivers(restored_path, 'remove <id>', 'removed');
+  assert.equal(status, 0);
+  assert.match(stdout, /REMOVED FROM THE HOUSEHOLD: removed/);
+  const rows = everythingInFile(restored_path).rows;
+  assert.equal(rows.households?.length, 3);
+  assert.equal(rowOf(restored_path, 'removed')?.is_owner, 1);
+  for (const table of ['babies', 'feedings', 'diapers', 'weigh_ins']) {
+    assert.deepEqual(rows[table], before[table], table);
+  }
+});
+
+test('an account is deleted as the app does it, and its household with the last one', async (t) => {
+  const { restored_path } = await restoredAndKept(t);
+  const before = everythingInFile(restored_path);
+  const refused = runCaregivers(restored_path, 'delete-account <id>', 'deleted');
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /NOTHING WAS CHANGED: .+Make another caregiver its owner first/);
+  assert.deepEqual(everythingInFile(restored_path), before);
+
+  const handed_over = runCaregivers(restored_path, 'make-owner <id>', 'moved');
+  assert.match(handed_over.stdout, /NOW THE OWNER: moved/);
+  assert.equal(rowOf(restored_path, 'moved')?.is_owner, 1);
+  for (const id of ['deleted', 'moved']) {
+    assert.match(runCaregivers(restored_path, 'delete-account <id>', id).stdout, /ACCOUNT DELETED/);
+    assert.equal(rowOf(restored_path, id), undefined);
+  }
+  const { households, babies } = everythingInFile(restored_path).rows;
+  assert.equal(households?.length, 1);
+  assert.deepEqual(babies, before.rows.babies);
+});
+
+test('an id that no caregiver has changes nothing', async (t) => {
+  const { restored_path } = await restoredAndKept(t);
+  const before = everythingInFile(restored_path);
+  for (const action of DOCUMENTED_ACTIONS.filter((words) => words !== 'list')) {
+    const { status, stderr } = runCaregivers(restored_path, action, 'nobody');
+    assert.equal(status, 1);
+    assert.match(stderr, /There is no such caregiver/);
+  }
+  assert.deepEqual(everythingInFile(restored_path), before);
+});

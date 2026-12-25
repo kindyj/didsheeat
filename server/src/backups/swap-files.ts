@@ -2,6 +2,8 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
+import { reasonOf } from '../reason-of.ts';
+
 /** What SQLite keeps beside a database file. Left there, it would be applied to the next one. */
 export const COMPANIONS = ['', '-journal', '-wal', '-shm'];
 
@@ -30,6 +32,8 @@ interface SwapOptions {
 export interface Swap {
   /** The database from before the restore, once the swap is done. Absent when there was none. */
   kept_path: string | undefined;
+  /** When the database from before was replaced, or when it was found that there was none. */
+  known_since: string;
   /** Where to move each file that is there now. */
   moves: { from: string; to: string }[];
   /** The `nothing-before` file to make. */
@@ -65,6 +69,7 @@ export function planSwap({ database_path, may_replace, keep_path, stamp }: SwapO
     const kept_path = has_database ? pathOf('replaced', stamp) : undefined;
     return {
       kept_path,
+      known_since: timeOf(stamp),
       moves: moveTo(kept_path ?? pathOf('set-aside', stamp)),
       marker_path: has_database ? undefined : pathOf('nothing-before', stamp),
       replaces_restored: false,
@@ -72,11 +77,8 @@ export function planSwap({ database_path, may_replace, keep_path, stamp }: SwapO
   }
 
   // A run that was cut off between its first move and its last has left both of its files.
-  const cut_off = has_database
-    ? undefined
-    : stampsBeside(database_path, 'restoring')
-        .map((of_stamp) => pathOf('replaced', of_stamp))
-        .find((path) => kept.includes(path));
+  const restoring = stampsBeside(database_path, 'restoring');
+  const cut_off = has_database ? undefined : kept.find((path) => restoring.includes(stampIn(path)));
   // With files of both kinds, or a file that may be of an older restore, only the owner can tell.
   const unasked = markers.length === 0 ? cut_off : kept.length === 0 ? markers[0] : undefined;
   const chosen =
@@ -85,11 +87,16 @@ export function planSwap({ database_path, may_replace, keep_path, stamp }: SwapO
       : [...kept, ...markers].find((path) => resolve(path) === resolve(keep_path));
   if (chosen === undefined) throw new Error(explainKept(database_path));
 
-  // Without the database itself, what is left of it belongs to the file that was moved last.
-  const last_moved = [...kept, ...pathsOf('set-aside')].toSorted(byTime).at(-1);
+  // Without the database itself, a journal belongs to the file that the last run that was cut off
+  // moved. After any other run nothing says whose it is.
+  const last_moved = [...kept, ...pathsOf('set-aside')]
+    .filter((path) => restoring.includes(stampIn(path)))
+    .toSorted(byTime)
+    .at(-1);
   const aside_path = pathOf('set-aside', stamp);
   return {
     kept_path: kept.includes(chosen) ? chosen : undefined,
+    known_since: timeOf(stampIn(chosen)),
     moves: moveTo(has_database ? aside_path : (last_moved ?? aside_path)),
     marker_path: undefined,
     replaces_restored: has_database,
@@ -133,9 +140,8 @@ export async function swapIn(
     // The database itself last: until it is back, the next run sees that this one was cut off.
     for (const { from, to } of moved.toReversed()) await rename(to, from);
     if (marker_path !== undefined) await rm(marker_path, { force: true });
-    const reason = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `The file at ${database_path} could not be replaced. Is a server using it? ${reason}`,
+      `The file at ${database_path} could not be replaced. Is a server using it? ${reasonOf(error)}`,
       { cause: error },
     );
   }
@@ -149,6 +155,8 @@ export function unfinishedFiles(database_path: string): string[] {
 }
 
 const stampIn = (path: string) => path.slice(-17);
+const timeOf = (stamp: string) =>
+  stamp.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\d+$/, '$1-$2-$3 $4:$5:$6 UTC');
 const byTime = (one: string, other: string) => stampIn(one).localeCompare(stampIn(other));
 
 /** The times in the names of these files, the oldest first. */
@@ -172,13 +180,7 @@ function explainKept(database_path: string): string {
       })),
     )
     .toSorted((one, other) => byTime(one.path, other.path))
-    .map(({ path, what }) => {
-      const time = stampIn(path).replace(
-        /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\d+$/,
-        '$1-$2-$3 $4:$5:$6',
-      );
-      return `  ${path}  (${what} at ${time} UTC)`;
-    });
+    .map(({ path, what }) => `  ${path}  (${what} at ${timeOf(stampIn(path))})`);
   if (lines.length === 0) {
     return `No file of an earlier restore is kept beside ${database_path}. Nothing was changed.`;
   }
