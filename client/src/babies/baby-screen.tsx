@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useServices } from '@/services';
-import { LoadProblem, Page, Paragraph, TextLink, useLoaded } from '@/ui';
+import { LoadProblem, Page, Paragraph, TextLink } from '@/ui';
 import { BabyForm } from './baby-form';
+import { useBabies } from './use-babies';
 
 /** Adds a baby, or changes the one whose id is in the address. */
 export function BabyScreen() {
@@ -23,9 +24,8 @@ export function BabyScreen() {
 }
 
 function ChangeBaby({ id }: { id: string }) {
-  const { api } = useServices();
   const router = useRouter();
-  const { loaded: babies, problem, reload } = useLoaded(api.getBabies);
+  const { loaded: babies, problem, reload } = useBabies();
   const baby = babies?.find((known) => known.id === id);
   return (
     <Page title={baby?.name ?? 'Baby'} has_home_link>

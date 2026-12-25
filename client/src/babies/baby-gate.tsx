@@ -2,8 +2,9 @@ import type { Baby } from '@didsheeat/shared';
 import type { ReactNode } from 'react';
 
 import { useChoice, useServices } from '@/services';
-import { ChoiceRow, Column, LoadProblem, Page, Paragraph, TextLink, useLoaded } from '@/ui';
+import { ChoiceRow, Column, LoadProblem, Page, Paragraph, TextLink } from '@/ui';
 import { BabyForm } from './baby-form';
+import { useBabies } from './use-babies';
 
 interface BabyGateProps {
   /** Given the baby being looked at, and the way to another when the household has several. */
@@ -12,8 +13,8 @@ interface BabyGateProps {
 
 /** Shows a screen about one baby, once the household has one. */
 export function BabyGate({ children }: BabyGateProps) {
-  const { api, chosen_baby_id } = useServices();
-  const { loaded: babies, problem, reload } = useLoaded(api.getBabies);
+  const { chosen_baby_id } = useServices();
+  const { loaded: babies, problem, reload } = useBabies();
   const chosen_id = useChoice(chosen_baby_id);
 
   if (!babies) {
@@ -29,7 +30,7 @@ export function BabyGate({ children }: BabyGateProps) {
     );
   }
 
-  // The one chosen may belong to a household this caregiver has left.
+  // The one chosen may not be among those read.
   const baby = babies.find(({ id }) => id === chosen_id) ?? babies[0];
   if (!baby) {
     return (
