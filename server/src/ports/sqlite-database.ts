@@ -34,9 +34,19 @@ export function openSqliteDatabase(path: string): Database {
         throw error;
       }
     },
-    // SQLite's backup API. https://nodejs.org/docs/latest-v22.x/api/sqlite.html#sqlitebackupsourcedb-path-options
-    async copyTo(path) {
-      await backup(connection, path);
+    /**
+     * SQLite's backup API, from a connection of its own, because a step fails while the connection it
+     * copies from is writing. In one step (-1), because a write between two starts the copy again.
+     * https://sqlite.org/c3ref/backup_finish.html
+     */
+    async copyTo(copy_path) {
+      const source = new DatabaseSync(path, { readOnly: true });
+      try {
+        source.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+        await backup(source, copy_path, { rate: -1 });
+      } finally {
+        source.close();
+      }
     },
     close: () => connection.close(),
   };

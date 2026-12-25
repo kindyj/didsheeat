@@ -1,9 +1,8 @@
 import { openAsBlob } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
 
 import { z } from 'zod';
 
-import type { BackupStorage } from './backup-storage.ts';
+import type { BackupStorage, SavedBackup } from './backup-storage.ts';
 import type { Clock } from './clock.ts';
 import { failureName, type SendRequest } from './send-request.ts';
 
@@ -32,6 +31,7 @@ const tokenSchema = z.object({ access_token: z.string().min(1) });
  * no key to keep.
  * https://learn.microsoft.com/en-us/azure/app-service/overview-managed-identity#rest-endpoint-reference
  * https://learn.microsoft.com/en-us/rest/api/storageservices/put-blob
+ * https://learn.microsoft.com/en-us/rest/api/storageservices/list-blobs
  *
  * What it throws ends up in the server's log, so it names only the kind of failure.
  */
@@ -68,32 +68,39 @@ export function azureBlobStorage({
     return answer.data.access_token;
   }
 
+  /** `path` is what follows the container's address. */
   async function askStorage(
-    name: string,
+    path: string,
     { headers, ...init }: { method: string; headers?: Record<string, string>; body?: Blob },
     timeout_ms?: number,
   ): Promise<Response> {
     const authorization = `Bearer ${await accessToken()}`;
     const dated = { 'x-ms-version': STORAGE_VERSION, 'x-ms-date': clock.now().toUTCString() };
     return ask(
-      `${container_url}/${name}`,
+      `${container_url}${path}`,
       { ...init, headers: { ...headers, ...dated, authorization } },
       timeout_ms,
     );
   }
 
   return {
-    async savedAt(name) {
-      const response = await askStorage(name, { method: 'HEAD' });
-      if (response.status === 404) return undefined;
-      if (!response.ok) throw refusal(response);
-      const saved_at = new Date(response.headers.get('last-modified') ?? '');
-      if (Number.isNaN(saved_at.getTime())) throw failure('it did not say when a backup was saved');
-      return saved_at;
+    async list() {
+      const backups: SavedBackup[] = [];
+      let marker: string | undefined;
+      do {
+        const query = new URLSearchParams({ restype: 'container', comp: 'list' });
+        if (marker !== undefined) query.set('marker', marker);
+        const response = await askStorage(`?${query}`, { method: 'GET' });
+        if (!response.ok) throw refusal(response);
+        const page = readPage(await response.text().catch(() => ''));
+        backups.push(...page.backups);
+        marker = page.next_marker;
+      } while (marker !== undefined);
+      return backups;
     },
     async upload(name, file_path) {
       const response = await askStorage(
-        name,
+        `/${name}`,
         {
           method: 'PUT',
           headers: { 'x-ms-blob-type': 'BlockBlob', 'if-none-match': '*' },
@@ -103,13 +110,22 @@ export function azureBlobStorage({
       );
       if (response.status !== 201) throw refusal(response);
     },
-    async download(name, file_path) {
-      const response = await askStorage(name, { method: 'GET' }, TRANSFER_TIMEOUT_MS);
-      if (response.status === 404) throw failure(`it has no backup named ${name}`);
-      if (!response.ok || !response.body) throw refusal(response);
-      await writeFile(file_path, response.body, { flag: 'wx' });
-    },
   };
+}
+
+/** Reads one page of the XML that lists blobs. The list goes on when there is a next marker. */
+function readPage(xml: string): { backups: SavedBackup[]; next_marker: string | undefined } {
+  if (!xml.includes('</EnumerationResults>')) throw failure('its list could not be read');
+  const backups = [...xml.matchAll(/<Blob>(.*?)<\/Blob>/gs)].map(([, blob = '']) => {
+    const name = /<Name>([^<]+)<\/Name>/.exec(blob)?.[1];
+    const saved_at = new Date(/<Creation-Time>([^<]+)<\/Creation-Time>/.exec(blob)?.[1] ?? '');
+    if (name === undefined || Number.isNaN(saved_at.getTime())) {
+      throw failure('its list could not be read');
+    }
+    return { name, saved_at };
+  });
+  const next_marker = /<NextMarker>([^<]+)<\/NextMarker>/.exec(xml)?.[1];
+  return { backups, next_marker: next_marker?.replaceAll('&amp;', '&') };
 }
 
 function failure(reason: string): Error {

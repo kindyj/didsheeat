@@ -13,10 +13,8 @@ export interface KeeperOptions {
   log_error: (error: unknown) => void;
 }
 
-/** The name of the one backup of a UTC day, such as `2026-01-02.db`. */
-function backupName(instant_ms: number): string {
-  return `${new Date(instant_ms).toISOString().slice(0, 10)}.db`;
-}
+/** There is one for each UTC day, named after it. */
+const BACKUP_NAME = /^\d{4}-\d{2}-\d{2}\.db$/;
 
 /**
  * Keeps one backup for each UTC day. What it knows of the last one it asks the storage at every
@@ -29,26 +27,23 @@ export function backupKeeper({ clock, storage, log_error, ...source }: KeeperOpt
   const isRecent = () =>
     last_backup_at_ms !== undefined && clock.now().getTime() - last_backup_at_ms <= RECENT_MS;
 
-  /** When the newer backup of the two days before today was saved. */
-  async function findEarlierBackup(now_ms: number): Promise<number | undefined> {
-    for (const days of [1, 2]) {
-      const saved_at = await storage.savedAt(backupName(now_ms - days * DAY_MS));
-      if (saved_at) return saved_at.getTime();
-    }
-    return undefined;
-  }
-
-  async function keepTodaysBackup() {
-    const now_ms = clock.now().getTime();
-    const todays_name = backupName(now_ms);
+  /** Asks the storage what there is, and says whether that includes a backup with this name. */
+  async function lookFor(todays_name: string): Promise<boolean> {
     try {
-      const todays_backup = await storage.savedAt(todays_name);
-      last_backup_at_ms = todays_backup?.getTime() ?? (await findEarlierBackup(now_ms));
-      if (todays_backup) return;
+      const backups = (await storage.list()).filter(({ name }) => BACKUP_NAME.test(name));
+      const times_ms = backups.map(({ saved_at }) => saved_at.getTime());
+      last_backup_at_ms = times_ms.length > 0 ? Math.max(...times_ms) : undefined;
+      return backups.some(({ name }) => name === todays_name);
     } catch (error) {
       last_backup_at_ms = undefined;
       throw error;
     }
+  }
+
+  async function keepTodaysBackup() {
+    const now_ms = clock.now().getTime();
+    const todays_name = `${new Date(now_ms).toISOString().slice(0, 10)}.db`;
+    if (await lookFor(todays_name)) return;
     await takeBackup(todays_name, { storage, ...source });
     last_backup_at_ms = now_ms;
   }

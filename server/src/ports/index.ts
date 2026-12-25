@@ -1,4 +1,4 @@
-import type { BackupStorage } from './backup-storage.ts';
+import type { BackupStorage, SavedBackup } from './backup-storage.ts';
 import type { Clock } from './clock.ts';
 import type { Database, Row } from './database.ts';
 import type { Google, GoogleKey } from './google.ts';
@@ -13,4 +13,4 @@ export interface Ports {
   google?: Google | undefined;
 }
 
-export type { BackupStorage, Clock, Database, Google, GoogleKey, Mail, Row };
+export type { BackupStorage, Clock, Database, Google, GoogleKey, Mail, Row, SavedBackup };

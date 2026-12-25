@@ -3,13 +3,18 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { everythingIn, everythingInFile, serverWithEntries } from './testing/backups.ts';
+import {
+  everythingIn,
+  everythingInFile,
+  serverWithEntries,
+  withoutTokens,
+} from './testing/backups.ts';
 
 const run = (...values: string[]) =>
   spawnSync(
     process.execPath,
     ['--import', 'tsx', join(import.meta.dirname, 'restore-backup.ts'), ...values],
-    { env: { ...process.env, BACKUP_CONTAINER_URL: undefined }, encoding: 'utf8', timeout: 60_000 },
+    { encoding: 'utf8', timeout: 60_000 },
   );
 
 test('the command restores a file, says how many rows it holds, and replaces only when told', async (t) => {
@@ -22,8 +27,8 @@ test('the command restores a file, says how many rows it holds, and replaces onl
   assert.equal(first.status, 0, first.stderr);
   assert.match(first.stdout, /feedings: 1/);
   assert.match(first.stdout, /RESTORED .+, and checked\./);
-  assert.ok(!first.stdout.includes('example.com'));
-  assert.deepEqual(everythingInFile(restored_path), everythingIn(database));
+  assert.doesNotMatch(first.stdout, /parent@/);
+  assert.deepEqual(everythingInFile(restored_path), withoutTokens(everythingIn(database)));
 
   const second = run(backup_path, restored_path);
   assert.equal(second.status, 1);
@@ -34,7 +39,7 @@ test('the command restores a file, says how many rows it holds, and replaces onl
   assert.match(third.stdout, /The database it replaced is kept: .+replaced-\d+/);
 });
 
-test('the command explains itself when used wrongly, and needs a container for a day', () => {
-  assert.match(run('2026-01-02').stderr, /NOT RESTORED: Usage/);
-  assert.match(run('2026-01-02', 'unused.db').stderr, /NOT RESTORED: BACKUP_CONTAINER_URL/);
+test('the command explains itself when used wrongly', () => {
+  assert.match(run('backup.db').stderr, /NOT RESTORED: Usage/);
+  assert.match(run('missing.db', 'unused.db').stderr, /NOT RESTORED: There is no file at/);
 });

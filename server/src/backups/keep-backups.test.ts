@@ -117,6 +117,14 @@ test('a backup that has gone from the storage is not counted, and is taken again
   assert.deepEqual(blobs.names(), [TODAY]);
 });
 
+test('a file with another name is not counted as a backup', async (t) => {
+  const { keeper, storage, blobs } = await keeperWithEntries(t);
+  blobs.put('notes.txt');
+  storage.upload = () => Promise.reject(new Error('no room'));
+  await keeper.check();
+  assert.equal(keeper.isRecent(), false);
+});
+
 test('taking a backup leaves the database as it was', async (t) => {
   const { keeper, database, newErrors } = await keeperWithEntries(t);
   const before = everythingIn(database);
@@ -142,14 +150,14 @@ test('checks as it starts, and again every 15 minutes', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const { database, clock } = await keeperWithEntries(t);
   let checks = 0;
-  const looked = () => {
+  const list = () => {
     checks += 1;
-    return Promise.resolve(clock.now());
+    return Promise.resolve([{ name: TODAY, saved_at: clock.now() }]);
   };
   startBackups({
     database,
     clock,
-    storage: { savedAt: looked, upload: assert.fail, download: assert.fail },
+    storage: { list, upload: assert.fail },
     openDatabase: assert.fail,
     log_error: (error) => assert.fail(String(error)),
   });

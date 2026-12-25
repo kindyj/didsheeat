@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -20,19 +20,30 @@ async function scratchFile(t: TestContext, contents: string) {
   t.after(() => rm(folder, { recursive: true, maxRetries: 5 }));
   const path = join(folder, 'upload');
   await writeFile(path, contents);
-  return { folder, path };
+  return { path };
 }
 
-test('a file that was uploaded comes back the same, and says when it was saved', async (t) => {
-  const { folder, path } = await scratchFile(t, 'some bytes');
-  const storage = connect(blobStorageInMemory(clock.now).sendRequest);
+test('a file is uploaded whole, and is then in the list with the time it was saved', async (t) => {
+  const { path } = await scratchFile(t, 'some bytes');
+  const blobs = blobStorageInMemory(clock.now);
+  const storage = connect(blobs.sendRequest);
 
-  assert.equal(await storage.savedAt('one.db'), undefined);
+  assert.deepEqual(await storage.list(), []);
   await storage.upload('one.db', path);
 
-  assert.deepEqual(await storage.savedAt('one.db'), new Date(NOW));
-  await storage.download('one.db', join(folder, 'download'));
-  assert.equal(await readFile(join(folder, 'download'), 'utf8'), 'some bytes');
+  assert.deepEqual(await storage.list(), [{ name: 'one.db', saved_at: new Date(NOW) }]);
+  assert.equal(blobs.contents('one.db').toString(), 'some bytes');
+});
+
+test('a list that comes in several pages is read to its end', async () => {
+  const blobs = blobStorageInMemory(clock.now, { page_size: 2 });
+  const names = ['1.db', '2.db', '3.db', '4.db', '5.db'];
+  for (const name of names) blobs.put(name);
+  const backups = await connect(blobs.sendRequest).list();
+  assert.deepEqual(
+    backups.map(({ name }) => name),
+    names,
+  );
 });
 
 test('a backup is never uploaded over another', async (t) => {
@@ -46,16 +57,9 @@ test('a backup is never uploaded over another', async (t) => {
   assert.equal(blobs.contents('one.db').toString(), 'the first');
 });
 
-test('a backup that is not there cannot be downloaded, and leaves no file', async (t) => {
-  const { folder } = await scratchFile(t, '');
-  const storage = connect(blobStorageInMemory(clock.now).sendRequest);
-  await assert.rejects(storage.download('no.db', join(folder, 'no')), /no backup named no\.db/);
-  assert.deepEqual(await readdir(folder), ['upload']);
-});
-
 test('without a managed identity nothing is sent', async () => {
   const storage = connect(() => assert.fail('sent'), { identity_endpoint: undefined });
-  await assert.rejects(storage.savedAt('one.db'), /the web app has no managed identity/);
+  await assert.rejects(storage.list(), /the web app has no managed identity/);
 });
 
 test('every request has a time limit and follows no redirect', async (t) => {
@@ -67,7 +71,7 @@ test('every request has a time limit and follows no redirect', async (t) => {
     return blobs.sendRequest(url, init);
   });
   await storage.upload('one.db', path);
-  await storage.savedAt('one.db');
+  await storage.list();
   assert.equal(sent.length, 4);
   for (const { redirect, signal } of sent) {
     assert.equal(redirect, 'error');
@@ -124,15 +128,25 @@ const FAILURES: { name: string; answer: SendRequest; reason: string }[] = [
     reason: 'it answered 503 (no reason given)',
   },
   {
-    name: 'an answer without a time',
-    answer: storageAnswers(() => new Response(null)),
-    reason: 'it did not say when a backup was saved',
+    name: 'a list that is cut off',
+    answer: storageAnswers(() => new Response(`<EnumerationResults><Blobs>${LEAK}`)),
+    reason: 'its list could not be read',
+  },
+  {
+    name: 'a backup without a time',
+    answer: storageAnswers(
+      () =>
+        new Response(
+          `<EnumerationResults><Blobs><Blob><Name>${LEAK}</Name></Blob></Blobs></EnumerationResults>`,
+        ),
+    ),
+    reason: 'its list could not be read',
   },
 ];
 
 for (const { name, answer, reason } of FAILURES) {
   test(`${name} is thrown without a secret in it, never taken for "no backup"`, async () => {
-    await assert.rejects(connect(answer).savedAt('one.db'), (error) => {
+    await assert.rejects(connect(answer).list(), (error) => {
       assert.ok(error instanceof Error);
       assert.equal(error.message, `Backup storage could not be used: ${reason}.`);
       const everything = inspect(error, { depth: null, showHidden: true });

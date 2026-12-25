@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 const repository_root = join(import.meta.dirname, '..');
-const read = (path) => readFileSync(join(repository_root, path), 'utf8');
-const { variables, resources } = JSON.parse(read('azure/backup-storage.json'));
+const { resources } = JSON.parse(
+  readFileSync(join(repository_root, 'azure', 'backup-storage.json'), 'utf8'),
+);
 
 const BLOBS = 'Microsoft.Storage/storageAccounts/blobServices/containers/blobs';
 
@@ -38,21 +39,24 @@ test('nothing in it is public, and no key opens it', () => {
   assert.equal(container.publicAccess, 'None');
 });
 
-test('a backup is deleted after 30 days, and no other copy of it is kept', () => {
+test('everything in the storage is deleted after 30 days, and no other copy of it is kept', () => {
   const { policy } = propertiesOf('Microsoft.Storage/storageAccounts/managementPolicies');
   assert.equal(policy.rules.length, 1);
   const [{ enabled, definition }] = policy.rules;
   assert.equal(enabled, true);
   assert.deepEqual(definition, {
-    filters: { blobTypes: ['blockBlob'], prefixMatch: ["[concat(variables('container'), '/')]"] },
-    actions: { baseBlob: { delete: { daysAfterCreationGreaterThan: 30 } } },
+    filters: { blobTypes: ['blockBlob', 'appendBlob'] },
+    actions: {
+      baseBlob: { delete: { daysAfterCreationGreaterThan: 30 } },
+      snapshot: { delete: { daysAfterCreationGreaterThan: 30 } },
+    },
   });
   const service = propertiesOf('Microsoft.Storage/storageAccounts/blobServices');
   assert.equal(service.isVersioningEnabled, false);
   assert.equal(service.deleteRetentionPolicy.enabled, false);
 });
 
-test('the web app may read a backup and add one, in this container only', () => {
+test('the web app may list backups and add one, in this container only', () => {
   const { permissions } = propertiesOf('Microsoft.Authorization/roleDefinitions');
   assert.deepEqual(permissions, [
     {
@@ -64,9 +68,10 @@ test('the web app may read a backup and add one, in this container only', () => 
   ]);
   const { scope } = resources.find(({ type }) => type.endsWith('/roleAssignments'));
   assert.equal(scope, "[variables('containerId')]");
-});
-
-test('docs/hosting.md gives the setting the address of this container', () => {
-  const address = `https://${variables.account}.blob.core.windows.net/${variables.container}`;
-  assert.ok(read('docs/hosting.md').includes(`\`${address}\``), address);
+  const { condition, conditionVersion } = propertiesOf('Microsoft.Authorization/roleAssignments');
+  assert.equal(conditionVersion, '2.0');
+  assert.equal(
+    condition,
+    `(!(ActionMatches{'${BLOBS}/read'} AND NOT SubOperationMatches{'Blob.List'}))`,
+  );
 });

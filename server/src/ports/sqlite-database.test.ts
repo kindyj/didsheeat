@@ -94,7 +94,7 @@ test('a transaction refuses work that returns a promise, and keeps nothing', () 
   assert.equal(count(), 0);
 });
 
-/** A database file with 2,000 rows, more than is copied in one step. */
+/** A database file with 2,000 rows. */
 async function databaseFile(t: TestContext) {
   const folder = await mkdtemp(join(tmpdir(), 'didsheeat-copy-'));
   const source_path = join(folder, 'source.db');
@@ -126,20 +126,24 @@ test('a copy made while the database is written to holds whole transactions only
   const { database, copy_path, rowsInCopy } = await databaseFile(t);
   let is_copied = false;
   const copying = database.copyTo(copy_path).finally(() => (is_copied = true));
-  let pairs_written = 0;
   while (!is_copied) {
     database.transaction(() => {
       database.run("INSERT INTO lines VALUES ('one of two')");
       database.run("INSERT INTO lines VALUES ('two of two')");
     });
-    pairs_written += 1;
     await new Promise(setImmediate);
   }
   await copying;
+  const copied_rows = rowsInCopy().length;
+  assert.ok(copied_rows >= 2000 && copied_rows % 2 === 0, `${copied_rows} rows`);
+});
 
-  assert.ok(pairs_written > 1, 'the copy took no time');
-  const extra_rows = rowsInCopy().length - 2000;
-  assert.ok(extra_rows > 0 && extra_rows % 2 === 0, `${extra_rows} extra rows`);
+test('a copy started in the middle of a transaction leaves the transaction out', async (t) => {
+  const { database, copy_path, rowsInCopy } = await databaseFile(t);
+  database.exec("BEGIN IMMEDIATE; INSERT INTO lines VALUES ('not yet kept')");
+  await database.copyTo(copy_path);
+  database.exec('COMMIT');
+  assert.equal(rowsInCopy().length, 2000);
 });
 
 test('a copy replaces a database that another connection has open, which then reads it', async (t) => {
@@ -160,7 +164,7 @@ test('a copy replaces a database that another connection has open, which then re
 test('a database closed while it is copied closes without an error', async (t) => {
   const { source_path, copy_path } = await databaseFile(t);
   const stopping = openSqliteDatabase(source_path);
-  const copying = stopping.copyTo(copy_path).catch(() => {});
+  const copying = stopping.copyTo(copy_path);
   stopping.close();
   await copying;
 });

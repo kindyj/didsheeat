@@ -2,15 +2,13 @@ import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import type { BackupStorage, Clock, Database } from '../ports/index.ts';
+import type { Clock, Database } from '../ports/index.ts';
 import { checkUsable, countRows } from './check-database.ts';
 import { inScratchFolder } from './scratch-folder.ts';
 
 interface RestoreOptions {
-  /** The UTC day of a backup, such as 2026-01-02, or the path of a backup already downloaded. */
-  from: string;
-  /** Needed for a day. */
-  storage: BackupStorage | undefined;
+  /** The backup, already downloaded. It is not changed. */
+  backup_path: string;
   /** The file to restore into. */
   database_path: string;
   /** Whether a database already there may be replaced. A copy of it is kept beside it. */
@@ -24,18 +22,20 @@ interface RestoreOptions {
 interface Restored {
   /** How many rows each table has, by its name. */
   row_counts: Record<string, number>;
+  /** The tables that were emptied. */
+  emptied_tables: string[];
   /** Where the database that was replaced is kept. */
   replaced_path: string | undefined;
 }
 
 /**
- * Puts a backup in place as the database at `database_path`. The backup is checked first, so one
- * that is damaged changes nothing. SQLite does the replacing, under its own locks, so a server that
- * has the file open sees either the old database or the restored one.
+ * Puts a backup in place as the database at `database_path`, without its sessions and mailed links.
+ * The backup is checked first, so one that is damaged changes nothing. SQLite does the replacing,
+ * under its own locks, so a server that has the file open sees either the old database or the
+ * restored one.
  */
 export function restoreBackup({
-  from,
-  storage,
+  backup_path,
   database_path,
   may_replace,
   newest_version,
@@ -43,56 +43,62 @@ export function restoreBackup({
   openDatabase,
 }: RestoreOptions): Promise<Restored> {
   return inScratchFolder(async (folder) => {
+    if (!existsSync(backup_path)) throw new Error(`There is no file at ${backup_path}.`);
     const is_replacing = existsSync(database_path);
     if (is_replacing && !may_replace) {
       throw new Error(`There is already a file at ${database_path}. Nothing was changed.`);
     }
 
-    const backup_path = await findBackup(from, storage, folder);
-    const backup = openDatabase(backup_path);
-    try {
+    const prepared_path = join(folder, 'prepared.db');
+    await withDatabase(openDatabase(backup_path), async (backup) => {
       checkUsable(backup, newest_version);
+      await backup.copyTo(prepared_path);
+    });
+
+    return withDatabase(openDatabase(prepared_path), async (prepared) => {
+      const emptied_tables = endSessionsAndLinks(prepared);
       let replaced_path: string | undefined;
       if (is_replacing) {
         const stamp = clock.now().toISOString().replace(/\D/g, '');
-        replaced_path = `${database_path}.replaced-${stamp}`;
-        await copyDatabase(openDatabase(database_path), replaced_path);
+        const kept_path = `${database_path}.replaced-${stamp}`;
+        await withDatabase(openDatabase(database_path), (replaced) => replaced.copyTo(kept_path));
+        replaced_path = kept_path;
       } else {
         await mkdir(dirname(database_path), { recursive: true });
       }
-      await backup.copyTo(database_path);
+      await prepared.copyTo(database_path);
 
-      const restored = openDatabase(database_path);
-      try {
+      const row_counts = await withDatabase(openDatabase(database_path), async (restored) => {
         checkUsable(restored, newest_version);
-        return { row_counts: countRows(restored), replaced_path };
-      } finally {
-        restored.close();
-      }
-    } finally {
-      backup.close();
-    }
+        return countRows(restored);
+      });
+      return { row_counts, emptied_tables, replaced_path };
+    });
   });
 }
 
-async function findBackup(
-  from: string,
-  storage: BackupStorage | undefined,
-  folder: string,
-): Promise<string> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) {
-    if (!existsSync(from)) throw new Error(`${from} is neither a day nor a file.`);
-    return from;
-  }
-  if (storage === undefined) throw new Error('BACKUP_CONTAINER_URL is not set.');
-  const backup_path = join(folder, 'backup.db');
-  await storage.download(`${from}.db`, backup_path);
-  return backup_path;
+/**
+ * Empties every table that keeps the hash of a token: a session, or a link that was mailed. One that
+ * has been used or ended since the backup would otherwise work again.
+ */
+function endSessionsAndLinks(database: Database): string[] {
+  const tables = database
+    .all(
+      `SELECT tables.name FROM sqlite_schema AS tables, pragma_table_info(tables.name) AS columns
+       WHERE tables.type = 'table' AND columns.name = 'token_hash' ORDER BY tables.name`,
+    )
+    .map(({ name }) => String(name));
+  database.exec(`${tables.map((name) => `DELETE FROM "${name}";`).join('')} VACUUM;`);
+  return tables;
 }
 
-async function copyDatabase(database: Database, path: string): Promise<void> {
+/** Gives the database to `work`, and closes it however `work` ends. */
+async function withDatabase<T>(
+  database: Database,
+  work: (database: Database) => Promise<T>,
+): Promise<T> {
   try {
-    await database.copyTo(path);
+    return await work(database);
   } finally {
     database.close();
   }

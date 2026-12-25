@@ -54,9 +54,9 @@ Also set:
 
 Backups need this one. It is not set yet, and `scripts/deploy.sh` does not check it.
 
-| Setting                | What it is                                                                                                                                               |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BACKUP_CONTAINER_URL` | `https://didsheeatbackups.blob.core.windows.net/database`, where backups are kept. Not a secret. Without it no backup is taken. See [Backups](#backups). |
+| Setting                | What it is                                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BACKUP_CONTAINER_URL` | The address of the container where backups are kept, which `scripts/set-up-backups.sh` sets. Not a secret. Without it no backup is taken. See [Backups](#backups). |
 
 Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.sh` does not check them.
 
@@ -128,65 +128,108 @@ bash scripts/check-backup.sh
 Not done yet. Each step needs the owner's approval. Run them from Git Bash at the repository's root, signed in to `az`, in this order:
 
 1. Check that the host runs Node 22.16 or later, the first with SQLite's backup API. An older one cannot start this server. Open a shell in the app in the portal, under the web app's Development Tools, SSH (or with `az webapp exec -g didsheeat -n didsheeat`, from Azure CLI 2.90), and run `node --version`.
-2. Give the web app an identity, and keep its id:
+2. See what would be created, then create it. Creating a role needs Owner or User Access Administrator on the resource group.
+
+   ```sh
+   bash scripts/set-up-backups.sh --dry-run
+   bash scripts/set-up-backups.sh
+   ```
+
+   The script gives the web app an identity and creates what is in `azure/backup-storage.json`: the storage account, the container, the rule that deletes after 30 days, and a role with which the web app can list backups and add one. Then it checks that the storage account is in the resource group, and last it sets `BACKUP_CONTAINER_URL`, which restarts the site. It stops at the first error, says `NOT SET UP`, and can be run again. If Azure says that the principal does not exist, the identity is too new: run it again after a minute.
+
+3. Protect the storage account from being deleted by mistake. The lock covers the account, not the backups in it, which the 30-day rule still deletes.
 
    ```sh
    export MSYS_NO_PATHCONV=1
-   principal_id="$(az webapp identity assign -g didsheeat -n didsheeat --query principalId -o tsv | tr -d '\r')"
+   account="$(az storage account list -g didsheeat --query "[?starts_with(name, 'didsheeat')].name | [0]" -o tsv | tr -d '\r')"
+   az lock create --name keep-backups --lock-type CanNotDelete -g didsheeat --resource-type Microsoft.Storage/storageAccounts --resource "$account"
    ```
 
-3. See what `azure/backup-storage.json` would create, then create it: the storage account, the container, the rule that deletes after 30 days, a role that can only read and add backups, and that role for the web app. Creating a role needs Owner or User Access Administrator on the resource group.
+4. Deploy a version that has backups, if the site does not run one.
+5. Run `bash scripts/check-backup.sh`. The first backup is taken as the server starts. A new role can take some minutes to work, and the server tries again every 15 minutes.
+6. Check that the web app can list backups and cannot read one. In a shell in the app, with the day of a backup that is there:
 
    ```sh
-   az deployment group what-if -g didsheeat --template-file azure/backup-storage.json --parameters webAppPrincipalId="$principal_id"
-   az deployment group create -g didsheeat --template-file azure/backup-storage.json --parameters webAppPrincipalId="$principal_id" --query properties.outputs.containerUrl.value -o tsv
+   token="$(printf 'x-identity-header: %s' "$IDENTITY_HEADER" | curl -s -H @- "$IDENTITY_ENDPOINT?resource=https://storage.azure.com/&api-version=2019-08-01" | node -p 'JSON.parse(require("fs").readFileSync(0)).access_token')"
+   ask() { printf 'Authorization: Bearer %s' "$token" | curl -s -o /dev/null -w '%{http_code}\n' -H @- -H 'x-ms-version: 2023-11-03' "$BACKUP_CONTAINER_URL$1"; }
+   ask '?restype=container&comp=list'
+   ask /2026-01-02.db
    ```
 
-   The second prints the address for the next step. If it says that the principal does not exist, the identity is too new: run it again after a minute.
+   The first must print `200` and the second `403`. Not yet run on the host: if the shell there lacks these settings, both print something else, and that proves nothing.
 
-4. Tell the app where to keep them. This restarts it.
-
-   ```sh
-   az webapp config appsettings set -g didsheeat -n didsheeat --output none --settings BACKUP_CONTAINER_URL=https://didsheeatbackups.blob.core.windows.net/database
-   ```
-
-5. Wait 5 minutes, then deploy a version that has backups, if the site does not run one.
-6. Run `bash scripts/check-backup.sh`. The first backup is taken as the server starts. A new role can take some minutes to work, and the server tries again every 15 minutes.
 7. Prove a restore, as below.
 
-The cost, at the prices for Central US on 2026-12-25 (https://prices.azure.com/api/retail/prices): $0.0184 a month for each GB kept, so 30 copies of a 10 MB database cost less than one cent a month, and the server's requests less than one cent more.
+The cost, at the prices for Central US on 2026-12-25 (https://prices.azure.com/api/retail/prices): $0.0184 a month for each GB kept, so 30 copies of a 10 MB database cost less than one cent a month, and $0.05 for 10,000 uploads or lists, so the server's requests cost about 2 cents a month.
+
+### Downloading a backup
+
+Only the owner can, and only while they have a role for it. Owning the storage account does not include reading what is in it. From Git Bash:
+
+1. Take the role. It can need some minutes to work. It is given on the resource group, because the lock on the storage account would keep it from being removed there.
+
+   ```sh
+   export MSYS_NO_PATHCONV=1
+   group="$(az group show -n didsheeat --query id -o tsv | tr -d '\r')"
+   me="$(az ad signed-in-user show --query id -o tsv | tr -d '\r')"
+   az role assignment create --role "Storage Blob Data Reader" --assignee-object-id "$me" --assignee-principal-type User --scope "$group"
+   ```
+
+2. List the backups, and choose one by the time it was created as well as by its name. The two should be of the same day.
+
+   ```sh
+   account="$(az storage account list -g didsheeat --query "[?starts_with(name, 'didsheeat')].name | [0]" -o tsv | tr -d '\r')"
+   az storage blob list --auth-mode login --account-name "$account" --container-name database --query "[].{name:name, created:properties.creationTime, bytes:properties.contentLength}" -o table
+   ```
+
+3. Download it to a folder outside any repository.
+
+   ```sh
+   az storage blob download --auth-mode login --account-name "$account" --container-name database --name 2026-01-02.db --file <backup file>
+   ```
+
+4. Give the role back, at once.
+
+   ```sh
+   az role assignment delete --role "Storage Blob Data Reader" --assignee "$me" --scope "$group"
+   ```
+
+The file holds everybody's entries. Delete it when the restore is done.
 
 ### Proving a restore
 
-Restore the newest backup to a spare file, which touches nothing else. In a shell in the app, opened as in step 1 above:
+Download the newest backup, and restore it to a new file on the PC, which touches nothing else. Use Node 22.16 or later:
 
 ```sh
-cd /home/site/wwwroot
-node server/src/restore-backup.js 2026-01-02 /tmp/restore-proof.db
-rm /tmp/restore-proof.db
+npx tsx server/src/restore-backup.ts <backup file> <new file>
 ```
 
-Give the day of the backup, in UTC. The command downloads it, checks that the file is whole and that this server can run on it, writes it to the given path, checks it again there and prints how many rows each table has. It ends with `RESTORED ... and checked.`, or with `NOT RESTORED:`, the reason and exit code 1. It prints no entry, name or address.
-
-Not yet run on the host, so whether the shell there has the app's settings is not known. If the command says that `BACKUP_CONTAINER_URL` is not set or that there is no managed identity, use the second way below.
+The command checks that the file is whole and that this server can run on it, empties the tables of sessions and mailed links in a copy, writes the copy to the given path, checks it again there and prints how many rows each table has. It ends with `RESTORED ... and checked.`, or with `NOT RESTORED:`, the reason and exit code 1. It prints no entry, name or address. Delete both files afterwards.
 
 ### Restoring the live database
 
-**This loses everything recorded since the backup, and brings back what was deleted since.** Ask the owner first.
+**This loses everything recorded since the backup, and brings back what was deleted since.** Ask the owner first. These steps have not been run on the host yet.
 
-1. In a shell in the app: `cd /home/site/wwwroot && node server/src/restore-backup.js <day> /home/data/didsheeat.db --replace`. The site can stay up. The database that is replaced is kept beside it, and the command prints its path.
-2. Restart the app, so that a backup from an older version gets the migrations it lacks: `az webapp restart -g didsheeat -n didsheeat`.
-3. Check https://didsheeat.com/api/health and sign in.
-4. Delete the file that was kept once it is certain that it is not needed. It holds everybody's entries.
+1. Download the backup, and prove it as above.
+2. Send it to the host, beside the database and outside the site's own files:
 
-**The second way, when the app cannot reach its backups or does not run:** the owner downloads the file and gives the command its path in place of the day. The owner first needs the role Storage Blob Data Reader on the storage account, because owning the account does not include reading what is in it.
+   ```sh
+   az webapp deploy -g didsheeat -n didsheeat --type static --src-path <backup file> --target-path /home/data/restore/backup.db --restart false --clean false
+   ```
 
-```sh
-az storage blob download --auth-mode login --account-name didsheeatbackups --container-name database --name 2026-01-02.db --file <path>
-npx tsx server/src/restore-backup.ts <path> <new file>
-```
+3. In a shell in the app, restore it. The site can stay up. The database that is replaced is kept beside it, and the command prints its path. If it says `NOT RESTORED`, nothing was changed.
 
-Keep the file outside any repository, and delete it afterwards.
+   ```sh
+   cd /home/site/wwwroot
+   node server/src/restore-backup.js /home/data/restore/backup.db /home/data/didsheeat.db --replace
+   ```
+
+   Every session has ended and no link that was mailed works any more, so everybody signs in again.
+
+4. Restart the app, so that a backup from an older version gets the migrations it lacks: `az webapp restart -g didsheeat -n didsheeat`.
+5. Check https://didsheeat.com/api/health and sign in.
+6. Go through the accounts that changed since the backup. Accounts, passwords, linked Google accounts and households are again as they were on that day. Compare with the database that was kept, and make again by hand what has to stay as it was, deleted accounts first.
+7. Delete `/home/data/restore`, and the file that was kept once it is certain that it is not needed. Both hold everybody's entries.
 
 ## Not in place yet
 

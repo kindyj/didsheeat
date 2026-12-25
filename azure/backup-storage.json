@@ -12,7 +12,7 @@
     }
   },
   "variables": {
-    "account": "didsheeatbackups",
+    "account": "[concat('didsheeat', uniqueString(resourceGroup().id))]",
     "container": "database",
     "roleName": "Did She Eat backup writer",
     "roleId": "[guid(resourceGroup().id, variables('roleName'))]",
@@ -69,11 +69,11 @@
               "type": "Lifecycle",
               "definition": {
                 "filters": {
-                  "blobTypes": ["blockBlob"],
-                  "prefixMatch": ["[concat(variables('container'), '/')]"]
+                  "blobTypes": ["blockBlob", "appendBlob"]
                 },
                 "actions": {
-                  "baseBlob": { "delete": { "daysAfterCreationGreaterThan": 30 } }
+                  "baseBlob": { "delete": { "daysAfterCreationGreaterThan": 30 } },
+                  "snapshot": { "delete": { "daysAfterCreationGreaterThan": 30 } }
                 }
               }
             }
@@ -87,7 +87,7 @@
       "name": "[variables('roleId')]",
       "properties": {
         "roleName": "[variables('roleName')]",
-        "description": "Reads backups and adds new ones. Cannot change or delete one.",
+        "description": "Adds backups. Its assignment to the web app lets it list them, and not read, change or delete one.",
         "type": "CustomRole",
         "assignableScopes": ["[resourceGroup().id]"],
         "permissions": [
@@ -115,7 +115,9 @@
       "properties": {
         "principalId": "[parameters('webAppPrincipalId')]",
         "principalType": "ServicePrincipal",
-        "roleDefinitionId": "[resourceId('Microsoft.Authorization/roleDefinitions', variables('roleId'))]"
+        "roleDefinitionId": "[resourceId('Microsoft.Authorization/roleDefinitions', variables('roleId'))]",
+        "conditionVersion": "2.0",
+        "condition": "(!(ActionMatches{'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read'} AND NOT SubOperationMatches{'Blob.List'}))"
       }
     }
   ],

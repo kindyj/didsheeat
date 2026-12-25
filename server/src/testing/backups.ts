@@ -53,6 +53,33 @@ export async function serverWithEntries(t: TestContext) {
   };
 }
 
+/** Every table that holds a session or a mailed link. A new one has to be added here. */
+export const TOKEN_TABLES = ['invitations', 'password_resets', 'sessions', 'sign_ups'];
+
+/** Gives every such table a row, so that a test can tell whether it was emptied. */
+export function addTokens(database: Database): void {
+  const { id, household_id } = database.get('SELECT id, household_id FROM caregivers') ?? {};
+  const ids = new Map([
+    ['caregiver_id', String(id)],
+    ['invited_by_caregiver_id', String(id)],
+    ['household_id', String(household_id)],
+  ]);
+  for (const table of TOKEN_TABLES) {
+    const columns = database.all(`SELECT name, type FROM pragma_table_info('${table}')`);
+    const values = columns.map(({ name, type }) => {
+      if (type === 'INTEGER') return 1;
+      return ids.get(String(name)) ?? `test ${String(name)}`;
+    });
+    database.run(`INSERT INTO ${table} VALUES (${columns.map(() => '?').join()})`, ...values);
+  }
+}
+
+/** What a restore should give for a database that held this. */
+export function withoutTokens(everything: ReturnType<typeof everythingIn>) {
+  const emptied = Object.fromEntries(TOKEN_TABLES.map((name) => [name, []]));
+  return { ...everything, rows: { ...everything.rows, ...emptied } };
+}
+
 /** Everything a database holds: its schema, its version and every row of every table. */
 export function everythingIn(database: Database) {
   const schema = database.all('SELECT type, name, sql FROM sqlite_schema ORDER BY name');
