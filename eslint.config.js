@@ -28,10 +28,17 @@ const CLOCK = {
   globals: ['performance'],
   modules: bothSpellings('perf_hooks'),
   // `Date` itself is allowed, to make a date from a given instant.
-  properties: [{ object: 'Date', property: 'now' }, ...onGlobalObjects('Date')],
+  properties: [
+    { object: 'Date', property: 'now' },
+    ...onGlobalObjects('Date'),
+    { object: 'process', property: 'uptime' },
+  ],
   syntax: [
     "NewExpression[callee.name='Date'][arguments.length=0]",
     "CallExpression[callee.name='Date']",
+    ":matches(ClassDeclaration, ClassExpression)[superClass.name='Date']",
+    // With no argument it formats the current time.
+    "CallExpression[arguments.length=0][callee.property.name=/^(format|formatToParts)$/][callee.object.callee.object.name='Intl'][callee.object.callee.property.name='DateTimeFormat']",
   ],
 };
 const CONSOLE = {
@@ -53,7 +60,27 @@ const UNTRACEABLE_IMPORTS = [
     selector: 'Identifier[name=/^(createRequire|getBuiltinModule)$/]',
     message: 'Use import, so that the import rules can read the path.',
   },
+  ...[
+    'MemberExpression[property.value=/^(createRequire|getBuiltinModule)$/]',
+    "MemberExpression[object.name='module']:matches([property.name='require'], [property.value='require'])",
+  ].map((selector) => ({
+    selector,
+    message: 'Use import, so that the import rules can read the path.',
+  })),
 ];
+
+// A non-null mark or a cast hides a global object's name from the rules on what is taken from it.
+const WRAPPER =
+  ':matches(TSNonNullExpression, TSAsExpression, TSSatisfiesExpression, TSTypeAssertion)';
+const GLOBAL_OBJECT = 'Identifier.expression[name=/^(globalThis|window|self|global)$/]';
+const WRAPPED_GLOBALS = [
+  `MemberExpression > ${WRAPPER}.object:has(${GLOBAL_OBJECT})`,
+  `VariableDeclarator[id.type='ObjectPattern'] > ${WRAPPER}.init:has(${GLOBAL_OBJECT})`,
+  `AssignmentExpression[left.type='ObjectPattern'] > ${WRAPPER}.right:has(${GLOBAL_OBJECT})`,
+].map((selector) => ({
+  selector,
+  message: 'Name a global object bare, so that the rules can read what is taken from it.',
+}));
 
 // Express types `request.body` as `any`, so nothing else makes a route check what was sent.
 const REQUEST = '/^_?req(uest)?$/';
@@ -135,6 +162,7 @@ function forbid(...kinds) {
     'no-restricted-syntax': [
       'error',
       ...UNTRACEABLE_IMPORTS,
+      ...WRAPPED_GLOBALS,
       ...UNPARSED_BODY,
       ...DIRECT_REQUEST_READS,
       ...COOKIES,
