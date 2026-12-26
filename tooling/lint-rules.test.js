@@ -164,6 +164,64 @@ for (const [path, allowed_code] of ALLOWED_CODE) {
   });
 }
 
+// One file with no list of its own, and one of each kind that has.
+const BODY_PATHS = [
+  FEATURE_FILE,
+  'client/src/api/request.ts',
+  'server/src/ports/resend-mail.ts',
+  'server/src/testing/test-server.ts',
+];
+const UNPARSED_BODY_CODE = [
+  'export const read = (request) => request.body.email;',
+  "export const read = (request) => request['body'];",
+  'export const read = (request) => parseBody(schema, request.body.email);',
+  'export const read = (request) => {\n  const { body } = request;\n  return body;\n};',
+  'export const read = (request, body) => {\n  ({ body } = request);\n  return body;\n};',
+  'export const read = ({ body }, response) => response.json(body);',
+  'export const read = (caregiver, { body: sent }, response) => response.json(sent);',
+  'export const read = ({ body }: Request) => body;',
+];
+
+for (const code of UNPARSED_BODY_CODE) {
+  test(`reports ${code.replaceAll('\n', ' ')}`, async () => {
+    for (const path of BODY_PATHS) {
+      assert.deepEqual(await reportedRules(code, path), [SYNTAX], path);
+    }
+  });
+}
+
+test('allows a request body given to parseBody', async () => {
+  const code = 'export const read = (request) => parseBody(signUpRequestSchema, request.body);';
+  for (const path of BODY_PATHS) {
+    assert.deepEqual(await reportedRules(code, path), [], path);
+  }
+});
+
+test('reports an error thrown without its cause, everywhere but the mail sender', async () => {
+  const code = `export function send(go) {
+  try {
+    go();
+  } catch (error) {
+    throw new Error(String(error));
+  }
+}`;
+  const paths = [
+    FEATURE_FILE,
+    'server/src/ports/google-http.ts',
+    'server/src/ports/memory-mail.ts',
+  ];
+  for (const path of paths) {
+    assert.deepEqual(await reportedRules(code, path), ['preserve-caught-error'], path);
+  }
+  assert.deepEqual(await reportedRules(code, 'server/src/ports/resend-mail.ts'), []);
+});
+
+test('reports an undeclared name in a JavaScript file', async () => {
+  assert.deepEqual(await reportedRules('export const seen = missing;', 'tooling/a.js'), [
+    'no-undef',
+  ]);
+});
+
 test('allows a date made from a given instant, and a type from a network module', async () => {
   assert.deepEqual(await reportedRules('export const day = new Date(0);', FEATURE_FILE), []);
   const type_import = "import type { Server } from 'node:http';\nexport type Running = Server;";

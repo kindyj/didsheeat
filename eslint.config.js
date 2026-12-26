@@ -55,6 +55,17 @@ const UNTRACEABLE_IMPORTS = [
   },
 ];
 
+// Express types `request.body` as `any`, so nothing else makes a route check what was sent.
+const REQUEST = '/^_?req(uest)?$/';
+const UNPARSED_BODY = [
+  `:not(CallExpression[callee.name='parseBody']) > MemberExpression[object.name=${REQUEST}]:matches([property.name='body'], [property.value='body'])`,
+  `VariableDeclarator[init.name=${REQUEST}] > ObjectPattern > Property[key.name='body']`,
+  `AssignmentExpression[right.name=${REQUEST}] > ObjectPattern > Property[key.name='body']`,
+  // Taken apart in the parameters: a handler's request comes with a response or `next`.
+  ":function:has(> Identifier.params[name=/^_?(res|response|next)$/]) > ObjectPattern.params > Property[key.name='body']",
+  "ObjectPattern[typeAnnotation.typeAnnotation.typeName.name='Request'] > Property[key.name='body']",
+].map((selector) => ({ selector, message: 'Read the body with parseBody(schema, request.body).' }));
+
 function bothSpellings(...names) {
   return names.flatMap((name) => [name, `node:${name}`]);
 }
@@ -88,6 +99,7 @@ function forbid(...kinds) {
     'no-restricted-syntax': [
       'error',
       ...UNTRACEABLE_IMPORTS,
+      ...UNPARSED_BODY,
       ...list(({ modules, syntax = [] }) => [
         ...modules.map((name) => ({ selector: `ImportExpression[source.value='${name}']` })),
         ...syntax.map((selector) => ({ selector })),
