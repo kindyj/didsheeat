@@ -10,6 +10,7 @@ interface ShutdownOptions {
   /** What requests have started and not waited for. */
   after_answer: Pick<AfterAnswer, 'finished' | 'unfinished_count'>;
   backups: Pick<Backups, 'stop'>;
+  log: (line: string) => void;
   log_error: (error: unknown) => void;
   /** Called once, here, with what to call when the server is to stop. */
   onStop: (stop: () => void) => void;
@@ -27,6 +28,7 @@ export function shutDownWhenTold({
   database,
   after_answer,
   backups,
+  log,
   log_error,
   onStop,
   exit,
@@ -44,15 +46,20 @@ export function shutDownWhenTold({
   onStop(() => {
     if (is_stopping) return;
     is_stopping = true;
+    log('Told to stop: taking no more connections.');
     // Now, because it reads the database, which cannot be closed before it has stopped.
     const backups_stopped = backups.stop();
     const time_is_up = Promise.withResolvers<void>();
+    let have_connections_gone = false;
+    let has_cut_connections = false;
     const cut_off = setTimeout(() => {
+      has_cut_connections = !have_connections_gone;
       server.closeAllConnections();
       time_is_up.resolve();
     }, limit_ms);
     // Stops listening and closes idle connections now. Calls back once every connection has gone.
     server.close(async () => {
+      have_connections_gone = true;
       await Promise.race([
         Promise.all([after_answer.finished(), backups_stopped]),
         time_is_up.promise,
@@ -65,6 +72,11 @@ export function shutDownWhenTold({
         );
       }
       database.close();
+      log(
+        has_cut_connections
+          ? 'Shut down: the time limit cut connections off.'
+          : 'Shut down: the time limit cut no connections off.',
+      );
       exit(0);
     });
   });
