@@ -68,6 +68,7 @@ shutDownWhenTold({
   database,
   after_answer,
   backups,
+  log: console.log,
   log_error: console.error,
   onStop: (stop) => process.on('SIGTERM', stop),
   exit: (code) => process.exit(code),
