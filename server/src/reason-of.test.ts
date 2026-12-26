@@ -9,7 +9,7 @@ test("an error of SQLite's is printed without control characters", () => {
   assert.throws(
     () => database.exec('SELECT * FROM "a\u001b[2J\r\nRESTORED\u202e"'),
     (error) => {
-      assert.match(String(error), /\u001b/);
+      assert.ok(String(error).includes('\u001b'));
       assert.equal(reasonOf(error), 'no such table: a [2J RESTORED ');
       return true;
     },
