@@ -36,7 +36,7 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 - A function named like a read (`get*`, `find*`, `calc*`) that writes or sends.
 - Analytics, trackers or any third-party SDK that sees a family's entries. This is a child's health data.
 - Real names, real babies or real entries in tests, seeds, screenshots or prompts. Synthetic data only.
-- A new dependency without the owner's approval. Before proposing one, check its name, maintainer, last publish and known vulnerabilities on the npm registry. Client packages go in with `npx expo install`.
+- A new dependency the issue can be done without, unless the owner approved it. A worker may add a package the issue cannot be done without; the pull request then needs two independent reviews, and its body gives the package name, maintainer, last publish date and known vulnerabilities. Before adding or proposing one, check these on the npm registry. Client packages go in with `npx expo install`.
 - A `TODO`, `FIXME` or "for now" comment. File an issue instead.
 - A GitHub Action or Docker image referenced by a tag. Pin the full commit SHA or digest.
 - Creating or editing `ios/` or `android/` by hand. They are generated; configure native behaviour in `client/app.json`.
@@ -76,4 +76,4 @@ Everything attached to this repository is public: issues, pull request titles an
 
 ## Hosting and deploys
 
-`docs/hosting.md` describes the host, its settings and how a deploy works. Read it before touching Azure, DNS, an app setting or a deploy. `scripts/deploy.sh` is the only way to deploy, and `azure/origin-access.json` holds the access rules. **Ask the owner before every deploy.** No deploy runs unattended.
+`docs/hosting.md` describes the host, its settings and how a deploy works. Read it before touching Azure, DNS, an app setting or a deploy. `scripts/deploy.sh` is the only way to deploy, and `azure/origin-access.json` holds the access rules. **The daily manager agent deploys a waiting merge unattended, once its health checks pass and the hold list allows it. Every other deploy needs the owner's approval first.** A run that merged nothing may still deploy. After a failed deploy the manager pages the owner, reads the deploy logs, fixes the cause through a normal reviewed pull request and deploys again. It may retry once when the host did not answer. It never restarts the app, rolls back or changes a setting. What is live is read from the deployed commit and its ancestry, never from timestamps. The conditions and the hold list are in `docs/hosting.md`, "Unattended deploys", read at the commit that is live.
