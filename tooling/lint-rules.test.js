@@ -119,6 +119,9 @@ const ORDINARY_CODE = [
   'export class Instant extends Calendar {}',
   "export const day = new Intl.DateTimeFormat('en').format(new Date(0));",
   'export const count = new Intl.NumberFormat().format();',
+  'export const name = (find(window!) as Entry).name;',
+  '(globalThis as { FLAG?: boolean }).FLAG = true;',
+  "(self as unknown as ServiceWorkerGlobalScope).addEventListener('install', listener);",
 ];
 for (const code of ORDINARY_CODE) {
   test(`allows ${code}`, async () => {
@@ -242,6 +245,12 @@ const REQUEST_READ_CODE = [
   'export const read = (request, ips) => {\n  ({ ips } = request);\n  return ips;\n};',
   'export const read = ({ headers }, response) => response.json(headers);',
   'export const read = ({ ip }: Request) => ip;',
+  'export const read = (request) => request.header(name);',
+  'export const read = (request) => request.rawHeaders;',
+  'export const read = (request) => request.socket.remoteAddress;',
+  "export const read = (req) => req['connection']['remoteAddress'];",
+  'export const read = (request) => {\n  const { remoteAddress } = request.socket;\n  return remoteAddress;\n};',
+  'export const read = (caregiver, { headers }, response) => response.json(headers);',
 ];
 const COOKIE_CODE = [
   "export const write = (response) => response.cookie('name', 'value');",
@@ -250,6 +259,13 @@ const COOKIE_CODE = [
   "export const write = (response) => response.status(201).type('text').clearCookie('name');",
   'export const write = (response) => {\n  const { cookie } = response;\n  return cookie;\n};',
   'export const write = (response, clearCookie) => {\n  ({ clearCookie } = response);\n  return clearCookie;\n};',
+  "export const write = (response) => response.append('Set-Cookie', 'a=b');",
+  "export const write = (res) => res.set('set-cookie', 'a=b');",
+  "export const write = (response) => response.status(201).setHeader('Set-Cookie', 'a=b');",
+  "export const write = (response) => response.header('SET-COOKIE', 'a=b');",
+  "export const write = (response) => response.set({ 'Set-Cookie': 'a=b' });",
+  "export const write = (request, { cookie }) => cookie('name', 'value');",
+  "export const write = ({ clearCookie }: Response) => clearCookie('name');",
 ];
 const SERVER_PATHS = [
   ...BODY_PATHS.filter((path) => path.startsWith('server/')),
@@ -290,6 +306,25 @@ test('allows the rest of a request and a response', async () => {
     'export const jar = (store) => store.cookie;',
   ].join('\n');
   for (const path of BODY_PATHS) {
+    assert.deepEqual(await reportedRules(code, path), [], path);
+  }
+});
+
+const PASSING_READS = [
+  'export const read = (store, response) => store.parse(response.headers).cookie;',
+  'export const read = (response, { headers }) => response.json(headers);',
+  "export const write = (response) => response.set('Cache-Control', 'no-store');",
+  "export const write = (headers) => headers.append('Set-Cookie', 'a=b');",
+];
+for (const code of PASSING_READS) {
+  test(`allows ${code}`, async () => {
+    assert.deepEqual(await reportedRules(code, FEATURE_FILE), []);
+  });
+}
+
+test('allows shared and tooling code to read the headers of a request', async () => {
+  const code = 'export const read = (request) => request.headers;';
+  for (const path of ['shared/src/a.ts', 'tooling/a.js']) {
     assert.deepEqual(await reportedRules(code, path), [], path);
   }
 });
