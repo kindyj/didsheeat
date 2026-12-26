@@ -118,43 +118,62 @@ A package the running server imports belongs in `dependencies` in `server/packag
 
 **All of them must be met. A condition that cannot be decided by its command counts as not met.**
 
+**The conditions are checked for one commit, `<checked commit>`:** `git rev-parse origin/main`, straight after `git fetch origin`. Every command below uses that id.
+
 - **What is live is read, never worked out from a time.** `curl -s --compressed https://didsheeat.com/ | grep -o '<meta name="build"[^>]*>'` prints the build the site runs: the commit, a dash and the time it was packaged. The 40 characters before the dash are `<live commit>`. If it cannot be read, there is no deploy.
-- **The live commit is on `main`.** After `git fetch origin`, `git merge-base --is-ancestor <live commit> origin/main` exits 0.
-- **The clone is clean and at the tip.** `git status --porcelain` prints nothing, `git branch --show-current` prints `main`, and `git rev-parse HEAD` and `git rev-parse origin/main` print the same commit.
-- **A merge is waiting.** `git log --oneline <live commit>..origin/main` prints at least one line.
-- **CI passed on the tip.** `gh run list --repo kindyj/didsheeat --workflow ci.yml --branch main --limit 1 --json conclusion,headSha` shows `success` on the commit `origin/main` is at.
+- **The live commit is on `main`.** `git merge-base --is-ancestor <live commit> <checked commit>` exits 0.
+- **The clone is clean and at the tip.** `git status --porcelain` prints nothing, `git branch --show-current` prints `main`, and `git rev-parse HEAD` prints `<checked commit>`.
+- **A merge is waiting.** `git log --oneline <live commit>..<checked commit>` prints at least one line.
+- **CI passed on that commit.** `gh run list --repo kindyj/didsheeat --workflow ci.yml --branch main --event push --limit 1 --json conclusion,headSha` shows the newest run of CI for a push to `main`: `success`, on `<checked commit>`.
 - **The site is healthy.** All of these:
   - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.com/` prints 200.
   - `curl -s https://didsheeat.com/api/health` prints JSON whose `status` is `ok`.
   - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.com/api/babies` prints 401.
   - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.azurewebsites.net/` prints 403.
-- **The last deployment succeeded.** `az webapp log deployment list -g didsheeat -n didsheeat --query "[0].status" -o tsv` prints 4. Only two deploys are excepted from this condition, both as under [After a failed deploy](#after-a-failed-deploy): the one retry when the host did not answer, and the deploy of a fix that was merged through a reviewed pull request after the failure. Every other condition still applies to them.
+- **No deployment is running, and the last one succeeded.** `az webapp log deployment list -g didsheeat -n didsheeat --query "[0].[status,complete]" -o tsv` prints `4` and `true`, each on its own line. The only exceptions are the two deploys under [After a failed deploy](#after-a-failed-deploy), which may find `3` in place of `4`. `complete` must be `true` for every deploy.
 - **Node on the PC is 22.18 or later in the 22 line:** `node --version`.
 - **The hold list holds nothing.**
 
+**The script sends the commit that was checked.** Its first step prints `Commit <id>`, the commit it will build and send. Run the script where its output can be read as it comes. If that id is not `<checked commit>`, stop the script at once, before it prints `== Upload`, and do not deploy in this run.
+
 ### Hold list
 
-**A held change makes the deploy wait for the owner.** The list is checked against `git diff --no-renames --name-only <live commit> origin/main`. Without `--no-renames` a moved file is listed under its new path only, and a file moved out of a held path would pass. A deploy sends all of `main`, so one held change holds every merge behind it.
+**A held change makes the deploy wait for the owner.** The list is checked against `git diff --no-renames --name-only <live commit> <checked commit>`. Without `--no-renames` a moved file is listed under its new path only, and a file moved out of a held path would pass. A deploy sends all of `main`, so one held change holds every merge behind it.
 
 The deploy waits when that list of files has any of these:
 
-- **`scripts/deploy*`:** the deploy itself, what is sent and how.
+- **`scripts/deploy*` or `server/tsconfig.build.json`:** the deploy itself, what is sent and how.
 - **Anything under `azure/`, or `scripts/set-*`:** a host resource, or a script that changes one.
 - **`server/src/settings.ts`:** a new or changed app setting, which the owner sets on the host before the code that reads it goes live.
-- **`scripts/check-backup.sh`, or `docs/hosting.md` with a change inside this section:** for the second, `git diff <live commit> origin/main -- docs/hosting.md` shows a changed line under the heading "Unattended deploys". The script decides a line of this list, so a change to the conditions, the list or the script goes live by the owner's hand. If it cannot be told whether a change falls inside the section, it does.
-- **`package.json` at the root, with a change to the `"node"` line of `engines`:** `git diff <live commit> origin/main -- package.json` shows it. The host's runtime is a host resource that the owner changes, so code that needs another Node line waits for the owner.
-- **`server/src/migrations.ts`, `server/src/ports/sqlite-database.ts` or `server/src/index.ts`, while there is no recent backup:** these hold the schema and the opening of the database, and a migration runs against the live database as the new version starts. The deploy waits unless `bash scripts/check-backup.sh` prints `BACKUP IS RECENT` and exits 0, as under [Is there a recent backup?](#is-there-a-recent-backup). A pull request that moves the schema or the opening of the database into another file adds that file to this line in the same pull request.
+- **`docs/hosting.md` with a change inside this section; `scripts/check-backup.sh`; anything under `server/src/backups/` or `server/src/health/`; `server/src/ports/azure-blob-storage.ts`; `server/src/index.ts`:** these are the list itself and the code that answers "is there a recent backup?", so a change to them goes live by the owner's hand. For the first, `git diff <live commit> <checked commit> -- docs/hosting.md` shows a changed line under the heading "Unattended deploys". If it cannot be told whether a change falls inside the section, it does.
+- **The root `package.json` with a change to the `"node"` line of `engines` or inside `scripts`, or `client/package.json`, `server/package.json` or `shared/package.json` with a change inside `scripts`:** `git diff <live commit> <checked commit> -- package.json client/package.json server/package.json shared/package.json` shows it. The host's runtime is the owner's to change, and those scripts are the checks and the build that the deploy runs.
+- **`server/src/migrations.ts` or `server/src/ports/sqlite-database.ts`, while there is no recent backup:** these hold the schema and the opening of the database, and a migration runs against the live database as the new version starts. The deploy waits unless `bash scripts/check-backup.sh` prints `BACKUP IS RECENT` and exits 0, as under [Is there a recent backup?](#is-there-a-recent-backup). A pull request that moves the schema or the opening of the database into another file adds that file to this line in the same pull request.
 
 ### After the deploy
 
-**Check again.** Make the checks of step 7 under [Deploying](#deploying) and every health read above, and read what is live again from the build tag: it must be the commit that was deployed.
+**Check again.** Make the checks of step 7 under [Deploying](#deploying) and every health read above, and read what is live again from the build tag: it must be `<checked commit>`. A check that gives the wrong answer here is a failed deploy.
 
 ### After a failed deploy
 
-**The manager pages the owner, finds the cause and fixes it.** It reads the deploy's output and the host's record of the deployment (`az webapp log deployment list -g didsheeat -n didsheeat`), fixes the cause through a normal reviewed pull request and deploys again. It may retry once when the host did not answer.
+**A deploy has failed when the script printed `== Upload` and then ended with `DEPLOY FAILED` or any exit code but 0, or was cut off, or when a check under [After the deploy](#after-the-deploy) gives the wrong answer.** A stop before `== Upload` changed nothing on the host: it is a refusal, not a failure.
 
+**The manager keeps a record.** Before the script starts, it writes down `<checked commit>` in its own notes, which are kept outside this repository. When the script and the checks have ended it writes down the result, and when it retries, that the retry is used. A note without a result is a failed deploy. A run that cannot read the notes treats a failed deploy as open and its retry as used. `<failed commit>` is the commit in that note.
+
+**The manager pages the owner, finds the cause and fixes it.** It reads the deploy's output and the host's record of the deployment (`az webapp log deployment list -g didsheeat -n didsheeat`), and fixes the cause through a normal reviewed pull request.
+
+While a failed deploy is open, it deploys only in these two ways, and every condition above applies to both:
+
+1. **One retry, of `<failed commit>`, in the same run as the failure, only when the host did not answer.** `<checked commit>` must be `<failed commit>`, and the script's last line must be one of these two:
+   - `DEPLOY FAILED: Azure did not report success within 600 seconds: https://didsheeat.scm.azurewebsites.net/api/deployments`
+   - `DEPLOY FAILED: https://didsheeat.com/api/health did not answer.`
+
+   The condition on the last deployment then reads: `complete` is `true`, so that no deployment is still running, with status `3` or `4`. If what is live is by then `<failed commit>`, nothing is waiting and there is no retry.
+
+2. **In a later run, a deploy of a `<checked commit>` that holds the fix.** `git log --oneline <failed commit>..<checked commit>` prints at least one line, and the fix was merged through a reviewed pull request after the failure.
+
+- **A failed deploy is closed when a deploy succeeds:** the script exits 0 and every check under [After the deploy](#after-the-deploy) passes.
+- **When the site is not healthy after a failed deploy, the conditions are not met, and the fix is the owner's to deploy.**
 - **It never restarts the app, never rolls back and never changes a setting.** Rolling back includes putting an older build back and restoring a backup.
-- **A stop before the script prints `== Upload` changed nothing on the host.** It is a refusal, not a failure.
 
 ## Backups
 
