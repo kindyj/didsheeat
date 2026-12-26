@@ -23,13 +23,14 @@
     "start": "tsx --env-file-if-exists=.env server/src/index.ts"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
     "dependency-cruiser": "^18.9.1",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.77.0",
-    "@types/node": "^26.6.12"
+    "typescript-eslint": "^8.77.0"
   },
   "overrides": {
     "simple-plist": {

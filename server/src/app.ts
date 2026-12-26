@@ -74,7 +74,7 @@ export function createApp({
 
 /** Express finds an error handler by its four parameters, and its own one shows the stack. */
 function replyToError(log_error: AppOptions['log_error']): ErrorRequestHandler {
-  return (error, _request, response, next) => {
+  return (error: unknown, _request, response, next) => {
     if (response.headersSent) {
       next(error);
       return;
