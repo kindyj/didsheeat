@@ -37,6 +37,7 @@ async function appWithSlowMail(t: TestContext, limit_ms: number, google = standI
     database: { close: () => events.push('database closed') },
     after_answer: app.after_answer,
     backups: { stop: async () => {} },
+    log: () => {},
     log_error: (error) => app.logged_errors.push(error),
     onStop: (stop) => (tellToStop = stop),
     exit: (code) => {
