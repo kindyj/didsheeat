@@ -1,3 +1,4 @@
+import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
@@ -97,14 +98,19 @@ function forbid(...kinds) {
 
 export default defineConfig(
   globalIgnores(['**/dist/', '**/.expo/', '**/expo-env.d.ts', '.claude/', 'tooling/fixtures/']),
+  js.configs.recommended,
+  // After the line above: it turns off the core rules that the type checker covers in TypeScript.
   tseslint.configs.recommended,
   {
     // Named in full: eslint skips a file whose extension no entry names, without saying so.
     files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
     // An eslint-disable comment has no effect, and is itself reported.
     linterOptions: { noInlineConfig: true },
-    // Declared so that reading process.env is not taken for a variable named `process`.
-    languageOptions: { globals: { ['process']: 'readonly' } },
+    // For JavaScript, where no type checker says what exists: `no-undef` reports what is not here.
+    // `process` also so that reading process.env is not taken for a variable of that name.
+    languageOptions: {
+      globals: { console: 'readonly', fetch: 'readonly', ['process']: 'readonly' },
+    },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/ban-ts-comment': [
@@ -118,6 +124,9 @@ export default defineConfig(
     },
   },
   { files: ['client/src/**'], rules: forbid(NETWORK, CLOCK, SQLITE, CONSOLE) },
+  // What is thrown here is logged, and the error from `fetch` can quote the key it was sent with,
+  // so it is not attached as the cause.
+  { files: ['server/src/ports/resend-mail.ts'], rules: { 'preserve-caught-error': 'off' } },
   // The implementations behind the interfaces, each let off its own rule only.
   { files: ['client/src/api/**'], rules: forbid(CLOCK, SQLITE, CONSOLE) },
   { files: ['client/src/device/system-device.ts'], rules: forbid(NETWORK, SQLITE, CONSOLE) },

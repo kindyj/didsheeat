@@ -1,6 +1,8 @@
-import type { Request } from 'express';
-
-export type Visitor = Pick<Request, 'get' | 'socket'>;
+/** What is read of a request. An Express request is one. */
+export interface Visitor {
+  get(header: string): string | undefined;
+  readonly socket: { readonly remoteAddress?: string | undefined };
+}
 
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 const IPV4_IN_IPV6 = /^::ffff:(?=\d+\.)/i;
