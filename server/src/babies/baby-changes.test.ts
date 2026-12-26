@@ -158,3 +158,19 @@ test('a catch-up read of babies needs a whole number', async (t) => {
   assert.equal((await ada.api('GET', '/babies/changes')).status, 400);
   assert.equal((await ada.api('GET', '/babies/changes?since=yesterday')).status, 400);
 });
+
+test('a long list of babies comes in several replies, with nothing missed or repeated', async (t) => {
+  const { ada, bob } = await serverWithCaregivers(t);
+  // One more than a reply holds.
+  const sent_ids = Array.from({ length: 501 }, () => randomUUID());
+  for (const id of sent_ids) await addBaby(ada, id);
+
+  const first = await readBabies(bob, 0);
+  const second = await readBabies(bob, first.next_since);
+
+  assert.deepEqual([first.has_more, second.has_more], [true, false]);
+  assert.deepEqual(
+    [...first.babies, ...second.babies].map(({ id }) => id),
+    sent_ids,
+  );
+});

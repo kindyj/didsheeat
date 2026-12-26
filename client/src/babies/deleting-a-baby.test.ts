@@ -230,3 +230,31 @@ test('when the only baby is deleted, another caregiver’s device asks for one',
   await catchUp();
   assert.ok(text().includes('Add your baby to start.'));
 });
+
+test('a screen that is not looked at drops a baby another screen has seen gone', async () => {
+  const { text, setFocused, catchUp, services, server } = await open(createElement(HomeScreen), {
+    household: BOBS,
+  });
+  assert.ok(text().includes(BABY.name) && text().includes('4 oz'));
+  await setFocused(false);
+  server.deleteBaby(BABY.id);
+  services.shown_household.seeBabies([TWIN.id]);
+  await catchUp();
+  assert.ok(!text().includes(BABY.name) && !text().includes('4 oz'));
+});
+
+test('deleting a baby is not offered while the household cannot be read', async () => {
+  const server = smallServer({ household: BOBS });
+  const send: typeof fetch = async (url, init) => {
+    if (String(url).endsWith('/household')) throw offline();
+    return server.send(url, init);
+  };
+  const { text, catchUp } = await openScreen(baby_screen, {
+    token: 'token-1',
+    server: { requests: server.requests, send },
+    browser: smallBrowser(`/baby?id=${BABY.id}`),
+  });
+  await catchUp();
+  assert.ok(text().includes('Save changes'));
+  assert.ok(!text().includes('Delete this baby'));
+});

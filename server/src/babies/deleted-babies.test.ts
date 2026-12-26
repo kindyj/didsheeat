@@ -234,3 +234,43 @@ test('a deletion is refused without its time, from the far future, or of nothing
   assert.equal(unknown.status, 404);
   assert.deepEqual(everyRow(server), before);
 });
+
+test('deleting a baby goes by the entries and numbers of its own household only', async (t) => {
+  const { server, ada, baby_id, twin_id, deleteAt } = await householdWithTwins(t);
+  const eve = addCaregiver(server, 'eve@example.test');
+  for (const id of [baby_id, randomUUID(), randomUUID(), randomUUID()]) await addBaby(eve, id);
+  const rowsOf = (table: string, about_id: string) =>
+    server.database.all(
+      `SELECT * FROM ${table} WHERE household_id = ? AND baby_id = ? ORDER BY change_number`,
+      ...[ada.household_id, about_id],
+    );
+  const highestOf = (table: string) =>
+    server.database.get(
+      `SELECT MAX(change_number) AS highest FROM ${table} WHERE household_id = ?`,
+      ada.household_id,
+    )?.highest;
+  const before = KINDS.map(({ table }) => ({
+    table,
+    twins: rowsOf(table, twin_id),
+    erased_count: rowsOf(table, baby_id).length,
+    highest: Number(highestOf(table)),
+  }));
+  const highest_baby = Number(highestOf('babies'));
+  // Eve's entries have the ids of the twin's, are about the baby's id, and are more.
+  for (const [index, { path, write }] of KINDS.entries()) {
+    for (const { id } of before[index]?.twins ?? []) {
+      await put(eve, `/${path}/${String(id)}`, write(baby_id));
+    }
+    for (let more = 0; more < 5; more += 1) {
+      await put(eve, `/${path}/${randomUUID()}`, write(baby_id));
+    }
+  }
+
+  assert.equal((await deleteAt(LATER_MS)).status, 200);
+
+  for (const { table, twins, erased_count, highest } of before) {
+    assert.deepEqual(rowsOf(table, twin_id), twins, table);
+    assert.equal(highestOf(table), highest + erased_count, table);
+  }
+  assert.equal(highestOf('babies'), highest_baby + 1);
+});
