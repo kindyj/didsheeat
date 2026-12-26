@@ -113,12 +113,21 @@ export async function openScreen(
       return settle(() => onChangeText(text));
     },
     press(label: string) {
-      const button = [...shown_buttons].find(({ children }) => isLabelled(children, label));
-      assert.ok(button?.onPress, `a button labelled ${label}`);
+      const { onPress } = findButton(label);
+      assert.ok(onPress, `a button to press labelled ${label}`);
       // A form's button takes nothing from the press.
-      return settle(button.onPress as () => void);
+      return settle(onPress as () => void);
     },
+    /** Whether a button is there but does nothing. `press` works it all the same. */
+    isDisabled: (label: string) => findButton(label).disabled === true,
   };
+}
+
+/** What a button on the page was given. */
+function findButton(label: string) {
+  const button = [...shown_buttons].find(({ children }) => isLabelled(children, label));
+  assert.ok(button, `a button labelled ${label}`);
+  return button;
 }
 
 /** What a field on the page was given. */

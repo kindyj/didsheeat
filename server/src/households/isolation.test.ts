@@ -114,6 +114,8 @@ const ROUTES: RouteCase[] = [
     body: () => ({ name: 'Another Baby', date_of_birth: null, updated_at_ms: LATER_MS }),
     status: 200,
   },
+  { method: 'GET', path: '/babies/changes?since=0', status: 200 },
+  { method: 'DELETE', path: `/babies/:baby_id?updated_at_ms=${LATER_MS}`, status: 404 },
   {
     method: 'GET',
     path: '/feedings?baby_id=:baby_id&from_ms=0&until_ms=9000000000000',

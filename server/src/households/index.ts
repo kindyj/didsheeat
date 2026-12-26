@@ -1,2 +1,2 @@
 export { createHousehold, deleteHouseholdIfEmpty } from './membership.ts';
-export { requireHandedOver } from './ownership.ts';
+export { requireHandedOver, requireOwner } from './ownership.ts';

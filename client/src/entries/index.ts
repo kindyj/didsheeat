@@ -6,4 +6,4 @@ export { NoteField, readNote } from './note-field';
 export { OnePress } from './one-press';
 export { RunningTimer } from './running-timer';
 export { SpanFields, useSpan } from './span';
-export { useEntrySave, type EntryStamp } from './use-entry-save';
+export { changedWords, nextChangeMs, useEntrySave, type EntryStamp } from './use-entry-save';

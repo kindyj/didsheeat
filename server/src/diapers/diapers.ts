@@ -9,7 +9,7 @@ import {
 import { z } from 'zod';
 
 import type { SignedInCaregiver } from '../auth/index.ts';
-import { checkBabyIsInHousehold } from '../babies/index.ts';
+import { checkBabyIsInHousehold, eraseEntriesOfBaby, type BabyDeletion } from '../babies/index.ts';
 import type { Database, Row } from '../ports/index.ts';
 
 export const CHANGES_PER_REPLY = 500;
@@ -17,6 +17,16 @@ export const CHANGES_PER_REPLY = 500;
 /** One more than the household's last change. It takes the household's id. */
 const NEXT_CHANGE_NUMBER =
   '(SELECT COALESCE(MAX(change_number), 0) + 1 FROM diapers WHERE household_id = ?)';
+
+/** What deleting a diaper sets. A new column that holds contents is set to null here too. */
+const ERASURE = `
+  is_deleted = 1,
+  caregiver_id = NULL,
+  occurred_at_ms = NULL,
+  utc_offset_mins = NULL,
+  note = NULL,
+  is_wet = NULL,
+  is_dirty = NULL`;
 
 /** SQLite has no booleans. The schema of a marker drops the empty columns. */
 function diaperFromRow(row: Row): DiaperOrMarker {
@@ -51,6 +61,9 @@ export function saveDiaper(
   id: string,
   diaper: DiaperWrite,
 ): DiaperOrMarker | undefined {
+  const kept = findDiaper(database, household_id, id);
+  // Its baby may have been deleted with it, which is no reason to refuse.
+  if (kept?.is_deleted) return kept;
   checkBabyIsInHousehold(database, household_id, diaper.baby_id);
   const { baby_id, updated_at_ms, occurred_at_ms, utc_offset_mins, note } = diaper;
   database.run(
@@ -77,7 +90,7 @@ export function saveDiaper(
 
 /**
  * Erases what a diaper held and leaves a marker, unless it was edited since, and returns what is
- * now kept. A new column that holds contents is set to null here too.
+ * now kept.
  */
 export function deleteDiaper(
   database: Database,
@@ -87,20 +100,23 @@ export function deleteDiaper(
   return database.transaction(() => {
     database.run(
       `UPDATE diapers SET
-         is_deleted = 1,
+         ${ERASURE},
          updated_at_ms = ?,
-         change_number = ${NEXT_CHANGE_NUMBER},
-         caregiver_id = NULL,
-         occurred_at_ms = NULL,
-         utc_offset_mins = NULL,
-         note = NULL,
-         is_wet = NULL,
-         is_dirty = NULL
+         change_number = ${NEXT_CHANGE_NUMBER}
        WHERE household_id = ? AND id = ? AND is_deleted = 0 AND updated_at_ms <= ?`,
       ...[updated_at_ms, household_id, household_id, id, updated_at_ms],
     );
     return findDiaper(database, household_id, id);
   });
+}
+
+/** Leaves only the markers of a baby's diapers. Call it inside the transaction that deletes the baby. */
+export function deleteDiapersOfBaby(
+  database: Database,
+  household_id: string,
+  deletion: BabyDeletion,
+): void {
+  eraseEntriesOfBaby(database, household_id, { table: 'diapers', erasure: ERASURE, ...deletion });
 }
 
 /** One baby's diapers from the first instant up to, not including, the second. */

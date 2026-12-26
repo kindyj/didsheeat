@@ -15,6 +15,7 @@ export const BABY: Baby = {
   name: 'Testling',
   date_of_birth: null,
   updated_at_ms: OPENED_AT_MS,
+  is_deleted: false,
 };
 
 type BreastFeeding = Extract<Feeding, { method: 'breast' }>;

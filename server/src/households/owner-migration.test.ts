@@ -52,6 +52,8 @@ test('the longest-standing caregiver of each household there already is becomes 
 
 test('giving households an owner keeps every row but the invitations others sent', () => {
   const database = databaseBeforeOwners();
+  const migrateToOwners = () =>
+    migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_OWNERS + 1));
   const tables = idsOf(database, "SELECT name FROM sqlite_schema WHERE type = 'table'").filter(
     (name) => name !== 'invitations' && name !== 'caregivers',
   );
@@ -61,7 +63,7 @@ test('giving households an owner keeps every row but the invitations others sent
   ];
   const before = everyRow();
 
-  migrate(database);
+  migrateToOwners();
 
   assert.deepEqual(everyRow(), before);
   assert.deepEqual(idsOf(database, 'SELECT token_hash FROM invitations'), ['from-owner']);

@@ -4,7 +4,15 @@ import { test } from 'node:test';
 
 import { TOKEN_LIFETIMES_SECS } from '../auth/index.ts';
 import { addCaregiver, mailedToken, type TestCaregiver } from '../testing/caregivers.ts';
-import { addBaby, breastTimer, pumpingTimer, TEST_NOW_MS } from '../testing/entries.ts';
+import {
+  addBaby,
+  breastFeeding,
+  breastTimer,
+  pumpingTimer,
+  TEST_NOW_MS,
+  weighIn,
+  wetDiaper,
+} from '../testing/entries.ts';
 import { ADAS_CLAIMS, signInWithGoogle, standInGoogle } from '../testing/google.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
@@ -111,6 +119,18 @@ const CASES: WriteCase[] = [
       await server.api('POST', '/password-reset', { body: { email: ada.email } });
       const body = { token: mailedToken(server, ada.email), password: 'new-password' };
       return () => server.api('POST', '/password-reset/confirm', { body });
+    },
+  },
+  {
+    name: 'deleting a baby',
+    failing_write: /^DELETE FROM breast_timers/,
+    async prepare({ ada }) {
+      const baby_id = await addBaby(ada);
+      await ada.api('PUT', `/feedings/${randomUUID()}`, breastFeeding(baby_id));
+      await ada.api('PUT', `/diapers/${randomUUID()}`, wetDiaper(baby_id));
+      await ada.api('PUT', `/weigh-ins/${randomUUID()}`, weighIn(baby_id));
+      await ada.api('PUT', `/breast-timers/${randomUUID()}`, breastTimer(baby_id));
+      return () => ada.api('DELETE', `/babies/${baby_id}?updated_at_ms=${TEST_NOW_MS + 1000}`);
     },
   },
   {

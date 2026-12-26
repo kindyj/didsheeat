@@ -6,7 +6,7 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | -------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | **household**        | The people who track the same babies together, and everything they record. Every entry belongs to one.     | family, group, account, team      |
 | **caregiver**        | A person who signs in: a parent, a partner, a sitter. Belongs to a household.                              | user, parent, member              |
-| **owner**            | The one caregiver in a household who invites and removes people. The role is handed over, never shared.    | admin, head, primary caregiver    |
+| **owner**            | The one caregiver who invites and removes people and can delete a baby. The role is never shared.          | admin, head, primary caregiver    |
 | **baby**             | A child being tracked. A household can have several.                                                       | child, kid, infant                |
 | **entry**            | One thing a caregiver recorded about a moment: a feeding, a pumping, a diaper or a weigh-in.               | event, log, record, item          |
 | **feeding**          | A baby being fed, at the breast (a side and a duration) or from a bottle (its contents and `volume_ml`).   | meal, nursing, feed               |
@@ -20,8 +20,8 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **weigh-in**         | A baby's weight at a moment, in `weight_grams`.                                                            | weight, measurement, growth       |
 | **timeline**         | Everything recorded on one day, every kind in one list by time.                                            | feed, history, activity           |
 | **outbox**           | The entries saved on the device that the server has not confirmed yet. Sending one twice leaves one entry. | queue, sync list, pending, drafts |
-| **marker**           | What stays of a deleted entry so that other devices delete it too. It holds none of the contents.          | tombstone, trash                  |
-| **change number**    | The order in which a household's entries reached the server. A device catches up from the last it read.    | version, revision, timestamp      |
+| **marker**           | What stays of a deleted entry or baby so that other devices delete it too. It holds none of the contents.  | tombstone, trash                  |
+| **change number**    | The order in which changes in a household reached the server. A device catches up from the last it read.   | version, revision, timestamp      |
 | **account**          | A caregiver's email address, with a password, a Google identity or both. Deleting it deletes them too.     | login, profile                    |
 | **Google identity**  | The Google account a caregiver signs in with, by the id Google gives it. A caregiver has one at most.      | social login, linked account      |
 | **trip to Google**   | One sign-in with Google, from the press of the button until the browser is back. Its secrets serve once.   | OAuth flow, handshake             |

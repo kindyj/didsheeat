@@ -1,6 +1,6 @@
 import {
   babyListSchema,
-  babySchema,
+  babyOrMarkerSchema,
   breastTimerListSchema,
   breastTimerSchema,
   diaperListSchema,
@@ -14,6 +14,7 @@ import {
   weighInListSchema,
   weighInOrMarkerSchema,
   type Baby,
+  type BabyOrMarker,
   type BabyWrite,
   type BreastTimer,
   type BreastTimerWrite,
@@ -49,7 +50,9 @@ interface BabyRange extends HouseholdRange {
  */
 export interface EntryCalls {
   getBabies(): Promise<Baby[]>;
-  saveBaby(id: string, baby: BabyWrite): Promise<Baby>;
+  saveBaby(id: string, baby: BabyWrite): Promise<BabyOrMarker>;
+  /** Erases everything recorded for the baby too. Only the household's owner may. */
+  deleteBaby(id: string, updated_at_ms: number): Promise<BabyOrMarker>;
 
   getFeedings(range: BabyRange): Promise<Feeding[]>;
   saveFeeding(id: string, feeding: FeedingWrite): Promise<FeedingOrMarker>;
@@ -97,7 +100,9 @@ export function createEntryCalls(call: Call): EntryCalls {
 
   return {
     getBabies: async () => babyListSchema.parse(await get('/babies')).babies,
-    saveBaby: async (id, baby) => babySchema.parse(await put(`/babies/${id}`, baby)),
+    saveBaby: async (id, baby) => babyOrMarkerSchema.parse(await put(`/babies/${id}`, baby)),
+    deleteBaby: async (id, updated_at_ms) =>
+      babyOrMarkerSchema.parse(await remove(`/babies/${id}`, updated_at_ms)),
 
     getFeedings: async (range) =>
       feedingListSchema.parse(await get(`/feedings?${ofBaby(range)}`)).feedings,

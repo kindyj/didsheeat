@@ -78,10 +78,22 @@ export function smallServer(first_kept: Partial<Kept> = {}) {
       if (reply instanceof Error) throw reply;
       return reply;
     }) as typeof fetch,
+    /** Deletes a baby as another caregiver's device would. */
+    deleteBaby: (id: string) => deleteBaby(server.kept, id),
     /** The changes sent, without the reads. */
     writes: () => requests.filter(({ method }) => method !== 'GET'),
   };
   return server;
+}
+
+/** The baby and everything recorded for it. */
+function deleteBaby(kept: Kept, id: string): void {
+  const isAboutAnother = ({ baby_id }: { baby_id: string }) => baby_id !== id;
+  kept.babies = kept.babies.filter((baby) => baby.id !== id);
+  kept.feedings = kept.feedings.filter(isAboutAnother);
+  kept.breast_timers = kept.breast_timers.filter(isAboutAnother);
+  kept.diapers = kept.diapers.filter(isAboutAnother);
+  kept.weigh_ins = kept.weigh_ins.filter(isAboutAnother);
 }
 
 export const offline = () => new TypeError('Failed to fetch');
@@ -102,7 +114,12 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
     case 'GET babies':
       return Response.json({ babies: kept.babies });
     case 'PUT babies':
-      return Response.json(replace(kept.babies, sent as Baby));
+      return Response.json(replace(kept.babies, { ...sent, is_deleted: false } as Baby));
+    case 'DELETE babies': {
+      deleteBaby(kept, id);
+      const updated_at_ms = Number(searchParams.get('updated_at_ms'));
+      return Response.json({ id, is_deleted: true, updated_at_ms });
+    }
     case 'GET breast-timers':
       return Response.json({ breast_timers: kept.breast_timers });
     case 'PUT breast-timers': {

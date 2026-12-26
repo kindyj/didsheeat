@@ -4,8 +4,8 @@ import { useServices } from '@/services';
 import { useLoaded } from '@/ui';
 
 /**
- * The household's babies, read as `useLoaded` reads. What they show of a change of household is
- * passed on, and a baby switched to that is not among them is forgotten.
+ * The household's babies, read as `useLoaded` reads. What they show of a change of household or of a
+ * deleted baby is passed on, and a baby switched to that is not among them is forgotten.
  */
 export function useBabies() {
   const { api, chosen_baby_id, shown_household } = useServices();
