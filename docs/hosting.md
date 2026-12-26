@@ -171,7 +171,7 @@ While a failed deploy is open, it deploys only in these two ways, and every cond
 
 2. **In a later run, a deploy of a `<checked commit>` that holds the fix.** The manager's notes name `<fix commit>`, the merge of the reviewed pull request that fixed the cause, written down when it merged. `git merge-base --is-ancestor <failed commit> <fix commit>` and `git merge-base --is-ancestor <fix commit> <checked commit>` both exit 0. Without a `<fix commit>` in the notes there is no such deploy.
 
-- **A failed deploy is closed when a deploy succeeds:** the script exits 0 and every check under [After the deploy](#after-the-deploy) passes. It is also closed when the owner has deployed since, so that what is live holds the failed commit and the site is healthy: `git merge-base --is-ancestor <failed commit> <live commit>` exits 0 and every health read under [Conditions](#conditions) passes. Nothing else closes it.
+- **A failed deploy is closed when a deploy succeeds:** the script exits 0 and every check under [After the deploy](#after-the-deploy) passes. It is also closed when a later run finds that what is live is the failed commit or holds it, and that the site is healthy: `git merge-base --is-ancestor <failed commit> <live commit>` exits 0, the last deployment's status is `4` with `complete` `true`, and every health read under [Conditions](#conditions) passes. That covers a deploy by the owner since, and a deploy that did reach the site. Nothing else closes it.
 - **When the site is not healthy after a failed deploy, the conditions are not met, and the fix is the owner's to deploy.**
 - **It never restarts the app, never rolls back and never changes a setting.** Rolling back includes putting an older build back and restoring a backup.
 
