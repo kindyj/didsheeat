@@ -2,7 +2,7 @@
 
 The site runs on Azure App Service behind Cloudflare. Set up on 2026-12-22.
 
-**Every deploy, and every change to Azure or DNS, needs the owner's approval first** (see `CLAUDE.md`).
+**Every deploy, and every change to Azure or DNS, needs the owner's approval first** (see `CLAUDE.md`). The one exception is a deploy by the daily manager agent under [Unattended deploys](#unattended-deploys).
 
 ## The app and Cloudflare
 
@@ -107,6 +107,53 @@ The zip holds the server compiled to JavaScript, its production packages, and `c
 - What was started from the zip on this PC and in CI is what runs on the host. That holds only while every server package is plain JavaScript, so packaging fails on a compiled one.
 
 A package the running server imports belongs in `dependencies` in `server/package.json` or `shared/package.json`. Anything else is left out of the zip.
+
+## Unattended deploys
+
+**The daily manager agent may deploy without asking when every condition below is met.** It works from a clean clone on `main` at `origin/main`, and runs `bash scripts/deploy.sh` with no flag. Nothing else deploys: never `scripts/deploy-package.sh` by hand, never `az webapp deploy`. The script's own refusals, under [Deploying](#deploying), stand and are never waived. Any other deploy, by anyone, needs the owner's approval first.
+
+**This section is read at the commit that is live,** with `git show <live commit>:docs/hosting.md`, so that a change still waiting cannot alter the rules that judge it. While the file at that commit has no such section, there is no unattended deploy, so the first deploy that carries this section is the owner's.
+
+### Conditions
+
+**All of them must be met. A condition that cannot be decided by its command counts as not met.**
+
+- **What is live is read, never worked out from a time.** `curl -s --compressed https://didsheeat.com/ | grep -o '<meta name="build"[^>]*>'` prints the build the site runs: the commit, a dash and the time it was packaged. The 40 characters before the dash are `<live commit>`. If it cannot be read, there is no deploy.
+- **The live commit is on `main`.** After `git fetch origin`, `git merge-base --is-ancestor <live commit> origin/main` exits 0.
+- **The clone is clean and at the tip.** `git status --porcelain` prints nothing, `git branch --show-current` prints `main`, and `git rev-parse HEAD` and `git rev-parse origin/main` print the same commit.
+- **A merge is waiting.** `git log --oneline <live commit>..origin/main` prints at least one line.
+- **CI passed on the tip.** `gh run list --repo kindyj/didsheeat --workflow ci.yml --branch main --limit 1 --json conclusion,headSha` shows `success` on the commit `origin/main` is at.
+- **The site is healthy.** All of these:
+  - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.com/` prints 200.
+  - `curl -s https://didsheeat.com/api/health` prints JSON whose `status` is `ok`.
+  - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.com/api/babies` prints 401.
+  - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.azurewebsites.net/` prints 403.
+- **The last deployment succeeded.** `az webapp log deployment list -g didsheeat -n didsheeat --query "[0].status" -o tsv` prints 4. The deploy that follows a failed one, as under [After a failed deploy](#after-a-failed-deploy), is the one exception to this condition.
+- **Node on the PC is 22.18 or later in the 22 line:** `node --version`.
+- **The hold list holds nothing.**
+
+### Hold list
+
+**A held change makes the deploy wait for the owner.** The list is checked against `git diff --no-renames --name-only <live commit> origin/main`. Without `--no-renames` a moved file is listed under its new path only, and a file moved out of a held path would pass. A deploy sends all of `main`, so one held change holds every merge behind it.
+
+The deploy waits when that list of files has:
+
+- **`scripts/deploy*`:** the deploy itself, what is sent and how.
+- **Anything under `azure/`, or `scripts/set-*`:** a host resource, or a script that changes one.
+- **`server/src/settings.ts`:** a new or changed app setting, which the owner sets on the host before the code that reads it goes live.
+- **`docs/hosting.md`, with a change inside this section:** `git diff <live commit> origin/main -- docs/hosting.md` shows a changed line under the heading "Unattended deploys". A change to the conditions or the hold list goes live by the owner's hand. If it cannot be told whether a change falls inside the section, it does.
+- **`server/src/migrations.ts`, `server/src/ports/sqlite-database.ts` or `server/src/index.ts`, while there is no recent backup:** these hold the schema and the opening of the database, and a migration runs against the live database as the new version starts. The deploy waits unless `bash scripts/check-backup.sh` prints `BACKUP IS RECENT` and exits 0, as under [Is there a recent backup?](#is-there-a-recent-backup).
+
+### After the deploy
+
+**Check again.** Make the checks of step 7 under [Deploying](#deploying) and every health read above, and read what is live again from the build tag: it must be the commit that was deployed.
+
+### After a failed deploy
+
+**The manager pages the owner, finds the cause and fixes it.** It reads the deploy's output and the host's record of the deployment (`az webapp log deployment list -g didsheeat -n didsheeat`), fixes the cause through a normal reviewed pull request and deploys again. It may retry once when the host did not answer.
+
+- **It never restarts the app, never rolls back and never changes a setting.** Rolling back includes putting an older build back and restoring a backup.
+- **A stop before the script prints `== Upload` changed nothing on the host.** It is a refusal, not a failure.
 
 ## Backups
 
