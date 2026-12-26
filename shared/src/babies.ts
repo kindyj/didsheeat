@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-import { deviceMadeIdSchema, instantMsSchema, textSchema } from './entries.ts';
+import {
+  deviceMadeIdSchema,
+  entryMarkerSchema,
+  everyChangesReply,
+  instantMsSchema,
+  textSchema,
+} from './entries.ts';
 
 /** `PUT /api/babies/:id`, which creates or replaces. */
 export const babyWriteSchema = z.object({
@@ -11,12 +17,25 @@ export const babyWriteSchema = z.object({
   updated_at_ms: instantMsSchema,
 });
 
-/** What the server holds after a `PUT`: this write, or a newer one it kept instead. */
-export const babySchema = babyWriteSchema.extend({ id: deviceMadeIdSchema });
+export const babySchema = babyWriteSchema.extend({
+  id: deviceMadeIdSchema,
+  is_deleted: z.literal(false),
+});
+
+/** What the server holds after a `PUT` or `DELETE`: this write, or the one it kept instead. */
+export const babyOrMarkerSchema = z.union([babySchema, entryMarkerSchema]);
 
 /** `GET /api/babies`, the first added first. */
 export const babyListSchema = z.object({ babies: z.array(babySchema) });
 
+/** `GET /api/babies/changes`, in the order the server received them. */
+export const babyChangesSchema = z.object({
+  babies: z.array(babyOrMarkerSchema),
+  ...everyChangesReply,
+});
+
 export type BabyWrite = z.infer<typeof babyWriteSchema>;
 export type Baby = z.infer<typeof babySchema>;
+export type BabyOrMarker = z.infer<typeof babyOrMarkerSchema>;
 export type BabyList = z.infer<typeof babyListSchema>;
+export type BabyChanges = z.infer<typeof babyChangesSchema>;

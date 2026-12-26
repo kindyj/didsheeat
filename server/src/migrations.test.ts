@@ -203,7 +203,8 @@ for (const [table, contents] of Object.entries(CONTENTS)) {
     const database = databaseWithCaregiver();
     const [baby_column, baby_value] = table === 'pumpings' ? ['', ''] : ['baby_id,', "'b',"];
     database.exec(`
-      INSERT INTO babies VALUES ('h', 'b', 'Test Baby', NULL, 1, 1);
+      INSERT INTO babies (household_id, id, updated_at_ms, change_number, name, created_at_ms)
+        VALUES ('h', 'b', 1, 1, 'Test Baby', 1);
       INSERT INTO ${table} (household_id, id, ${baby_column} updated_at_ms, change_number, is_deleted)
         VALUES ('h', 'e', ${baby_value} 1, 1, 1);`);
     for (const [column, value] of Object.entries(contents)) {
@@ -212,6 +213,25 @@ for (const [table, contents] of Object.entries(CONTENTS)) {
     }
   });
 }
+
+test('a baby has a name, and the marker of a deleted one holds nothing of it', () => {
+  const database = databaseWithCaregiver();
+  const add = (is_deleted: number, name: string | null, created_at_ms: number | null) =>
+    database.run(
+      `INSERT INTO babies
+         (household_id, id, updated_at_ms, change_number, is_deleted, name, created_at_ms)
+       VALUES ('h', ?, 1, ?, ?, ?, ?)`,
+      ...[`b${is_deleted}`, is_deleted + 1, is_deleted, name, created_at_ms],
+    );
+  assert.throws(() => add(0, null, 1), /CHECK/);
+  assert.throws(() => add(1, 'Test Baby', null), /CHECK/);
+  assert.throws(() => add(1, null, 1), /CHECK/);
+  add(0, 'Test Baby', 1);
+  add(1, null, null);
+  const dateMarker = () =>
+    database.run("UPDATE babies SET date_of_birth = '2026-01-01' WHERE is_deleted = 1");
+  assert.throws(dateMarker, /CHECK/);
+});
 
 const BAD_TABLES = {
   'has no reference': 'household_id TEXT NOT NULL',

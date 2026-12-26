@@ -238,6 +238,40 @@ const HOUSEHOLD_OWNERS = `
     WHERE invited_by_caregiver_id NOT IN (SELECT id FROM caregivers WHERE is_owner = 1);
 `;
 
+/**
+ * A deleted baby leaves a marker, as a deleted entry does, and changes to babies are numbered as
+ * changes to entries are. The babies there already are numbered in the order they were added. The
+ * table is rebuilt because a marker has no name, which the column did not allow.
+ */
+const BABY_MARKERS = `
+  CREATE TABLE new_babies (
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    change_number INTEGER NOT NULL,
+    is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+    name TEXT,
+    date_of_birth TEXT,
+    created_at_ms INTEGER,
+    PRIMARY KEY (household_id, id),
+    CHECK (
+      CASE is_deleted
+        WHEN 0 THEN name IS NOT NULL AND created_at_ms IS NOT NULL
+        ELSE COALESCE(name, date_of_birth, created_at_ms) IS NULL
+      END
+    )
+  ) STRICT;
+  INSERT INTO new_babies
+      (household_id, id, updated_at_ms, change_number, name, date_of_birth, created_at_ms)
+    SELECT household_id, id, updated_at_ms,
+      ROW_NUMBER() OVER (PARTITION BY household_id ORDER BY created_at_ms, id),
+      name, date_of_birth, created_at_ms
+    FROM babies;
+  DROP TABLE babies;
+  ALTER TABLE new_babies RENAME TO babies;
+  CREATE UNIQUE INDEX babies_by_change ON babies (household_id, change_number);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -245,6 +279,7 @@ export const MIGRATIONS = [
   DIAPERS_PUMPINGS_AND_WEIGH_INS,
   GOOGLE_IDENTITIES,
   HOUSEHOLD_OWNERS,
+  BABY_MARKERS,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

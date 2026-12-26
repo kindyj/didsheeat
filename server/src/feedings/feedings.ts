@@ -9,7 +9,7 @@ import {
 import { z } from 'zod';
 
 import type { SignedInCaregiver } from '../auth/index.ts';
-import { checkBabyIsInHousehold } from '../babies/index.ts';
+import { checkBabyIsInHousehold, eraseEntriesOfBaby, type BabyDeletion } from '../babies/index.ts';
 import type { Database, Row } from '../ports/index.ts';
 
 export const CHANGES_PER_REPLY = 500;
@@ -17,6 +17,20 @@ export const CHANGES_PER_REPLY = 500;
 /** One more than the household's last change. It takes the household's id. */
 const NEXT_CHANGE_NUMBER =
   '(SELECT COALESCE(MAX(change_number), 0) + 1 FROM feedings WHERE household_id = ?)';
+
+/** What deleting a feeding sets. A new column that holds contents is set to null here too. */
+const ERASURE = `
+  is_deleted = 1,
+  caregiver_id = NULL,
+  occurred_at_ms = NULL,
+  utc_offset_mins = NULL,
+  note = NULL,
+  method = NULL,
+  side = NULL,
+  duration_secs = NULL,
+  contents = NULL,
+  volume_ml = NULL,
+  is_from_freezer = NULL`;
 
 /** SQLite has no booleans. The schema drops the columns that the kind of feeding does not have. */
 function feedingFromRow(row: Row): FeedingOrMarker {
@@ -50,6 +64,9 @@ export function saveFeeding(
   id: string,
   feeding: FeedingWrite,
 ): FeedingOrMarker | undefined {
+  const kept = findFeeding(database, household_id, id);
+  // Its baby may have been deleted with it, which is no reason to refuse.
+  if (kept?.is_deleted) return kept;
   checkBabyIsInHousehold(database, household_id, feeding.baby_id);
   const { baby_id, occurred_at_ms, utc_offset_mins, note, updated_at_ms, method } = feeding;
   const breast = method === 'breast' ? feeding : undefined;
@@ -84,7 +101,7 @@ export function saveFeeding(
 
 /**
  * Erases what a feeding held and leaves a marker, unless it was edited since, and returns what is
- * now kept. A new column that holds contents is set to null here too.
+ * now kept.
  */
 export function deleteFeeding(
   database: Database,
@@ -94,24 +111,23 @@ export function deleteFeeding(
   return database.transaction(() => {
     database.run(
       `UPDATE feedings SET
-         is_deleted = 1,
+         ${ERASURE},
          updated_at_ms = ?,
-         change_number = ${NEXT_CHANGE_NUMBER},
-         caregiver_id = NULL,
-         occurred_at_ms = NULL,
-         utc_offset_mins = NULL,
-         note = NULL,
-         method = NULL,
-         side = NULL,
-         duration_secs = NULL,
-         contents = NULL,
-         volume_ml = NULL,
-         is_from_freezer = NULL
+         change_number = ${NEXT_CHANGE_NUMBER}
        WHERE household_id = ? AND id = ? AND is_deleted = 0 AND updated_at_ms <= ?`,
       ...[updated_at_ms, household_id, household_id, id, updated_at_ms],
     );
     return findFeeding(database, household_id, id);
   });
+}
+
+/** Leaves only the markers of a baby's feedings. Call it inside the transaction that deletes the baby. */
+export function deleteFeedingsOfBaby(
+  database: Database,
+  household_id: string,
+  deletion: BabyDeletion,
+): void {
+  eraseEntriesOfBaby(database, household_id, { table: 'feedings', erasure: ERASURE, ...deletion });
 }
 
 /** One baby's feedings from the first instant up to, not including, the second. */

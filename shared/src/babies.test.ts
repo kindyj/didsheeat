@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { babyWriteSchema } from './index.ts';
+import { babyOrMarkerSchema, babyWriteSchema } from './index.ts';
 
 const BABY = { name: 'Test Baby', date_of_birth: null, updated_at_ms: Date.UTC(2000, 0, 1) };
 
@@ -22,4 +22,17 @@ test('a baby needs a name of printable characters, and a date of birth that exis
 test('a date of birth left out is refused, because the write would erase the old one', () => {
   const { name, updated_at_ms } = BABY;
   assert.equal(babyWriteSchema.safeParse({ name, updated_at_ms }).success, false);
+});
+
+test('what is kept of a baby is the baby, or a marker that holds nothing of it', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const baby = { ...BABY, id, is_deleted: false };
+  assert.deepEqual(babyOrMarkerSchema.parse(baby), baby);
+  const { updated_at_ms } = BABY;
+  assert.deepEqual(babyOrMarkerSchema.parse({ ...baby, is_deleted: true }), {
+    id,
+    is_deleted: true,
+    updated_at_ms,
+  });
+  assert.equal(babyOrMarkerSchema.safeParse({ id, updated_at_ms }).success, false);
 });

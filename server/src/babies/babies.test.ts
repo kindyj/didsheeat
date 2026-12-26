@@ -27,8 +27,8 @@ test('every caregiver sees the household babies, the first added first', async (
 
   for (const caregiver of [ada, bob]) {
     assert.deepEqual(await listBabies(caregiver), [
-      { id: first_id, ...TEST_BABY },
-      { id: second_id, ...TEST_BABY },
+      { id: first_id, is_deleted: false, ...TEST_BABY },
+      { id: second_id, is_deleted: false, ...TEST_BABY },
     ]);
   }
 });
@@ -56,16 +56,16 @@ test('the newer of two changes to a baby is kept, whichever arrives last', async
     updated_at_ms: TEST_NOW_MS + 1,
   });
 
-  assert.deepEqual(await late.json(), { id, ...renamed });
-  assert.deepEqual(await listBabies(ada), [{ id, ...renamed }]);
+  assert.deepEqual(await late.json(), { id, is_deleted: false, ...renamed });
+  assert.deepEqual(await listBabies(ada), [{ id, is_deleted: false, ...renamed }]);
 });
 
 test('another change to a baby in the same millisecond changes nothing', async (t) => {
   const { ada } = await serverWithAda(t);
   const id = await addBaby(ada);
   const response = await ada.api('PUT', `/babies/${id}`, { ...TEST_BABY, name: 'Renamed Baby' });
-  assert.deepEqual(await response.json(), { id, ...TEST_BABY });
-  assert.deepEqual(await listBabies(ada), [{ id, ...TEST_BABY }]);
+  assert.deepEqual(await response.json(), { id, is_deleted: false, ...TEST_BABY });
+  assert.deepEqual(await listBabies(ada), [{ id, is_deleted: false, ...TEST_BABY }]);
 });
 
 test('a baby is refused with a bad id, a bad body, or a change from the far future', async (t) => {

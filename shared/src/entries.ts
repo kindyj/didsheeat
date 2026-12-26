@@ -48,8 +48,8 @@ export const savedEntrySchema = z.object({
 });
 
 /**
- * The marker that stays when an entry is deleted, so that other devices delete it too. The marker of
- * an entry about a baby adds `baby_id`.
+ * The marker that stays when an entry or a baby is deleted, so that other devices delete it too. The
+ * marker of an entry about a baby adds `baby_id`.
  */
 export const entryMarkerSchema = z.object({
   id: deviceMadeIdSchema,
@@ -57,7 +57,7 @@ export const entryMarkerSchema = z.object({
   updated_at_ms: instantMsSchema,
 });
 
-/** What a catch-up reply says besides the entries, which come in the order the server got them. */
+/** What a catch-up reply says besides the entries or babies, which come in the order the server got them. */
 export const everyChangesReply = {
   /** The `since` of the next read of the same kind of entry. */
   next_since: z.int().nonnegative(),
@@ -69,7 +69,7 @@ export const idPathSchema = z.object({ id: deviceMadeIdSchema });
 
 const wholeNumberTextSchema = z.string().regex(/^\d+$/).transform(Number).pipe(z.int());
 
-/** The query of a `DELETE` of an entry: when the caregiver deleted it. */
+/** The query of a `DELETE` of an entry or a baby: when the caregiver deleted it. */
 export const entryDeletionQuerySchema = z.object({ updated_at_ms: wholeNumberTextSchema });
 
 /** The query of a list of the household's entries: from the first instant up to, not including, the second. */
@@ -85,7 +85,7 @@ export const entryRangeQuerySchema = householdRangeQuerySchema.extend({
 
 /**
  * The query of a catch-up read. `since` is the `next_since` of the reply before, or 0 to read
- * everything. It counts changes to one kind of entry in one household, so each kind has its own, and
- * a caregiver who joins another household starts at 0.
+ * everything. It counts changes to one kind of entry, or to babies, in one household, so each has its
+ * own, and a caregiver who joins another household starts at 0.
  */
 export const entryChangesQuerySchema = z.object({ since: wholeNumberTextSchema });

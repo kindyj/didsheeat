@@ -18,11 +18,15 @@ export {
   type SignUpRequest,
 } from './auth.ts';
 export {
+  babyChangesSchema,
   babyListSchema,
+  babyOrMarkerSchema,
   babySchema,
   babyWriteSchema,
   type Baby,
+  type BabyChanges,
   type BabyList,
+  type BabyOrMarker,
   type BabyWrite,
 } from './babies.ts';
 export {

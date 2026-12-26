@@ -71,6 +71,18 @@ export function saveBreastTimer(
   });
 }
 
+/** Stops a baby's timers without a feeding. Call it inside the transaction that deletes the baby. */
+export function deleteBreastTimersOfBaby(
+  database: Database,
+  household_id: string,
+  baby_id: string,
+): void {
+  database.run(
+    'DELETE FROM breast_timers WHERE household_id = ? AND baby_id = ?',
+    ...[household_id, baby_id],
+  );
+}
+
 /**
  * Replaces a running timer with the feeding it timed, logged by the caregiver who stopped it. The
  * feeding takes the timer's id, so stopping again finds it.
