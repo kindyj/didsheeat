@@ -128,7 +128,7 @@ A package the running server imports belongs in `dependencies` in `server/packag
   - `curl -s https://didsheeat.com/api/health` prints JSON whose `status` is `ok`.
   - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.com/api/babies` prints 401.
   - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.azurewebsites.net/` prints 403.
-- **The last deployment succeeded.** `az webapp log deployment list -g didsheeat -n didsheeat --query "[0].status" -o tsv` prints 4. The deploy that follows a failed one, as under [After a failed deploy](#after-a-failed-deploy), is the one exception to this condition.
+- **The last deployment succeeded.** `az webapp log deployment list -g didsheeat -n didsheeat --query "[0].status" -o tsv` prints 4. Only two deploys are excepted from this condition, both as under [After a failed deploy](#after-a-failed-deploy): the one retry when the host did not answer, and the deploy of a fix that was merged through a reviewed pull request after the failure. Every other condition still applies to them.
 - **Node on the PC is 22.18 or later in the 22 line:** `node --version`.
 - **The hold list holds nothing.**
 
@@ -136,13 +136,14 @@ A package the running server imports belongs in `dependencies` in `server/packag
 
 **A held change makes the deploy wait for the owner.** The list is checked against `git diff --no-renames --name-only <live commit> origin/main`. Without `--no-renames` a moved file is listed under its new path only, and a file moved out of a held path would pass. A deploy sends all of `main`, so one held change holds every merge behind it.
 
-The deploy waits when that list of files has:
+The deploy waits when that list of files has any of these:
 
 - **`scripts/deploy*`:** the deploy itself, what is sent and how.
 - **Anything under `azure/`, or `scripts/set-*`:** a host resource, or a script that changes one.
 - **`server/src/settings.ts`:** a new or changed app setting, which the owner sets on the host before the code that reads it goes live.
-- **`docs/hosting.md`, with a change inside this section:** `git diff <live commit> origin/main -- docs/hosting.md` shows a changed line under the heading "Unattended deploys". A change to the conditions or the hold list goes live by the owner's hand. If it cannot be told whether a change falls inside the section, it does.
-- **`server/src/migrations.ts`, `server/src/ports/sqlite-database.ts` or `server/src/index.ts`, while there is no recent backup:** these hold the schema and the opening of the database, and a migration runs against the live database as the new version starts. The deploy waits unless `bash scripts/check-backup.sh` prints `BACKUP IS RECENT` and exits 0, as under [Is there a recent backup?](#is-there-a-recent-backup).
+- **`scripts/check-backup.sh`, or `docs/hosting.md` with a change inside this section:** for the second, `git diff <live commit> origin/main -- docs/hosting.md` shows a changed line under the heading "Unattended deploys". The script decides a line of this list, so a change to the conditions, the list or the script goes live by the owner's hand. If it cannot be told whether a change falls inside the section, it does.
+- **`package.json` at the root, with a change to the `"node"` line of `engines`:** `git diff <live commit> origin/main -- package.json` shows it. The host's runtime is a host resource that the owner changes, so code that needs another Node line waits for the owner.
+- **`server/src/migrations.ts`, `server/src/ports/sqlite-database.ts` or `server/src/index.ts`, while there is no recent backup:** these hold the schema and the opening of the database, and a migration runs against the live database as the new version starts. The deploy waits unless `bash scripts/check-backup.sh` prints `BACKUP IS RECENT` and exits 0, as under [Is there a recent backup?](#is-there-a-recent-backup). A pull request that moves the schema or the opening of the database into another file adds that file to this line in the same pull request.
 
 ### After the deploy
 
