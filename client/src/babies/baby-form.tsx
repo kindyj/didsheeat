@@ -2,7 +2,7 @@ import type { Baby } from '@didsheeat/shared';
 import { useState } from 'react';
 
 import { useServices } from '@/services';
-import { Form } from '@/ui';
+import { Form, ShownError } from '@/ui';
 
 interface BabyFormProps {
   /** The baby to change. Without one a baby is added. */
@@ -33,6 +33,7 @@ export function BabyForm({ baby, onSaved }: BabyFormProps) {
           // Newer than the change it is made to, even by a clock that is behind.
           updated_at_ms: Math.max(device.nowMs(), (baby?.updated_at_ms ?? 0) + 1),
         });
+        if (saved.is_deleted) throw new ShownError('Another caregiver deleted this baby.');
         await onSaved(saved);
       }}
     />

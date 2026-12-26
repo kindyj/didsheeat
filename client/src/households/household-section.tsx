@@ -1,21 +1,15 @@
 import type { Household } from '@didsheeat/shared';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useState } from 'react';
 
 import { useServices } from '@/services';
-import { Form, Heading, LoadProblem, Paragraph, useLoaded } from '@/ui';
+import { Form, Heading, LoadProblem, Paragraph } from '@/ui';
 import { CaregiverControls } from './caregiver-controls';
 import { LeaveHousehold } from './leave-household';
+import { useHousehold } from './use-household';
 
 /** Who tracks the same babies, the owner's ways to change that, and the way to leave. */
 export function HouseholdSection() {
-  const { api, shown_household } = useServices();
-  const { loaded: household, problem, reload } = useLoaded(api.getHousehold);
-  const household_id = household?.id;
-  useEffect(() => {
-    if (household_id !== undefined) shown_household.seeHousehold(household_id);
-  }, [household_id, shown_household]);
-
-  const is_owner = household?.owner_caregiver_id === household?.signed_in_caregiver_id;
+  const { loaded: household, problem, reload, is_owner } = useHousehold();
   return (
     <>
       <Heading>Household</Heading>

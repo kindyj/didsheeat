@@ -33,7 +33,7 @@ export function CaregiverControls({ caregiver, onChanged }: CaregiverControlsPro
   if (asking === 'hand_over') {
     return (
       <Confirmation
-        words={`Make ${email} the owner? The owner is the one who invites and removes people, so you no longer will be. Invitations you sent that nobody has accepted stop working.`}
+        words={`Make ${email} the owner? The owner is the one who invites and removes people and can delete a baby, so you no longer will be. Invitations you sent that nobody has accepted stop working.`}
         submit_label="Make them the owner"
         cancel_label="Stay the owner"
         onCancel={stopAsking}

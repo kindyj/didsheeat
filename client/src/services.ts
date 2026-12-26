@@ -25,7 +25,7 @@ export interface Services {
   display_units: KeptChoice<DisplayUnits>;
   /** The id of the baby last switched to, or nothing. */
   chosen_baby_id: KeptChoice<string>;
-  /** Told when the household changes, so that nothing of the old one stays. */
+  /** Told when the household changes or a baby is deleted, so that nothing of the old one stays. */
   shown_household: ShownHousehold;
 }
 
@@ -78,7 +78,12 @@ export function createServices({
       read: readDisplayUnits,
     }),
     chosen_baby_id,
-    shown_household: createShownHousehold(() => void chosen_baby_id.forget()),
+    shown_household: createShownHousehold({
+      forgetKept: () => void chosen_baby_id.forget(),
+      forgetBaby: (baby_id) => {
+        if (chosen_baby_id.get() === baby_id) void chosen_baby_id.forget();
+      },
+    }),
   };
 }
 
