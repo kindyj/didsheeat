@@ -142,7 +142,7 @@ A package the running server imports belongs in `dependencies` in `server/packag
 
 The deploy waits when that list of files has any of these:
 
-- **`scripts/deploy*` or `server/tsconfig.build.json`:** the deploy itself, what is sent and how.
+- **`scripts/deploy*`, `server/tsconfig.build.json`, `server/tsconfig.json` or `tsconfig.base.json`:** the deploy itself, what is sent and how.
 - **Anything under `azure/`, or `scripts/set-*`:** a host resource, or a script that changes one.
 - **`server/src/settings.ts`:** a new or changed app setting, which the owner sets on the host before the code that reads it goes live.
 - **`docs/hosting.md` with a change inside this section; `scripts/check-backup.sh`; anything under `server/src/backups/` or `server/src/health/`; `server/src/ports/azure-blob-storage.ts`; `server/src/index.ts`:** these are the list itself and the code that answers "is there a recent backup?", so a change to them goes live by the owner's hand. For the first, `git diff <live commit> <checked commit> -- docs/hosting.md` shows a changed line under the heading "Unattended deploys". If it cannot be told whether a change falls inside the section, it does.
@@ -169,9 +169,9 @@ While a failed deploy is open, it deploys only in these two ways, and every cond
 
    The condition on the last deployment then reads: `complete` is `true`, so that no deployment is still running, with status `3` or `4`. If what is live is by then `<failed commit>`, nothing is waiting and there is no retry.
 
-2. **In a later run, a deploy of a `<checked commit>` that holds the fix.** `git log --oneline <failed commit>..<checked commit>` prints at least one line, and the fix was merged through a reviewed pull request after the failure.
+2. **In a later run, a deploy of a `<checked commit>` that holds the fix.** The manager's notes name `<fix commit>`, the merge of the reviewed pull request that fixed the cause, written down when it merged. `git merge-base --is-ancestor <failed commit> <fix commit>` and `git merge-base --is-ancestor <fix commit> <checked commit>` both exit 0. Without a `<fix commit>` in the notes there is no such deploy.
 
-- **A failed deploy is closed when a deploy succeeds:** the script exits 0 and every check under [After the deploy](#after-the-deploy) passes.
+- **A failed deploy is closed when a deploy succeeds:** the script exits 0 and every check under [After the deploy](#after-the-deploy) passes. It is also closed when the owner has deployed since, so that what is live holds the failed commit and the site is healthy: `git merge-base --is-ancestor <failed commit> <live commit>` exits 0 and every health read under [Conditions](#conditions) passes. Nothing else closes it.
 - **When the site is not healthy after a failed deploy, the conditions are not met, and the fix is the owner's to deploy.**
 - **It never restarts the app, never rolls back and never changes a setting.** Rolling back includes putting an older build back and restoring a backup.
 
