@@ -62,6 +62,24 @@ const FORBIDDEN = [
   ['export const sqlite = import(`node:sqlite`);', SYNTAX],
   ["export const sqlite = process.getBuiltinModule('node:sqlite');", SYNTAX],
   ["import module from 'node:module';\nexport const load = module.createRequire('/');", SYNTAX],
+
+  ["export const reply = globalThis!.fetch('/');", SYNTAX],
+  ["export const reply = (window as Window).fetch('/');", SYNTAX],
+  ["export const reply = (self satisfies Window).fetch('/');", SYNTAX],
+  ["export const reply = (<Window>global).fetch('/');", SYNTAX],
+  ["export const reply = (globalThis as unknown as Window).fetch('/');", SYNTAX],
+  ['const { fetch: send } = globalThis!;\nexport const reply = send;', SYNTAX],
+  ['export let send = null;\n({ fetch: send } = window as Window);', SYNTAX],
+  ["export const sqlite = process['getBuiltinModule']('node:sqlite');", SYNTAX],
+  ["export const load = module['createRequire']('/');", SYNTAX],
+  ["export const sqlite = module.require('node:sqlite');", SYNTAX],
+  ["export const sqlite = module['require']('node:sqlite');", SYNTAX],
+  ['export class Instant extends Date {}', SYNTAX],
+  ['export const Instant = class extends Date {};', SYNTAX],
+  ['export const today = new Intl.DateTimeFormat().format();', SYNTAX],
+  ["export const today = Intl.DateTimeFormat('en').formatToParts();", SYNTAX],
+  ['export const seconds = process.uptime();', PROPERTY],
+  ["export const seconds = process['uptime']();", PROPERTY],
 ];
 
 for (const [code, rule] of FORBIDDEN) {
@@ -88,6 +106,23 @@ for (const [code, rule] of CONSOLE_CODE) {
     for (const path of ['client/src/testing/console-calls.ts', 'server/src/index.ts']) {
       assert.deepEqual(await reportedRules(code, path), []);
     }
+  });
+}
+
+const ORDINARY_CODE = [
+  'export const href = (globalThis.location as Location).href;',
+  'export const name = (value as Window).name;',
+  'export const element = document.body!.firstChild;',
+  'export const scope = self as unknown as Window;',
+  'export const environment = process.env;',
+  "export const seen = loader.require('name');",
+  'export class Instant extends Calendar {}',
+  "export const day = new Intl.DateTimeFormat('en').format(new Date(0));",
+  'export const count = new Intl.NumberFormat().format();',
+];
+for (const code of ORDINARY_CODE) {
+  test(`allows ${code}`, async () => {
+    assert.deepEqual(await reportedRules(code, FEATURE_FILE), []);
   });
 }
 

@@ -35,6 +35,12 @@ test('the database is in the data folder unless it has a path of its own', () =>
   assert.equal(parseSettings({ DATA_DIR, DATABASE_PATH: 'my.db' }).database_path, 'my.db');
 });
 
+for (const name of ['HOST', 'DATABASE_PATH']) {
+  test(`refuses an empty ${name}, naming the setting`, () => {
+    assert.throws(() => parseSettings({ [name]: '' }), new RegExp(`at ${name}\\b`));
+  });
+}
+
 test('the public address loses a slash at its end, so that a path can follow it', () => {
   assert.equal(parseSettings({ PUBLIC_URL: 'https://a.test/' }).public_url, 'https://a.test');
 });
