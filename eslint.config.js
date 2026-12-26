@@ -72,11 +72,22 @@ const UNTRACEABLE_IMPORTS = [
 // A non-null mark or a cast hides a global object's name from the rules on what is taken from it.
 const WRAPPER =
   ':matches(TSNonNullExpression, TSAsExpression, TSSatisfiesExpression, TSTypeAssertion)';
-const GLOBAL_OBJECT = 'Identifier.expression[name=/^(globalThis|window|self|global)$/]';
+const GLOBAL_NAMES = '/^(globalThis|window|self|global)$/';
+// What is cast, through up to two casts around it. A global passed to a call inside one is not it.
+const OF_GLOBAL = `:matches(${[
+  'expression',
+  'expression.expression',
+  'expression.expression.expression',
+]
+  .map((path) => `[${path}.name=${GLOBAL_NAMES}]`)
+  .join(', ')})`;
+// Setting a flag named in capitals, and listening for events, take nothing that a rule reads.
+const NOT_A_READ =
+  ":not(AssignmentExpression > MemberExpression.left[property.name=/^[A-Z0-9_]+$/]):not([property.name='addEventListener'])";
 const WRAPPED_GLOBALS = [
-  `MemberExpression > ${WRAPPER}.object:has(${GLOBAL_OBJECT})`,
-  `VariableDeclarator[id.type='ObjectPattern'] > ${WRAPPER}.init:has(${GLOBAL_OBJECT})`,
-  `AssignmentExpression[left.type='ObjectPattern'] > ${WRAPPER}.right:has(${GLOBAL_OBJECT})`,
+  `MemberExpression${NOT_A_READ} > ${WRAPPER}.object${OF_GLOBAL}`,
+  `VariableDeclarator[id.type='ObjectPattern'] > ${WRAPPER}.init${OF_GLOBAL}`,
+  `AssignmentExpression[left.type='ObjectPattern'] > ${WRAPPER}.right${OF_GLOBAL}`,
 ].map((selector) => ({
   selector,
   message: 'Name a global object bare, so that the rules can read what is taken from it.',
@@ -93,11 +104,17 @@ const UNPARSED_BODY = [
 
 // Express's types declare these, so nothing else keeps sign-in off cookies, or a route from
 // reading the visitor's address and headers itself.
-const ADDRESS_OR_HEADERS = '/^(ip|ips|headers)$/';
+const ADDRESS_OR_HEADERS = '/^(ip|ips|header|headers|rawHeaders)$/';
+const SOCKET = '/^(socket|connection)$/';
+const SOCKET_ADDRESS = "'remoteAddress'";
+const RESPONSE_PARAMETER = 'Identifier.params[name=/^_?res(ponse)?$/]';
 const DIRECT_REQUEST_READS = [
   `MemberExpression[object.name=${REQUEST}]:matches([property.name=${ADDRESS_OR_HEADERS}], [property.value=${ADDRESS_OR_HEADERS}])`,
   ...takenFrom(REQUEST, ADDRESS_OR_HEADERS),
-  ...takenFromParameters(ADDRESS_OR_HEADERS),
+  // A parameter that follows the response is not the request.
+  ...takenFromParameters(ADDRESS_OR_HEADERS, `:not(${RESPONSE_PARAMETER} ~ ObjectPattern)`),
+  `MemberExpression[object.object.name=${REQUEST}]:matches([object.property.name=${SOCKET}], [object.property.value=${SOCKET}]):matches([property.name=${SOCKET_ADDRESS}], [property.value=${SOCKET_ADDRESS}])`,
+  `VariableDeclarator[init.object.name=${REQUEST}][init.property.name=${SOCKET}] > ObjectPattern > Property[key.name=${SOCKET_ADDRESS}]`,
 ].map((selector) => ({
   selector,
   message: 'Take the address from visitorNetwork, and a header with request.get(name).',
@@ -105,11 +122,19 @@ const DIRECT_REQUEST_READS = [
 
 const RESPONSE = '/^_?res(ponse)?$/';
 const COOKIE = '/^(cookie|clearCookie)$/';
-// The response itself, or what a chain such as `response.status(201)` hands back.
-const ON_RESPONSE = `:matches([object.name=${RESPONSE}], :has(CallExpression.object Identifier.object[name=${RESPONSE}]))`;
+// The response itself, or what a chain such as `response.status(201)` hands back, up to five calls.
+const ON_RESPONSE = `:matches(${[0, 1, 2, 3, 4, 5]
+  .map((calls) => `[object.${'callee.object.'.repeat(calls)}name=${RESPONSE}]`)
+  .join(', ')})`;
+const SET_COOKIE = '/^set-cookie$/i';
+const HEADER_WRITER = `MemberExpression.callee${ON_RESPONSE}[property.name=/^(append|set|setHeader|header)$/]`;
 const COOKIES = [
   `MemberExpression${ON_RESPONSE}:matches([property.name=${COOKIE}], [property.value=${COOKIE}])`,
   ...takenFrom(RESPONSE, COOKIE),
+  `CallExpression[arguments.0.value=${SET_COOKIE}] > ${HEADER_WRITER}`,
+  `CallExpression:has(ObjectExpression > Property[key.value=${SET_COOKIE}]) > ${HEADER_WRITER}`,
+  `:function:has(> Identifier.params[name=${REQUEST}]) > ObjectPattern.params > Property[key.name=${COOKIE}]`,
+  `ObjectPattern[typeAnnotation.typeAnnotation.typeName.name='Response'] > Property[key.name=${COOKIE}]`,
 ].map((selector) => ({ selector, message: 'Sign-in is a bearer token, never a cookie.' }));
 
 /** Destructuring a key out of a variable of the given name. */
@@ -121,10 +146,10 @@ function takenFrom(object, key) {
 }
 
 /** Destructuring a key out of the request in a function's parameters. */
-function takenFromParameters(key) {
+function takenFromParameters(key, position = '') {
   return [
     // A handler's request comes with a response or `next`.
-    `:function:has(> Identifier.params[name=/^_?(res|response|next)$/]) > ObjectPattern.params > Property[key.name=${key}]`,
+    `:function:has(> Identifier.params[name=/^_?(res|response|next)$/]) > ObjectPattern.params${position} > Property[key.name=${key}]`,
     `ObjectPattern[typeAnnotation.typeAnnotation.typeName.name='Request'] > Property[key.name=${key}]`,
   ];
 }
@@ -174,8 +199,8 @@ function forbid(...kinds) {
   };
 }
 
-/** For the client, where a request is the browser's own and its headers are no visitor's. */
-function forbidInClient(...kinds) {
+/** For code outside the server, where a request's headers are no visitor's. */
+function forbidOutsideServer(...kinds) {
   const rules = forbid(...kinds);
   const syntax = rules['no-restricted-syntax'].filter(
     (entry) => !DIRECT_REQUEST_READS.includes(entry),
@@ -210,18 +235,22 @@ export default defineConfig(
       ...forbid(NETWORK, CLOCK, SQLITE),
     },
   },
-  { files: ['client/src/**'], rules: forbidInClient(NETWORK, CLOCK, SQLITE, CONSOLE) },
+  { files: ['shared/**', 'tooling/**'], rules: forbidOutsideServer(NETWORK, CLOCK, SQLITE) },
+  { files: ['client/src/**'], rules: forbidOutsideServer(NETWORK, CLOCK, SQLITE, CONSOLE) },
   // What is thrown here is logged, and the error from `fetch` can quote the key it was sent with,
   // so it is not attached as the cause.
   { files: ['server/src/ports/resend-mail.ts'], rules: { 'preserve-caught-error': 'off' } },
   // The implementations behind the interfaces, each let off its own rule only.
-  { files: ['client/src/api/**'], rules: forbidInClient(CLOCK, SQLITE, CONSOLE) },
+  { files: ['client/src/api/**'], rules: forbidOutsideServer(CLOCK, SQLITE, CONSOLE) },
   {
     files: ['client/src/device/system-device.ts'],
-    rules: forbidInClient(NETWORK, SQLITE, CONSOLE),
+    rules: forbidOutsideServer(NETWORK, SQLITE, CONSOLE),
   },
   // Tests use it to see that nothing was written.
-  { files: ['client/src/testing/console-calls.ts'], rules: forbidInClient(NETWORK, CLOCK, SQLITE) },
+  {
+    files: ['client/src/testing/console-calls.ts'],
+    rules: forbidOutsideServer(NETWORK, CLOCK, SQLITE),
+  },
   // Tests reach the running app over HTTP, and put a stand-in in the network's place.
   {
     files: [
