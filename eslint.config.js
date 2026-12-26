@@ -1,3 +1,4 @@
+import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
@@ -54,6 +55,17 @@ const UNTRACEABLE_IMPORTS = [
   },
 ];
 
+// Express types `request.body` as `any`, so nothing else makes a route check what was sent.
+const REQUEST = '/^_?req(uest)?$/';
+const UNPARSED_BODY = [
+  `:not(CallExpression[callee.name='parseBody']) > MemberExpression[object.name=${REQUEST}]:matches([property.name='body'], [property.value='body'])`,
+  `VariableDeclarator[init.name=${REQUEST}] > ObjectPattern > Property[key.name='body']`,
+  `AssignmentExpression[right.name=${REQUEST}] > ObjectPattern > Property[key.name='body']`,
+  // Taken apart in the parameters: a handler's request comes with a response or `next`.
+  ":function:has(> Identifier.params[name=/^_?(res|response|next)$/]) > ObjectPattern.params > Property[key.name='body']",
+  "ObjectPattern[typeAnnotation.typeAnnotation.typeName.name='Request'] > Property[key.name='body']",
+].map((selector) => ({ selector, message: 'Read the body with parseBody(schema, request.body).' }));
+
 function bothSpellings(...names) {
   return names.flatMap((name) => [name, `node:${name}`]);
 }
@@ -87,6 +99,7 @@ function forbid(...kinds) {
     'no-restricted-syntax': [
       'error',
       ...UNTRACEABLE_IMPORTS,
+      ...UNPARSED_BODY,
       ...list(({ modules, syntax = [] }) => [
         ...modules.map((name) => ({ selector: `ImportExpression[source.value='${name}']` })),
         ...syntax.map((selector) => ({ selector })),
@@ -97,14 +110,19 @@ function forbid(...kinds) {
 
 export default defineConfig(
   globalIgnores(['**/dist/', '**/.expo/', '**/expo-env.d.ts', '.claude/', 'tooling/fixtures/']),
+  js.configs.recommended,
+  // After the line above: it turns off the core rules that the type checker covers in TypeScript.
   tseslint.configs.recommended,
   {
     // Named in full: eslint skips a file whose extension no entry names, without saying so.
     files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
     // An eslint-disable comment has no effect, and is itself reported.
     linterOptions: { noInlineConfig: true },
-    // Declared so that reading process.env is not taken for a variable named `process`.
-    languageOptions: { globals: { ['process']: 'readonly' } },
+    // For JavaScript, where no type checker says what exists: `no-undef` reports what is not here.
+    // `process` also so that reading process.env is not taken for a variable of that name.
+    languageOptions: {
+      globals: { console: 'readonly', fetch: 'readonly', ['process']: 'readonly' },
+    },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/ban-ts-comment': [
@@ -118,6 +136,9 @@ export default defineConfig(
     },
   },
   { files: ['client/src/**'], rules: forbid(NETWORK, CLOCK, SQLITE, CONSOLE) },
+  // What is thrown here is logged, and the error from `fetch` can quote the key it was sent with,
+  // so it is not attached as the cause.
+  { files: ['server/src/ports/resend-mail.ts'], rules: { 'preserve-caught-error': 'off' } },
   // The implementations behind the interfaces, each let off its own rule only.
   { files: ['client/src/api/**'], rules: forbid(CLOCK, SQLITE, CONSOLE) },
   { files: ['client/src/device/system-device.ts'], rules: forbid(NETWORK, SQLITE, CONSOLE) },
