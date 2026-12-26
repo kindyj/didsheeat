@@ -1,5 +1,6 @@
 // Proves the lint rules fire, by linting snippets as if they were files in the repository.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -195,6 +196,72 @@ test('allows a request body given to parseBody', async () => {
   for (const path of BODY_PATHS) {
     assert.deepEqual(await reportedRules(code, path), [], path);
   }
+});
+
+const VISITOR_ADDRESS_FILE = 'server/src/auth/visitor-address.ts';
+const REQUEST_READ_CODE = [
+  'export const read = (request) => request.ip;',
+  'export const read = (req) => req.ips;',
+  "export const read = (_request) => _request['headers'];",
+  'export const read = (request) => {\n  const { ip } = request;\n  return ip;\n};',
+  'export const read = (request, ips) => {\n  ({ ips } = request);\n  return ips;\n};',
+  'export const read = ({ headers }, response) => response.json(headers);',
+  'export const read = ({ ip }: Request) => ip;',
+];
+const COOKIE_CODE = [
+  "export const write = (response) => response.cookie('name', 'value');",
+  "export const write = (res) => res['clearCookie']('name');",
+  "export const write = (response) => response.status(201).cookie('name', 'value');",
+  "export const write = (response) => response.status(201).type('text').clearCookie('name');",
+  'export const write = (response) => {\n  const { cookie } = response;\n  return cookie;\n};',
+  'export const write = (response, clearCookie) => {\n  ({ clearCookie } = response);\n  return clearCookie;\n};',
+];
+const SERVER_PATHS = [
+  ...BODY_PATHS.filter((path) => path.startsWith('server/')),
+  VISITOR_ADDRESS_FILE,
+];
+
+for (const [paths, rows] of [
+  [SERVER_PATHS, REQUEST_READ_CODE],
+  [[...BODY_PATHS, VISITOR_ADDRESS_FILE], COOKIE_CODE],
+]) {
+  for (const code of rows) {
+    test(`reports ${code.replaceAll('\n', ' ')}`, async () => {
+      for (const path of paths) {
+        assert.deepEqual(await reportedRules(code, path), [SYNTAX], path);
+      }
+    });
+  }
+}
+
+test('allows the client to read the headers of a browser request', async () => {
+  const code = 'export const read = (request) => request.headers;';
+  const paths = [
+    'client/src/install/shell-worker.ts',
+    'client/src/api/request.ts',
+    'client/src/device/system-device.ts',
+    'client/src/testing/console-calls.ts',
+  ];
+  for (const path of paths) {
+    assert.deepEqual(await reportedRules(code, path), [], path);
+  }
+});
+
+test('allows the rest of a request and a response', async () => {
+  const code = [
+    'export const read = (request) => request.get(header);',
+    'export const answer = (response) => response.status(200).json(response.headers);',
+    'export const address = (visitor) => visitor.socket.remoteAddress;',
+    'export const jar = (store) => store.cookie;',
+  ].join('\n');
+  for (const path of BODY_PATHS) {
+    assert.deepEqual(await reportedRules(code, path), [], path);
+  }
+});
+
+test(`${VISITOR_ADDRESS_FILE} reads what it reads today`, async () => {
+  const code = readFileSync(join(repository_root, VISITOR_ADDRESS_FILE), 'utf8');
+  assert.deepEqual(await reportedRules(code, VISITOR_ADDRESS_FILE), []);
 });
 
 test('reports an error thrown without its cause, everywhere but the mail sender', async () => {
