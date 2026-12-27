@@ -32,7 +32,16 @@ export function openSqliteDatabase(path: string): Database {
         connection.exec('COMMIT');
         return returned;
       } catch (error) {
-        connection.exec('ROLLBACK');
+        try {
+          // SQLite undoes some failed transactions itself, and then there is none left to end.
+          if (connection.isTransaction) connection.exec('ROLLBACK');
+        } catch (rollback_error) {
+          throw new AggregateError(
+            [error, rollback_error],
+            'A transaction failed, and so did undoing it.',
+            { cause: rollback_error },
+          );
+        }
         throw error;
       }
     },
