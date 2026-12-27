@@ -4,10 +4,12 @@ import {
   entryChangesQuerySchema,
   entryDeletionQuerySchema,
   entryRangeQuerySchema,
+  feedingScheduleWriteSchema,
   feedingWriteSchema,
   idPathSchema,
   type BreastTimerList,
   type FeedingList,
+  type FeedingScheduleList,
 } from '@didsheeat/shared';
 import { Router } from 'express';
 
@@ -16,6 +18,7 @@ import { checkInstants } from '../instants.ts';
 import type { Ports } from '../ports/index.ts';
 import { parseAddress, parseBody, ReplyError } from '../reply-error.ts';
 import { listBreastTimers, saveBreastTimer, stopBreastTimer } from './breast-timers.ts';
+import { listFeedingSchedules, saveFeedingSchedule } from './feeding-schedules.ts';
 import { deleteFeeding, listFeedingChanges, listFeedings, saveFeeding } from './feedings.ts';
 
 export function feedingRoutes(ports: Pick<Ports, 'database' | 'clock'>): Router {
@@ -88,6 +91,25 @@ export function feedingRoutes(ports: Pick<Ports, 'database' | 'clock'>): Router 
       const feeding = stopBreastTimer(database, caregiver, { id, stopped_at_ms });
       if (!feeding) throw new ReplyError(404, 'That timer is not in your household.');
       response.json(feeding);
+    }),
+  );
+
+  router.get(
+    '/feeding-schedules',
+    signedIn(ports, ({ household_id }, _request, response) => {
+      const feeding_schedules = listFeedingSchedules(database, household_id);
+      const reply: FeedingScheduleList = { feeding_schedules };
+      response.json(reply);
+    }),
+  );
+
+  router.put(
+    '/feeding-schedules/:id',
+    signedIn(ports, ({ household_id }, request, response) => {
+      const { id: baby_id } = parseAddress(idPathSchema, request.params);
+      const schedule = parseBody(feedingScheduleWriteSchema, request.body);
+      checkInstants(clock, schedule.set_at_ms, schedule.updated_at_ms);
+      response.json(saveFeedingSchedule(database, household_id, baby_id, schedule));
     }),
   );
 

@@ -28,6 +28,8 @@ interface Opening {
   /** What answers in place of `replies`. */
   server?: Pick<ReturnType<typeof recordedServer>, 'requests' | 'send'>;
   storage?: TextStorage;
+  /** The device’s time zone, in minutes ahead of UTC. */
+  utc_offset_mins?: number;
   new_build?: NewBuild;
   /** The browser tab, whose address gives the screen its parameters. Without one it is the iPhone app. */
   browser?: Browser & { address: string };
@@ -48,6 +50,7 @@ export async function openScreen(
     replies = [],
     server = recordedServer(...replies),
     storage = memoryStorage(),
+    utc_offset_mins,
     new_build,
     browser,
     is_app_start = false,
@@ -59,7 +62,7 @@ export async function openScreen(
 
   if (token !== undefined) await createSession(storage).start(token);
   const { requests, send } = server;
-  const device = stillDevice();
+  const device = stillDevice(utc_offset_mins);
   const services = createServices({
     base_url: 'https://example.test',
     storage,
@@ -107,6 +110,8 @@ export async function openScreen(
     changeAppState: (state: AppStateStatus) =>
       settle(() => app_state_listeners.forEach((listener) => listener(state))),
     field: findField,
+    /** What a button or a choice on the page was given. */
+    button: findButton,
     type(label: string, text: string) {
       const { onChangeText } = findField(label);
       assert.ok(onChangeText, `a field to type in labelled ${label}`);

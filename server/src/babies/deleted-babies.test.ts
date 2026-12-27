@@ -8,6 +8,7 @@ import {
   bottleFeeding,
   breastFeeding,
   breastTimer,
+  feedingSchedule,
   partlyFrozenPumping,
   pumpingTimer,
   TEST_BABY,
@@ -32,13 +33,14 @@ async function put(caregiver: TestCaregiver, path: string, body: unknown) {
   assert.equal(response.status, 200);
 }
 
-/** Records one entry of each kind and a running timer for a baby. */
+/** Records one entry of each kind, a running timer and a feeding schedule for a baby. */
 async function recordAll(caregiver: TestCaregiver, baby_id: string) {
   const ids = KINDS.map(() => randomUUID());
   for (const [index, { path, write }] of KINDS.entries()) {
     await put(caregiver, `/${path}/${ids[index]}`, write(baby_id));
   }
   await put(caregiver, `/breast-timers/${randomUUID()}`, breastTimer(baby_id));
+  await put(caregiver, `/feeding-schedules/${baby_id}`, feedingSchedule());
   return ids;
 }
 
@@ -94,7 +96,9 @@ function assertIsMarker(row: Record<string, unknown> | undefined, where: string)
 test('deleting a baby leaves none of what was recorded of it, in any table', async (t) => {
   const { server, baby_id, deleteAt } = await householdWithTwins(t);
   const tables = tablesAboutBabies(server);
-  assert.deepEqual(tables.toSorted(), ['breast_timers', 'diapers', 'feedings', 'weigh_ins']);
+  assert.deepEqual(tables.toSorted(), [
+    ...['breast_timers', 'diapers', 'feeding_schedules', 'feedings', 'weigh_ins'],
+  ]);
 
   const response = await deleteAt(LATER_MS);
 
@@ -133,6 +137,7 @@ test('a household that has a baby of the same id keeps its own', async (t) => {
     await put(eve, `/${path}/${entry_ids[index]}`, write(baby_id));
   }
   await put(eve, `/breast-timers/${randomUUID()}`, breastTimer(baby_id));
+  await put(eve, `/feeding-schedules/${baby_id}`, feedingSchedule());
   const rowsOfEve = () =>
     ['babies', ...tablesAboutBabies(server)].map((table) =>
       server.database.all(`SELECT * FROM ${table} WHERE household_id = ?`, eve.household_id),
@@ -192,6 +197,9 @@ test('no later change brings back a deleted baby or anything recorded for it', a
   }
   const timer = await bob.api('PUT', `/breast-timers/${randomUUID()}`, breastTimer(baby_id));
   assert.equal(timer.status, 404);
+  const schedule = feedingSchedule(much_later_ms);
+  const late_schedule = await bob.api('PUT', `/feeding-schedules/${baby_id}`, schedule);
+  assert.equal(late_schedule.status, 404);
   assert.deepEqual(everyRow(server), after_deletion);
 });
 

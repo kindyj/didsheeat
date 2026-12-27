@@ -7,6 +7,8 @@ import {
   diaperOrMarkerSchema,
   feedingListSchema,
   feedingOrMarkerSchema,
+  feedingScheduleListSchema,
+  feedingScheduleSchema,
   pumpingListSchema,
   pumpingOrMarkerSchema,
   pumpingTimerListSchema,
@@ -23,6 +25,8 @@ import {
   type DiaperWrite,
   type Feeding,
   type FeedingOrMarker,
+  type FeedingSchedule,
+  type FeedingScheduleWrite,
   type FeedingWrite,
   type Pumping,
   type PumpingOrMarker,
@@ -62,6 +66,9 @@ export interface EntryCalls {
   saveBreastTimer(id: string, timer: BreastTimerWrite): Promise<BreastTimer>;
   /** Answers with the feeding that takes the timer's place. */
   stopBreastTimer(id: string, stopped_at_ms: number): Promise<FeedingOrMarker>;
+  /** Those of every baby in the household. */
+  getFeedingSchedules(): Promise<FeedingSchedule[]>;
+  saveFeedingSchedule(baby_id: string, schedule: FeedingScheduleWrite): Promise<FeedingSchedule>;
 
   getDiapers(range: BabyRange): Promise<Diaper[]>;
   saveDiaper(id: string, diaper: DiaperWrite): Promise<DiaperOrMarker>;
@@ -116,6 +123,10 @@ export function createEntryCalls(call: Call): EntryCalls {
       breastTimerSchema.parse(await put(`/breast-timers/${id}`, timer)),
     stopBreastTimer: async (id, stopped_at_ms) =>
       feedingOrMarkerSchema.parse(await put(`/breast-timers/${id}/stop`, { stopped_at_ms })),
+    getFeedingSchedules: async () =>
+      feedingScheduleListSchema.parse(await get('/feeding-schedules')).feeding_schedules,
+    saveFeedingSchedule: async (baby_id, schedule) =>
+      feedingScheduleSchema.parse(await put(`/feeding-schedules/${baby_id}`, schedule)),
 
     getDiapers: async (range) =>
       diaperListSchema.parse(await get(`/diapers?${ofBaby(range)}`)).diapers,

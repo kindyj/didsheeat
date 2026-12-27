@@ -7,6 +7,7 @@ import {
   bottleFeeding,
   breastFeeding,
   breastTimer,
+  feedingSchedule,
   partlyFrozenPumping,
   pumpingTimer,
   TEST_BABY,
@@ -55,6 +56,8 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
     ada.api('PUT', `/feedings/${SEEDED_IDS.feeding_id}`, breastFeeding(SEEDED_IDS.baby_id)),
   breast_timers: ({ ada }) =>
     ada.api('PUT', `/breast-timers/${SEEDED_IDS.breast_timer_id}`, breastTimer(SEEDED_IDS.baby_id)),
+  feeding_schedules: ({ ada }) =>
+    ada.api('PUT', `/feeding-schedules/${SEEDED_IDS.baby_id}`, feedingSchedule()),
   diapers: ({ ada }) =>
     ada.api('PUT', `/diapers/${SEEDED_IDS.diaper_id}`, wetDiaper(SEEDED_IDS.baby_id)),
   pumpings: ({ ada }) =>
@@ -144,6 +147,13 @@ const ROUTES: RouteCase[] = [
     method: 'PUT',
     path: '/breast-timers/:breast_timer_id/stop',
     body: () => ({ stopped_at_ms: LATER_MS }),
+    status: 404,
+  },
+  { method: 'GET', path: '/feeding-schedules', status: 200 },
+  {
+    method: 'PUT',
+    path: '/feeding-schedules/:baby_id',
+    body: () => ({ ...feedingSchedule(LATER_MS), volume_ml: 60 }),
     status: 404,
   },
   {

@@ -2,7 +2,11 @@ import type { BabyOrMarker } from '@didsheeat/shared';
 
 import type { SignedInCaregiver } from '../auth/index.ts';
 import { deleteDiapersOfBaby } from '../diapers/index.ts';
-import { deleteBreastTimersOfBaby, deleteFeedingsOfBaby } from '../feedings/index.ts';
+import {
+  deleteBreastTimersOfBaby,
+  deleteFeedingScheduleOfBaby,
+  deleteFeedingsOfBaby,
+} from '../feedings/index.ts';
 import { requireOwner } from '../households/index.ts';
 import type { Database } from '../ports/index.ts';
 import { deleteWeighInsOfBaby } from '../weigh-ins/index.ts';
@@ -10,8 +14,8 @@ import { findBaby, NEXT_CHANGE_NUMBER } from './babies.ts';
 
 /**
  * Erases a baby and every entry recorded for it, leaves their markers and removes its running
- * timers, unless the baby was changed since. Returns what is now kept. Only the owner may. A new
- * kind of entry about a baby is erased here too.
+ * timers and its feeding schedule, unless the baby was changed since. Returns what is now kept. Only
+ * the owner may. A new kind of entry about a baby is erased here too.
  */
 export function deleteBaby(
   database: Database,
@@ -37,6 +41,7 @@ export function deleteBaby(
       deleteFeedingsOfBaby(database, household_id, deletion);
       deleteDiapersOfBaby(database, household_id, deletion);
       deleteWeighInsOfBaby(database, household_id, deletion);
+      deleteFeedingScheduleOfBaby(database, household_id, id);
       deleteBreastTimersOfBaby(database, household_id, id);
     }
     return findBaby(database, household_id, id);

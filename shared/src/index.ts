@@ -61,6 +61,17 @@ export {
 } from './entries.ts';
 export { errorReplySchema } from './error.ts';
 export {
+  feedingAmountOn,
+  feedingScheduleListSchema,
+  feedingScheduleSchema,
+  feedingScheduleWriteSchema,
+  WEEKDAYS,
+  type FeedingSchedule,
+  type FeedingScheduleList,
+  type FeedingScheduleWrite,
+  type Weekday,
+} from './feeding-schedules.ts';
+export {
   feedingChangesSchema,
   feedingListSchema,
   feedingOrMarkerSchema,
