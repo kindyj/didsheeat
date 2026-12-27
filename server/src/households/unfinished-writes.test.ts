@@ -8,6 +8,7 @@ import {
   addBaby,
   breastFeeding,
   breastTimer,
+  feedingSchedule,
   pumpingTimer,
   TEST_NOW_MS,
   weighIn,
@@ -130,6 +131,7 @@ const CASES: WriteCase[] = [
       await ada.api('PUT', `/diapers/${randomUUID()}`, wetDiaper(baby_id));
       await ada.api('PUT', `/weigh-ins/${randomUUID()}`, weighIn(baby_id));
       await ada.api('PUT', `/breast-timers/${randomUUID()}`, breastTimer(baby_id));
+      await ada.api('PUT', `/feeding-schedules/${baby_id}`, feedingSchedule());
       return () => ada.api('DELETE', `/babies/${baby_id}?updated_at_ms=${TEST_NOW_MS + 1000}`);
     },
   },
