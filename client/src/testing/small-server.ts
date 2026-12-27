@@ -3,6 +3,7 @@ import type {
   BreastTimer,
   Diaper,
   Feeding,
+  FeedingSchedule,
   Household,
   Pumping,
   PumpingTimer,
@@ -17,6 +18,7 @@ interface Kept {
   babies: Baby[];
   feedings: Feeding[];
   breast_timers: BreastTimer[];
+  feeding_schedules: FeedingSchedule[];
   diapers: Diaper[];
   pumpings: Pumping[];
   pumping_timers: PumpingTimer[];
@@ -39,6 +41,7 @@ const EMPTY: Kept = {
   babies: [BABY],
   feedings: [],
   breast_timers: [],
+  feeding_schedules: [],
   diapers: [],
   pumpings: [],
   pumping_timers: [],
@@ -92,6 +95,7 @@ function deleteBaby(kept: Kept, id: string): void {
   kept.babies = kept.babies.filter((baby) => baby.id !== id);
   kept.feedings = kept.feedings.filter(isAboutAnother);
   kept.breast_timers = kept.breast_timers.filter(isAboutAnother);
+  kept.feeding_schedules = kept.feeding_schedules.filter(isAboutAnother);
   kept.diapers = kept.diapers.filter(isAboutAnother);
   kept.weigh_ins = kept.weigh_ins.filter(isAboutAnother);
 }
@@ -141,6 +145,14 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
         duration_secs: Math.round((stopped_at_ms - timer.started_at_ms) / 1000),
       });
       return Response.json(replace(kept.feedings, feeding));
+    }
+    case 'GET feeding-schedules':
+      return Response.json({ feeding_schedules: kept.feeding_schedules });
+    case 'PUT feeding-schedules': {
+      const schedule = { ...(body as FeedingSchedule), baby_id: id };
+      const others = kept.feeding_schedules.filter(({ baby_id }) => baby_id !== id);
+      kept.feeding_schedules = [...others, schedule];
+      return Response.json(schedule);
     }
     case 'GET pumping-timers':
       return Response.json({ pumping_timers: kept.pumping_timers });

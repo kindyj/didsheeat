@@ -5,6 +5,7 @@ export {
   breastFeeding,
   breastTimer,
   diaper,
+  feedingSchedule,
   pumping,
   pumpingTimer,
   weighIn,

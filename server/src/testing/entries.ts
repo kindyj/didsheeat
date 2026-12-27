@@ -5,6 +5,7 @@ import type {
   BabyWrite,
   BreastTimerWrite,
   DiaperWrite,
+  FeedingScheduleWrite,
   FeedingWrite,
   PumpingTimerWrite,
   PumpingWrite,
@@ -63,6 +64,19 @@ export function breastTimer(baby_id: string): BreastTimerWrite {
     started_at_ms: TEST_NOW_MS,
     utc_offset_mins: -300,
     updated_at_ms: TEST_NOW_MS,
+  };
+}
+
+export function feedingSchedule(updated_at_ms = TEST_NOW_MS): FeedingScheduleWrite {
+  return {
+    volume_ml: 100,
+    step_volume_ml: 4,
+    step_weekdays: ['monday', 'thursday'],
+    maximum_volume_ml: 150,
+    is_paused: false,
+    set_at_ms: TEST_NOW_MS,
+    utc_offset_mins: -300,
+    updated_at_ms,
   };
 }
 

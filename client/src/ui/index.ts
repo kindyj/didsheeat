@@ -1,5 +1,6 @@
 export { Button } from './button';
 export { ButtonRow } from './button-row';
+export { CheckRow } from './check-row';
 export { ChoiceRow } from './choice-row';
 export type { Field } from './fields';
 export { Form } from './form';

@@ -272,6 +272,28 @@ const BABY_MARKERS = `
   CREATE UNIQUE INDEX babies_by_change ON babies (household_id, change_number);
 `;
 
+/**
+ * A baby has one feeding schedule at most, so its key is the baby's. The amount is the one at
+ * `set_at_ms`: what it has risen to since is worked out for a caregiver's day and never written. The
+ * weekdays are names with commas between them.
+ */
+const FEEDING_SCHEDULES = `
+  CREATE TABLE feeding_schedules (
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    baby_id TEXT NOT NULL,
+    volume_ml INTEGER NOT NULL,
+    step_volume_ml INTEGER NOT NULL,
+    step_weekdays TEXT NOT NULL,
+    maximum_volume_ml INTEGER,
+    is_paused INTEGER NOT NULL CHECK (is_paused IN (0, 1)),
+    set_at_ms INTEGER NOT NULL,
+    utc_offset_mins INTEGER NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (household_id, baby_id),
+    FOREIGN KEY (household_id, baby_id) REFERENCES babies (household_id, id) ON DELETE CASCADE
+  ) STRICT;
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -280,6 +302,7 @@ export const MIGRATIONS = [
   GOOGLE_IDENTITIES,
   HOUSEHOLD_OWNERS,
   BABY_MARKERS,
+  FEEDING_SCHEDULES,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

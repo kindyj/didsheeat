@@ -148,6 +148,7 @@ test('the privacy policy names everything that is stored', () => {
     'which caregiver',
     'time zone',
     'timers',
+    'feeding schedule, if one is set: the amount, how much it goes up and on which days, any maximum, whether it is paused, when it was set and last changed',
     'when it was created',
     'when each caregiver joined',
     'which of them is its owner',

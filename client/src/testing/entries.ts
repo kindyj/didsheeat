@@ -3,6 +3,7 @@ import type {
   BreastTimer,
   Diaper,
   Feeding,
+  FeedingSchedule,
   Pumping,
   PumpingTimer,
   WeighIn,
@@ -63,6 +64,22 @@ export function breastTimer(changed: Partial<BreastTimer>): BreastTimer {
     utc_offset_mins: 0,
     updated_at_ms: OPENED_AT_MS,
     has_switched_side: false,
+    ...changed,
+  };
+}
+
+/** Set at the opening, on a Friday. */
+export function feedingSchedule(changed: Partial<FeedingSchedule>): FeedingSchedule {
+  return {
+    baby_id: BABY.id,
+    volume_ml: 100,
+    step_volume_ml: 4,
+    step_weekdays: ['monday', 'thursday'],
+    maximum_volume_ml: null,
+    is_paused: false,
+    set_at_ms: OPENED_AT_MS,
+    utc_offset_mins: 0,
+    updated_at_ms: OPENED_AT_MS,
     ...changed,
   };
 }
