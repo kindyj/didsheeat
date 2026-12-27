@@ -35,6 +35,7 @@ const ACCEPTED = {
   'as long as a day': { ...BREAST, duration_secs: 86_400 },
   'as much as two litres': { ...BOTTLE, volume_ml: 2000 },
   'the furthest offsets': { ...BREAST, utc_offset_mins: 840 },
+  'the furthest offset behind UTC': { ...BREAST, utc_offset_mins: -720 },
 };
 for (const [name, feeding] of Object.entries(ACCEPTED)) {
   test(`a feeding may be ${name}`, () => {
@@ -54,6 +55,7 @@ const REFUSED = {
   'a negative duration': { ...BREAST, duration_secs: -1 },
   'a breast feeding with no side': { ...BREAST, side: undefined },
   'an offset no place has': { ...BREAST, utc_offset_mins: 841 },
+  'an offset further behind UTC than any place': { ...BREAST, utc_offset_mins: -721 },
   'a blank note': { ...BREAST, note: ' ' },
   'a note with a null character': { ...BREAST, note: 'a\u0000b' },
   'a note with an escape character': { ...BREAST, note: 'a\u001bb' },
