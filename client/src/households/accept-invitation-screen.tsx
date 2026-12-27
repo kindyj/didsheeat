@@ -39,7 +39,7 @@ interface JoinHouseholdProps {
 }
 
 function JoinHousehold({ link_token, onWarning }: JoinHouseholdProps) {
-  const { api } = useServices();
+  const { api, shown_household } = useServices();
   const router = useRouter();
   return (
     <Page title="Join the household">
@@ -57,6 +57,7 @@ function JoinHousehold({ link_token, onWarning }: JoinHouseholdProps) {
             onWarning(error.message);
             return;
           }
+          shown_household.hasChanged();
           router.replace('/');
         }}
       />
@@ -66,7 +67,7 @@ function JoinHousehold({ link_token, onWarning }: JoinHouseholdProps) {
 }
 
 function ConfirmDeletion({ link_token, warning }: { link_token: string; warning: string }) {
-  const { api } = useServices();
+  const { api, shown_household } = useServices();
   const router = useRouter();
   return (
     <Page title="Delete your current household?">
@@ -76,6 +77,7 @@ function ConfirmDeletion({ link_token, warning }: { link_token: string; warning:
         tone="danger"
         onSubmit={async () => {
           await api.acceptInvitation({ token: link_token, is_household_deletion_confirmed: true });
+          shown_household.hasChanged();
           router.replace('/');
         }}
       />
