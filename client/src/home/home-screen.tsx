@@ -37,7 +37,8 @@ function Home({ baby, switcher }: { baby: Baby; switcher: ReactNode }) {
       await Promise.all([
         api.getFeedings(baby_range),
         api.getBreastTimers(),
-        api.getFeedingSchedules(),
+        // The day is shown without the feeding amount rather than not at all.
+        api.getFeedingSchedules().catch(() => []),
         api.getDiapers(baby_range),
         api.getPumpings(range),
         api.getPumpingTimers(),
