@@ -1,4 +1,5 @@
 {
+  "name": "@didsheeat/client",
   "dependencies": {
     "react": "*"
   }
