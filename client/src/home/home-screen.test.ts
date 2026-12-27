@@ -8,10 +8,12 @@ import {
   bottleFeeding,
   breastFeeding,
   breastTimer,
+  feedingSchedule,
   memoryStorage,
   offline,
   OPENED_AT_MS,
   openScreen,
+  pumpingTimer,
   refusal,
   smallServer,
 } from '../testing/index.ts';
@@ -319,6 +321,51 @@ test('a server that cannot be reached is said, and asked again on a press', asyn
   server.failure = undefined;
   await press('Try again');
   assert.ok(text().includes('No feeding in the last 7 days'));
+});
+
+/** A server on which one route is refused for as long as `failing_path` names it. */
+function serverRefusingOne(first_kept: Parameters<typeof smallServer>[0], path: string) {
+  const server = smallServer(first_kept);
+  const answer = server.send;
+  const refusing = { ...server, failing_path: path as string | undefined };
+  refusing.send = async (url, init) =>
+    new URL(String(url)).pathname === refusing.failing_path
+      ? refusal(404, 'Not found.')
+      : answer(url, init);
+  return refusing;
+}
+
+test('a schedule that cannot be read leaves out the feeding amount and nothing else', async () => {
+  const server = serverRefusingOne(
+    {
+      feedings: [bottleFeeding({})],
+      feeding_schedules: [feedingSchedule({})],
+      breast_timers: [breastTimer({})],
+      pumping_timers: [pumpingTimer({})],
+    },
+    '/api/feeding-schedules',
+  );
+  const { text, passTime, catchUp } = await openHome(server);
+  await catchUp();
+  assert.ok(text().includes('4 oz of formula'));
+  assert.ok(text().includes('Feeding on the left side'));
+  assert.ok(text().includes('Stop pumping'));
+  assert.ok(!text().includes('Feeding amount'));
+  assert.ok(!text().includes('Try again'));
+
+  server.failing_path = undefined;
+  await passTime(30_000);
+  await catchUp();
+  assert.ok(text().includes('Feeding amount'));
+});
+
+test('feedings that cannot be read are said, with a way to try again', async () => {
+  const server = serverRefusingOne({ feedings: [bottleFeeding({})] }, '/api/feedings');
+  const { text, catchUp } = await openHome(server);
+  await catchUp();
+  assert.ok(text().includes('Not found.'));
+  assert.ok(text().includes('Try again'));
+  assert.ok(!text().includes('4 oz of formula'));
 });
 
 test('the bottle button opens the form', async () => {
