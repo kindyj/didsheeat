@@ -1,4 +1,6 @@
 {
+  "name": "@didsheeat/shared",
+  "exports": "./src/index.ts",
   "dependencies": {
     "zod": "*"
   }

@@ -1,3 +1,32 @@
+import { readFileSync } from 'node:fs';
+
+// Read from the folder the check runs in, as every path below is.
+const readManifest = (folder) => JSON.parse(readFileSync(`${folder}/package.json`, 'utf8'));
+const { workspaces } = readManifest('.');
+
+function declares(manifest, package_name) {
+  const { dependencies, devDependencies, peerDependencies, optionalDependencies } = manifest;
+  return [dependencies, devDependencies, peerDependencies, optionalDependencies].some(
+    (section) => section !== undefined && Object.hasOwn(section, package_name),
+  );
+}
+
+// A workspace's package resolves through its link to a folder outside node_modules, where
+// dependency-cruiser types it `undetermined` and does not look at the importer's package.json.
+// So there is one rule for each workspace that another one does not declare.
+const undeclared_workspaces = workspaces.flatMap((importer) =>
+  workspaces
+    .filter((imported) => imported !== importer)
+    .filter((imported) => !declares(readManifest(importer), readManifest(imported).name))
+    .map((imported) => ({
+      name: 'no-undeclared-package',
+      comment: `${importer}/package.json does not declare the ${imported} workspace.`,
+      severity: 'error',
+      from: { path: `^${importer}/` },
+      to: { path: `^${imported}/`, dependencyTypes: ['undetermined'] },
+    })),
+);
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 export default {
   forbidden: [
@@ -46,6 +75,7 @@ export default {
       from: {},
       to: { dependencyTypes: ['npm-no-pkg', 'npm-unknown'] },
     },
+    ...undeclared_workspaces,
     {
       name: 'no-unresolvable',
       comment: 'An import the checker cannot follow would pass every rule above.',
