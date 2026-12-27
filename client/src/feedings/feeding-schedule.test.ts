@@ -25,9 +25,11 @@ const TWIN = { ...BABY, id: '55555555-5555-4555-8555-555555555555', name: 'Mockl
 async function open(
   screen: Parameters<typeof createElement>[0],
   server = smallServer({ feeding_schedules: [feedingSchedule({})] }),
+  { utc_offset_mins = 0, display_units = 'metric' } = {},
 ) {
-  const storage = memoryStorage(new Map([['display_units', 'metric']]));
-  const opened = await openScreen(createElement(screen), { token: 'token-1', server, storage });
+  const storage = memoryStorage(new Map([['display_units', display_units]]));
+  const opening = { token: 'token-1', server, storage, utc_offset_mins };
+  const opened = await openScreen(createElement(screen), opening);
   await opened.catchUp();
   return { server, ...opened };
 }
@@ -232,4 +234,70 @@ test('the form keeps what was typed when a save fails or another caregiver’s c
   assert.ok(text().includes('Another caregiver has changed this feeding schedule'));
   assert.equal(field('Goes up by, in ml').value, '5');
   assert.deepEqual(visited, []);
+});
+
+test('the amount goes up at the caregiver’s midnight, not at midnight in UTC', async () => {
+  // The screens open late on Thursday in New York, when it is already Friday in UTC.
+  const new_york = { utc_offset_mins: -300 };
+  const serverOnThursday = () =>
+    withSchedule({ ...new_york, set_at_ms: OPENED_AT_MS - DAY_MS, step_weekdays: ['friday'] });
+
+  const home = await open(HomeScreen, serverOnThursday(), new_york);
+  assert.match(home.text(), /Feeding amount\s*100 ml/);
+  await home.passTime(2 * 60 * 60 * 1000);
+  assert.match(home.text(), /Feeding amount\s*104 ml/);
+
+  const bottle = await open(LogBottleScreen, serverOnThursday(), new_york);
+  assert.equal(bottle.field('Amount in ml').value, '100');
+
+  const { field, press, server } = await open(FeedingScheduleScreen, serverOnThursday(), new_york);
+  assert.equal(field('Feeding amount today in ml').value, '100');
+  await press('Save schedule');
+  assert.equal(server.kept.feeding_schedules[0]?.utc_offset_mins, -300);
+});
+
+test('the schedule form shows and saves the schedule of the baby looked at', async () => {
+  const server = smallServer({
+    babies: [BABY, TWIN],
+    feeding_schedules: [feedingSchedule({}), feedingSchedule({ baby_id: TWIN.id, volume_ml: 60 })],
+  });
+  const { field, press, catchUp } = await open(FeedingScheduleScreen, server);
+  assert.equal(field('Feeding amount today in ml').value, '100');
+  await press('Mockling');
+  await catchUp();
+  assert.equal(field('Feeding amount today in ml').value, '60');
+  await press('Save schedule');
+  const [saved] = server.writes();
+  assert.ok(saved?.url.endsWith(`/api/feeding-schedules/${TWIN.id}`));
+  assert.equal((saved?.body as { volume_ml: number }).volume_ml, 60);
+});
+
+test('the schedule form is not shown until the schedule has been read', async () => {
+  const server = smallServer({ feeding_schedules: [feedingSchedule({})] });
+  let is_schedule_reachable = false;
+  const send: typeof fetch = async (url, init) => {
+    if (String(url).includes('feeding-schedules') && !is_schedule_reachable) throw offline();
+    return server.send(url, init);
+  };
+  const opened = await open(FeedingScheduleScreen, { ...server, send });
+  assert.ok(opened.text().includes('cannot be reached'));
+  assert.ok(!opened.text().includes('Save schedule'));
+  is_schedule_reachable = true;
+  await opened.passTime(30_000);
+  await opened.catchUp();
+  assert.equal(opened.field('Feeding amount today in ml').value, '100');
+});
+
+test('the amount and the step are shown and typed in the caregiver’s units', async () => {
+  const us = { display_units: 'us' };
+  // 3.5 oz, going up by a quarter of an ounce.
+  const inOunces = () => withSchedule({ volume_ml: 104, step_volume_ml: 7 });
+  const home = await open(HomeScreen, inOunces(), us);
+  assert.match(home.text(), /Feeding amount\s*3\.5 oz\s*Goes up 0\.25 oz on Mon and Thu/);
+  const { field, type, press, server } = await open(FeedingScheduleScreen, inOunces(), us);
+  assert.equal(field('Feeding amount today in oz').value, '3.5');
+  await type('Goes up by, in oz', '0.5');
+  await press('Save schedule');
+  const { volume_ml, step_volume_ml } = server.kept.feeding_schedules[0] ?? {};
+  assert.deepEqual([volume_ml, step_volume_ml], [104, 15]);
 });

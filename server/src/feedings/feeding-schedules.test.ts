@@ -67,11 +67,14 @@ test('an older change, or another of the same millisecond, changes nothing', asy
 });
 
 test('each baby has its own, in the order the babies were added', async (t) => {
-  const { server, ada, baby_id } = await serverWithSchedule(t);
+  const { server, ada, baby_id, path } = await serverWithSchedule(t);
   server.clock.advance(1000);
   const twin_id = await addBaby(ada);
   const twins = { ...feedingSchedule(LATER_MS), volume_ml: 60 };
-  await ada.api('PUT', `/feeding-schedules/${twin_id}`, twins);
+  const twins_answer = await ada.api('PUT', `/feeding-schedules/${twin_id}`, twins);
+  assert.deepEqual(await twins_answer.json(), { ...twins, baby_id: twin_id });
+  const answer = await ada.api('PUT', path, feedingSchedule());
+  assert.deepEqual(await answer.json(), { ...feedingSchedule(), baby_id });
   assert.deepEqual(
     (await listSchedules(ada)).map((schedule) => [schedule.baby_id, schedule.volume_ml]),
     [
