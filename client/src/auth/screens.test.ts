@@ -22,8 +22,8 @@ test('signing in keeps the token the server gives', async () => {
   const { type, press, requests, session } = await openScreen(createElement(SignInScreen), {
     replies: [reply],
   });
-  type('Email address', ` ${EMAIL.toUpperCase()} `);
-  type('Password', PASSWORD);
+  await type('Email address', ` ${EMAIL.toUpperCase()} `);
+  await type('Password', PASSWORD);
   await press('Sign in');
 
   assert.deepEqual(requests, [
@@ -41,8 +41,8 @@ test('a refused sign-in leaves the device signed out', async () => {
   const { text, type, press, session } = await openScreen(createElement(SignInScreen), {
     replies: [refusal(401, 'No account has that email and password.')],
   });
-  type('Email address', EMAIL);
-  type('Password', PASSWORD);
+  await type('Email address', EMAIL);
+  await type('Password', PASSWORD);
   await press('Sign in');
   assert.ok(text().includes('No account has that email and password.'));
   assert.equal(session.getStatus(), 'signed_out');
@@ -53,8 +53,8 @@ test('signing up sends the address and password, then says to check the mail', a
     replies: [noContent()],
   });
   assert.ok(text().includes('Privacy policy') && text().includes('Terms of use'));
-  type('Email address', EMAIL);
-  type('Password (at least 10 characters)', PASSWORD);
+  await type('Email address', EMAIL);
+  await type('Password (at least 10 characters)', PASSWORD);
   await press('Create account');
 
   assert.equal(requests[0]?.url, 'https://example.test/api/sign-up');
@@ -104,8 +104,8 @@ test('a refused sign-up stays on its screen', async () => {
   const { type, press, visited } = await openScreen(createElement(SignUpScreen), {
     replies: [refusal(429, 'Too many attempts.')],
   });
-  type('Email address', EMAIL);
-  type('Password (at least 10 characters)', PASSWORD);
+  await type('Email address', EMAIL);
+  await type('Password (at least 10 characters)', PASSWORD);
   await press('Create account');
   assert.deepEqual(visited, []);
 });
@@ -116,8 +116,8 @@ for (const [email, password] of [
 ] as const) {
   test(`signing up with ${email} and "${password}" sends nothing`, async () => {
     const { type, press, requests } = await openScreen(createElement(SignUpScreen));
-    type('Email address', email);
-    type('Password (at least 10 characters)', password);
+    await type('Email address', email);
+    await type('Password (at least 10 characters)', password);
     await press('Create account');
     assert.deepEqual(requests, []);
   });
@@ -127,7 +127,7 @@ test('a forgotten password asks for a link', async () => {
   const { type, press, requests, visited } = await openScreen(createElement(ForgotPasswordScreen), {
     replies: [noContent()],
   });
-  type('Email address', EMAIL);
+  await type('Email address', EMAIL);
   await press('Send the link');
   assert.equal(requests[0]?.url, 'https://example.test/api/password-reset');
   assert.deepEqual(requests[0]?.body, { email: EMAIL });
@@ -160,7 +160,7 @@ test('a new password goes with the token of the link, and signs this device out'
       replies: [noContent(), noContent()],
     },
   );
-  type('New password (at least 10 characters)', PASSWORD);
+  await type('New password (at least 10 characters)', PASSWORD);
   await press('Change my password');
   assert.deepEqual(requests, [
     {
@@ -219,8 +219,8 @@ test('a sign-out made offline is sent when the next sign-in is answered', async 
     replies: [offline, signed_in, noContent()],
   });
   await press('Sign out');
-  type('Email address', EMAIL);
-  type('Password', PASSWORD);
+  await type('Email address', EMAIL);
+  await type('Password', PASSWORD);
   await press('Sign in');
 
   assert.deepEqual(

@@ -85,8 +85,8 @@ test('a signed-out caregiver signs in on the same screen, which keeps the link',
     },
   );
   assert.ok(text().includes('Sign in to join the household'));
-  type('Email address', 'ada@example.test');
-  type('Password', 'correct horse');
+  await type('Email address', 'ada@example.test');
+  await type('Password', 'correct horse');
   await press('Sign in');
   assert.deepEqual(
     requests.map(({ url }) => url),
