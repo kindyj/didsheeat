@@ -359,6 +359,28 @@ test('a schedule that cannot be read leaves out the feeding amount and nothing e
   assert.ok(text().includes('Feeding amount'));
 });
 
+test('a later read of the schedule that fails takes the feeding amount away until one works', async () => {
+  const server = serverRefusingOne(
+    { feedings: [bottleFeeding({})], feeding_schedules: [feedingSchedule({})] },
+    '',
+  );
+  const { text, passTime, catchUp } = await openHome(server);
+  await catchUp();
+  assert.ok(text().includes('Feeding amount'));
+
+  server.failing_path = '/api/feeding-schedules';
+  await passTime(30_000);
+  await catchUp();
+  assert.ok(!text().includes('Feeding amount'));
+  assert.ok(text().includes('4 oz of formula'));
+  assert.ok(!text().includes('Try again'));
+
+  server.failing_path = undefined;
+  await passTime(30_000);
+  await catchUp();
+  assert.ok(text().includes('Feeding amount'));
+});
+
 test('feedings that cannot be read are said, with a way to try again', async () => {
   const server = serverRefusingOne({ feedings: [bottleFeeding({})] }, '/api/feedings');
   const { text, catchUp } = await openHome(server);

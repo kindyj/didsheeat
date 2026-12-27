@@ -186,3 +186,58 @@ test('home leads to the feeding schedule by name', async () => {
   const link = links().find(({ href }) => href === '/feeding-schedule');
   assert.equal(link?.label, 'Feeding schedule');
 });
+
+test('a schedule being filled in stays on screen when a later refresh fails', async () => {
+  const { text, field, type, passTime, catchUp, server } = await open(
+    FeedingScheduleScreen,
+    withSchedule({}),
+  );
+  await type('Feeding amount today in ml', '130');
+  server.failure = offline;
+  await passTime(30_000);
+  await catchUp();
+  assert.ok(text().includes('cannot be reached'));
+  assert.equal(field('Feeding amount today in ml').value, '130');
+});
+
+test('of two reads of the schedule that overlap, a bottle starts with the first answer', async () => {
+  const server = withSchedule({});
+  const held: (() => void)[] = [];
+  const send: typeof fetch = async (url, init) => {
+    if (String(url).includes('feeding-schedules')) {
+      await new Promise<void>((resolve) => held.push(resolve));
+    }
+    return server.send(url, init);
+  };
+  const { field, passTime, catchUp } = await open(LogBottleScreen, { ...server, send });
+  await passTime(30_000);
+  assert.equal(held.length, 2);
+
+  held[0]?.();
+  await catchUp();
+  server.kept.feeding_schedules = [feedingSchedule({ volume_ml: 120 })];
+  held[1]?.();
+  await catchUp();
+  assert.equal(field('Amount in ml').value, '100');
+});
+
+test('the offset sent is the one when the amount was set, though the clocks change after', async () => {
+  const { type, press, passTime, services, server } = await open(
+    FeedingScheduleScreen,
+    withSchedule({}),
+  );
+  const changes_at_ms = OPENED_AT_MS + 60_000;
+  services.device.utcOffsetMinsAt = (at_ms) => (at_ms < changes_at_ms ? 0 : 60);
+  await type('Feeding amount today in ml', '130');
+  await passTime(120_000);
+  await press('Save schedule');
+  const sent = server.writes()[0]?.body as { set_at_ms: number; utc_offset_mins: number };
+  assert.equal(sent.set_at_ms, OPENED_AT_MS);
+  assert.equal(sent.utc_offset_mins, 0);
+});
+
+test('home says when the feeding amount is at its maximum', async () => {
+  const schedules = [feedingSchedule({ maximum_volume_ml: 100 })];
+  const { text } = await open(HomeScreen, smallServer({ feeding_schedules: schedules }));
+  assert.ok(text().includes('At its maximum'));
+});
