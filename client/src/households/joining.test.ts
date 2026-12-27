@@ -106,6 +106,7 @@ test('after deleting to join, the screens behind show nothing of the earlier hou
   await screens.setFocused(false);
   await screens.press('Join');
   assertEarlierShown(screens.text(), screens.texts);
+  await screens.catchUp();
   await screens.press('Delete it and join');
   await screens.catchUp();
   await assertOnlyJoinedShown(screens);
