@@ -108,6 +108,58 @@ test('a transaction refuses work that returns a promise, and keeps nothing', () 
   assert.equal(count(), 0);
 });
 
+test('a transaction SQLite has already undone fails with the error that undid it', () => {
+  const { database, add, count } = databaseWithNumbers();
+  database.exec(`CREATE TRIGGER refuse BEFORE INSERT ON others
+    BEGIN SELECT RAISE(ROLLBACK, 'refused by the trigger'); END`);
+  assert.throws(
+    () =>
+      database.transaction(() => {
+        add(1);
+        database.run('INSERT INTO others VALUES (2)');
+      }),
+    { message: 'refused by the trigger' },
+  );
+  assert.equal(count(), 0);
+  database.transaction(() => add(3));
+  assert.equal(count(), 1);
+});
+
+test('a transaction whose commit fails keeps nothing, and the next one works', () => {
+  const { database, add, count } = databaseWithNumbers();
+  database.exec(`CREATE TABLE parents (id INTEGER PRIMARY KEY) STRICT;
+    CREATE TABLE children (parent_id INTEGER REFERENCES parents DEFERRABLE INITIALLY DEFERRED) STRICT`);
+  assert.throws(
+    () =>
+      database.transaction(() => {
+        add(1);
+        database.run('INSERT INTO children VALUES (9)');
+      }),
+    /FOREIGN KEY/,
+  );
+  assert.equal(count(), 0);
+  database.transaction(() => add(3));
+  assert.equal(count(), 1);
+});
+
+test('a transaction that cannot be undone reports that and the error before it', () => {
+  const { database } = databaseWithNumbers();
+  const failure = new Error('stop');
+  assert.throws(
+    () =>
+      database.transaction(() => {
+        database.close();
+        throw failure;
+      }),
+    (error) => {
+      assert.ok(error instanceof AggregateError);
+      assert.equal(error.errors[0], failure);
+      assert.match(String(error.errors[1]), /not open/);
+      return true;
+    },
+  );
+});
+
 /** A database file with 2,000 rows, more than is copied in one step. */
 async function databaseFile(t: TestContext) {
   const folder = await newTestFolder();

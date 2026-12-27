@@ -2,8 +2,6 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
-import type { Express } from 'express';
-
 import { afterAnswer } from '../after-answer.ts';
 import { createApp } from '../app.ts';
 import { migrate } from '../migrations.ts';
@@ -23,7 +21,6 @@ interface Sending {
 }
 
 interface TestSettings {
-  port?: number;
   visitor_header?: string;
   isBackupRecent?: () => boolean;
 }
@@ -31,10 +28,7 @@ interface TestSettings {
 export type TestServer = Awaited<ReturnType<typeof startTestServer>>;
 
 /** The whole app on a free port of this machine, with an in-memory database and a clock a test moves. */
-export async function startTestServer(
-  ports: Partial<Ports> = {},
-  { port: first_port = 0, ...settings }: TestSettings = {},
-) {
+export async function startTestServer(ports: Partial<Ports> = {}, settings: TestSettings = {}) {
   const database = interruptibleDatabase(openSqliteDatabase(':memory:'));
   migrate(database);
   const clock = movableClock(TEST_NOW);
@@ -53,9 +47,9 @@ export async function startTestServer(
     isBackupRecent: () => false,
     ...settings,
   });
-  const { server, port } = await listenWhereFetchReaches(app, first_port);
-  const request = (path: string, init?: RequestInit) =>
-    fetch(`http://127.0.0.1:${port}${path}`, init);
+  // This machine only. Port 0 asks the system for a free one.
+  const { server, port } = await listenWhereFetchReaches(() => app.listen(0, '127.0.0.1'));
+  const request = (path: string, init?: RequestInit) => fetchFromThisMachine(port, path, init);
 
   return {
     database,
@@ -84,6 +78,9 @@ export async function startTestServer(
   };
 }
 
+export const fetchFromThisMachine = (port: number, path: string, init?: RequestInit) =>
+  fetch(`http://127.0.0.1:${port}${path}`, init);
+
 /**
  * The ports `fetch` refuses, by the standard, that a system may give out as free. Windows can give
  * any from 1024 up. https://fetch.spec.whatwg.org/#port-blocking
@@ -93,12 +90,11 @@ export const PORTS_FETCH_REFUSES = [
   6679, 6697, 10080,
 ];
 
-/** Listens on this machine only. Port 0 asks the system for a free one. */
-async function listenWhereFetchReaches(
-  app: Express,
-  wanted_port: number,
+/** Listens again for as long as the port it is given is one `fetch` refuses. */
+export async function listenWhereFetchReaches(
+  listen: () => Server,
 ): Promise<{ server: Server; port: number }> {
-  const server = app.listen(wanted_port, '127.0.0.1');
+  const server = listen();
   await new Promise<void>((resolve, reject) => {
     server.once('listening', resolve);
     server.once('error', reject);
@@ -106,7 +102,7 @@ async function listenWhereFetchReaches(
   const { port } = server.address() as AddressInfo;
   if (!PORTS_FETCH_REFUSES.includes(port)) return { server, port };
   try {
-    return await listenWhereFetchReaches(app, 0);
+    return await listenWhereFetchReaches(listen);
   } finally {
     // Held until now, so that the system could not give the same port again.
     server.close();
