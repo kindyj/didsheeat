@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 
 import { openSqliteDatabase } from './sqlite-database.ts';
+import { systemClock } from './system-clock.ts';
 import { newTestFolder } from '../testing/test-folder.ts';
 
 function databaseWithNumbers() {
@@ -29,7 +30,13 @@ async function holdWriteLock(t: TestContext, path: string) {
     await exited;
   });
   await once(holder.stdout, 'data');
-  return { letGoSoon: () => holder.stdin.write('let go\n'), exited };
+  /** Tells the holder to let go, and answers with the time at which it did. */
+  const letGoSoon = () => {
+    const released = once(holder.stdout, 'data');
+    holder.stdin.write('let go\n');
+    return released.then(([line]) => Number(line));
+  };
+  return { letGoSoon, exited };
 }
 
 test('a write waits for another connection to let go of its lock', async (t) => {
@@ -47,8 +54,15 @@ test('a write waits for another connection to let go of its lock', async (t) => 
   const holder = await holdWriteLock(t, path);
   assert.throws(() => impatient.run('INSERT INTO numbers VALUES (2)'), /database is locked/);
 
-  holder.letGoSoon();
+  const releasing = holder.letGoSoon();
+  const started_at_ms = systemClock.now().getTime();
   database.run('INSERT INTO numbers VALUES (2)');
+  const released_at_ms = await releasing;
+
+  assert.ok(
+    started_at_ms < released_at_ms,
+    `the write started ${started_at_ms - released_at_ms} ms after the lock was let go`,
+  );
 
   assert.deepEqual(
     database.all('SELECT n FROM numbers ORDER BY rowid').map((row) => row.n),
