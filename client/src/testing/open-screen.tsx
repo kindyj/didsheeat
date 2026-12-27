@@ -110,6 +110,8 @@ export async function openScreen(
     changeAppState: (state: AppStateStatus) =>
       settle(() => app_state_listeners.forEach((listener) => listener(state))),
     field: findField,
+    /** What a button or a choice on the page was given. */
+    button: findButton,
     type(label: string, text: string) {
       const { onChangeText } = findField(label);
       assert.ok(onChangeText, `a field to type in labelled ${label}`);

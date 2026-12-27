@@ -6,6 +6,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import RootLayout from './app/_layout.tsx';
+import FeedingScheduleRoute from './app/feeding-schedule.tsx';
 import { createSignOuts } from './auth/index.ts';
 import { NO_NEW_BUILD } from './install/index.ts';
 import { PALETTES } from './theme/index.ts';
@@ -14,6 +15,7 @@ import {
   noContent,
   openScreen,
   router_background,
+  smallServer,
   themeColor,
 } from './testing/index.ts';
 
@@ -30,6 +32,12 @@ test('a signed-in caregiver opens the app at home, not at the screens for signin
     text(),
     'index day log-bottle log-breast-feeding log-pumping log-weigh-in feeding-schedule settings baby blocked, go to  index',
   );
+});
+
+test('the address of the feeding schedule opens its screen', async () => {
+  const opening = { token: 'token-1', server: smallServer() };
+  const { text } = await openScreen(createElement(FeedingScheduleRoute), opening);
+  assert.ok(text().includes('Feeding schedule for Testling'));
 });
 
 test('the layout looks for a new build of the website, and offers it above the screens', async () => {

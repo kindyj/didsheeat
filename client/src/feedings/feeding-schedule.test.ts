@@ -301,3 +301,33 @@ test('the amount and the step are shown and typed in the caregiver’s units', a
   const { volume_ml, step_volume_ml } = server.kept.feeding_schedules[0] ?? {};
   assert.deepEqual([volume_ml, step_volume_ml], [104, 15]);
 });
+
+test('every amount in the schedule form, the line on home and the bottle form are in ounces for a caregiver who chose them', async () => {
+  const us = { display_units: 'us' };
+  // 3.5 oz, going up by a quarter of an ounce, to at most 5 oz.
+  const inOunces = () =>
+    withSchedule({ volume_ml: 104, step_volume_ml: 7, maximum_volume_ml: 148 });
+  const home = await open(HomeScreen, inOunces(), us);
+  assert.match(home.text(), /Goes up 0\.25 oz on Mon and Thu, to at most 5 oz/);
+  const bottle = await open(LogBottleScreen, inOunces(), us);
+  assert.equal(bottle.field('Amount in oz').value, '3.5');
+
+  const { field, type, press, server } = await open(FeedingScheduleScreen, inOunces(), us);
+  assert.equal(field('Goes up by, in oz').value, '0.25');
+  assert.equal(field('Maximum in oz (optional)').value, '5');
+  await type('Maximum in oz (optional)', '6');
+  await press('Save schedule');
+  const { volume_ml, step_volume_ml, maximum_volume_ml } = server.kept.feeding_schedules[0] ?? {};
+  assert.deepEqual([volume_ml, step_volume_ml, maximum_volume_ml], [104, 7, 177]);
+});
+
+test('a paused schedule stays paused when something else about it is changed', async () => {
+  const { type, press, server } = await open(
+    FeedingScheduleScreen,
+    withSchedule({ is_paused: true }),
+  );
+  await type('Goes up by, in ml', '5');
+  await press('Save schedule');
+  const { step_volume_ml, is_paused } = server.kept.feeding_schedules[0] ?? {};
+  assert.deepEqual([step_volume_ml, is_paused], [5, true]);
+});
