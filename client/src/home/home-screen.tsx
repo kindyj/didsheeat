@@ -1,4 +1,4 @@
-import type { Baby, Diaper, Feeding, Pumping } from '@didsheeat/shared';
+import type { Baby, Diaper, Feeding, FeedingSchedule, Pumping } from '@didsheeat/shared';
 import { useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { BabyGate } from '@/babies';
 import { dayOf } from '@/days';
 import { LastDiaper, LogDiaper } from '@/diapers';
-import { BreastTimers, dayTotalsText, LastFeeding } from '@/feedings';
+import { BreastTimers, dayTotalsText, FeedingAmount, LastFeeding } from '@/feedings';
 import { EditPumping, LastPumping, PumpingTimers } from '@/pumpings';
 import { useChoice, useServices } from '@/services';
 import { Button, Column, LoadProblem, Paragraph, TextLink, useLoaded, useNow } from '@/ui';
@@ -33,15 +33,18 @@ function Home({ baby, switcher }: { baby: Baby; switcher: ReactNode }) {
     // Another device's clock may be ahead, by as much as the server allows.
     const range = { from_ms: now_ms - 7 * DAY_MS, until_ms: now_ms + DAY_MS };
     const baby_range = { baby_id: baby.id, ...range };
-    const [feedings, breast_timers, diapers, pumpings, pumping_timers] = await Promise.all([
-      api.getFeedings(baby_range),
-      api.getBreastTimers(),
-      api.getDiapers(baby_range),
-      api.getPumpings(range),
-      api.getPumpingTimers(),
-    ]);
+    const [feedings, breast_timers, schedules, diapers, pumpings, pumping_timers] =
+      await Promise.all([
+        api.getFeedings(baby_range),
+        api.getBreastTimers(),
+        api.getFeedingSchedules(),
+        api.getDiapers(baby_range),
+        api.getPumpings(range),
+        api.getPumpingTimers(),
+      ]);
     const babys_timers = breast_timers.filter(({ baby_id }) => baby_id === baby.id);
-    return { feedings, breast_timers: babys_timers, diapers, pumpings, pumping_timers };
+    const schedule = schedules.find(({ baby_id }) => baby_id === baby.id);
+    return { feedings, breast_timers: babys_timers, schedule, diapers, pumpings, pumping_timers };
   }, [api, baby.id, device]);
   const { loaded, problem, reload } = useLoaded(load);
 
@@ -84,6 +87,7 @@ function Home({ baby, switcher }: { baby: Baby; switcher: ReactNode }) {
         <View>
           <TextLink href="/log-breast-feeding">Enter a finished breast feeding</TextLink>
           <TextLink href="/log-weigh-in">Weigh-ins</TextLink>
+          <TextLink href="/feeding-schedule">Feeding schedule</TextLink>
         </View>
       </View>
     </Column>
@@ -93,13 +97,15 @@ function Home({ baby, switcher }: { baby: Baby; switcher: ReactNode }) {
 interface LastOfEachProps {
   baby_name: string;
   feedings: Feeding[];
+  schedule: FeedingSchedule | undefined;
   diapers: Diaper[];
   pumpings: Pumping[];
   onMeasure: (pumping: Pumping) => void;
 }
 
-/** The last feeding, diaper and pumping, and what today adds up to. */
-function LastOfEach({ baby_name, feedings, diapers, pumpings, onMeasure }: LastOfEachProps) {
+/** The last feeding, diaper and pumping, what today adds up to and the feeding amount. */
+function LastOfEach(props: LastOfEachProps) {
+  const { baby_name, feedings, schedule, diapers, pumpings, onMeasure } = props;
   const { device, display_units } = useServices();
   const units = useChoice(display_units);
   const now_ms = useNow(10_000);
@@ -113,6 +119,7 @@ function LastOfEach({ baby_name, feedings, diapers, pumpings, onMeasure }: LastO
     <>
       <LastFeeding baby_name={baby_name} feeding={feedings.at(-1)} now_ms={now_ms} />
       <Paragraph>{`${dayTotalsText(feedings.filter(isToday), units)} today`}</Paragraph>
+      {schedule && <FeedingAmount schedule={schedule} day_number={dayOfInstant(now_ms)} />}
       <LastDiaper diaper={diapers.at(-1)} todays={diapers.filter(isToday)} now_ms={now_ms} />
       {last_pumping && (
         <LastPumping

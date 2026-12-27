@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { readPastWhen, whenAt, WhenField } from '@/days';
 import { NoteField, readNote } from '@/entries';
 import { useChoice, useServices } from '@/services';
-import { readVolume, UNIT_NAMES, volumeNumber } from '@/units';
+import { UNIT_NAMES, volumeNumber } from '@/units';
 import { Button, ChoiceRow, Problem, ShownError, TextField } from '@/ui';
+import { readAmount } from './read-amount';
 import { useFeedingSave, type FeedingFormProps } from './use-feeding-save';
 
 const CONTENTS = [
@@ -13,14 +14,22 @@ const CONTENTS = [
   { value: 'fortified_breast_milk', label: 'Fortified breast milk' },
 ] as const;
 
-export function BottleForm(props: FeedingFormProps) {
+interface BottleFormProps extends FeedingFormProps {
+  /** What a new bottle starts with, which may come after the form is shown. What is typed goes before it. */
+  first_volume_ml?: number | undefined;
+}
+
+export function BottleForm({ first_volume_ml, ...props }: BottleFormProps) {
   const { device, display_units } = useServices();
   const units = useChoice(display_units);
   const { is_sending, problem, save } = useFeedingSave(props);
 
   const bottle = props.feeding?.method === 'bottle' ? props.feeding : undefined;
   const [contents, setContents] = useState(bottle?.contents);
-  const [amount, setAmount] = useState(() => (bottle ? volumeNumber(bottle.volume_ml, units) : ''));
+  const [typed_amount, setTypedAmount] = useState<string>();
+  const start_volume_ml = bottle?.volume_ml ?? first_volume_ml;
+  const start_amount = start_volume_ml === undefined ? '' : volumeNumber(start_volume_ml, units);
+  const amount = typed_amount ?? start_amount;
   const [is_from_freezer, setIsFromFreezer] = useState(bottle?.is_from_freezer ?? false);
   const [note, setNote] = useState(bottle?.note ?? '');
   const [when, setWhen] = useState(() =>
@@ -30,14 +39,9 @@ export function BottleForm(props: FeedingFormProps) {
   const submit = () =>
     save(() => {
       if (!contents) throw new ShownError('Choose what was in the bottle.');
-      const volume_ml = readVolume(amount, units);
-      if (volume_ml === undefined) {
-        const most = volumeNumber(units === 'us' ? 1981 : 2000, units);
-        throw new ShownError(`Enter the amount in ${UNIT_NAMES[units]}, up to ${most}.`);
-      }
       const bottle_contents = {
         method: 'bottle',
-        volume_ml,
+        volume_ml: readAmount(amount, units, 'the amount'),
         occurred_at_ms: readPastWhen(when, device),
         note: readNote(note),
       } as const;
@@ -69,7 +73,7 @@ export function BottleForm(props: FeedingFormProps) {
         label={`Amount in ${UNIT_NAMES[units]}`}
         value={amount}
         inputMode="decimal"
-        onChangeText={setAmount}
+        onChangeText={setTypedAmount}
       />
       <WhenField label="Time" when={when} onChange={setWhen} />
       <NoteField note={note} onChange={setNote} />
