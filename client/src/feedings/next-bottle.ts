@@ -1,5 +1,6 @@
 import {
   dailyVolumeMlOn,
+  feedingAmountOn,
   nextBottleVolumeMl,
   type Feeding,
   type FeedingSchedule,
@@ -29,6 +30,16 @@ export function dailyAmountText(
   const { feedings_per_day } = schedule;
   const feedings = feedings_per_day === 1 ? '1 feeding' : `${feedings_per_day} feedings`;
   return `${volumeText(dailyVolumeMlOn(schedule, day_number), units)} a day in ${feedings}`;
+}
+
+/** Such as `60 ml, 480 ml a day in 8 feedings`: the feeding amount, and the daily amount. */
+export function feedingAmountText(
+  schedule: FeedingSchedule,
+  day_number: number,
+  units: DisplayUnits,
+): string {
+  const amount = volumeText(feedingAmountOn(schedule, day_number), units);
+  return `${amount}, ${dailyAmountText(schedule, day_number, units)}`;
 }
 
 /**

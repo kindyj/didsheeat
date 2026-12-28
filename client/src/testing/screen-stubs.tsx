@@ -2,9 +2,19 @@
  * Stands in, under tsconfig.test.json, for the packages a screen imports that only run inside an
  * app. React Native itself is replaced there by `react-native.tsx`.
  */
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { isValidElement, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
-export function Link({ href, children }: { href: string; children: ReactNode }) {
+interface LinkProps {
+  href: string;
+  asChild?: boolean;
+  children: ReactNode;
+}
+
+/** Like the router's, it cannot take an array of styles from the child it makes a link of. */
+export function Link({ href, asChild = false, children }: LinkProps) {
+  if (asChild && isValidElement<{ style?: unknown }>(children)) {
+    if (Array.isArray(children.props.style)) throw new Error('The style of a link is one object.');
+  }
   return <a href={href}>{children}</a>;
 }
 

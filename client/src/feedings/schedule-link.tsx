@@ -1,10 +1,9 @@
-import { feedingAmountOn, type Feeding, type FeedingSchedule } from '@didsheeat/shared';
+import type { Feeding, FeedingSchedule } from '@didsheeat/shared';
 
 import { dayOf } from '@/days';
 import { useChoice, useServices } from '@/services';
 import { SheetLink } from '@/ui';
-import { volumeText } from '@/units';
-import { countedFeedingsPerDay, countedFeedingsText, dailyAmountText } from './next-bottle';
+import { countedFeedingsPerDay, countedFeedingsText, feedingAmountText } from './next-bottle';
 import { describeSchedule } from './schedule-words';
 
 interface ScheduleLinkProps {
@@ -26,9 +25,8 @@ export function ScheduleLink({ schedule, feedings, now_ms, onPress }: ScheduleLi
     const today = dayOfInstant(now_ms);
     const feeding_days = feedings.map(({ occurred_at_ms }) => dayOfInstant(occurred_at_ms));
     const counted = countedFeedingsPerDay(feeding_days, today);
-    const amount = volumeText(feedingAmountOn(known, today), units);
     return [
-      `Feeding amount ${amount}, ${dailyAmountText(known, today, units)}`,
+      `Feeding amount ${feedingAmountText(known, today, units)}`,
       describeSchedule(known, today, units),
       ...(counted === undefined ? [] : [countedFeedingsText(counted)]),
     ];

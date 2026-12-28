@@ -16,7 +16,7 @@ import {
   refusal,
   smallServer,
 } from '../testing/index.ts';
-import { AcceptInvitationScreen } from './index.ts';
+import { AcceptInvitationScreen, HouseholdScreen } from './index.ts';
 
 const WARNING = 'Joining this one deletes it.';
 const BOB = {
@@ -29,13 +29,13 @@ const JOINED: Household = { ...HOUSEHOLD, id: '5a1e9c1d-2b7f-4f63-8a4e-9d0b7c3e1
 const JOINED_BABY = { ...BABY, id: '9e4c1b7a-3d2f-4a86-b5c0-7f1e2d3c4b5a', name: 'Robin' };
 const EARLIER_WORDS = [BABY.name, BOB.email, '118 ml'];
 
-/** Three screens read at once, and one turn of the event loop does not always answer them all. */
+/** Several screens read at once, and one turn of the event loop does not always answer them all. */
 async function catchUpUntil({ catchUp }: { catchUp: () => Promise<void> }, isDone: () => boolean) {
   for (let turn = 0; turn < 50 && !isDone(); turn += 1) await catchUp();
 }
 
 /**
- * The join screen, with home and settings open behind it on the earlier household. `refused` is
+ * The join screen, with home, settings and the household open behind it on the earlier household. `refused` is
  * answered to the first tries to join. Once joined, no read is answered until `release`.
  */
 async function openBehindJoining(...refused: (Response | Error)[]) {
@@ -57,6 +57,7 @@ async function openBehindJoining(...refused: (Response | Error)[]) {
       null,
       createElement(HomeScreen),
       createElement(SettingsScreen),
+      createElement(HouseholdScreen),
       createElement(AcceptInvitationScreen),
     ),
     {

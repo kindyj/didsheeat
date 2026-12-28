@@ -23,7 +23,7 @@ export interface Services {
   /** What the caregiver chose on this device. */
   theme_name: KeptChoice<ThemeName>;
   display_units: KeptChoice<DisplayUnits>;
-  /** Empty until chosen on the weigh-in page: weigh-ins are then in `display_units`. */
+  /** Empty until chosen, on the weigh-in page or in the settings: weigh-ins are then in `display_units`. */
   weigh_in_units: KeptChoice<DisplayUnits | ''>;
   /** The id of the baby last switched to, or nothing. */
   chosen_baby_id: KeptChoice<string>;

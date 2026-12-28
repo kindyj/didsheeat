@@ -5,7 +5,7 @@ import type { Household } from '@didsheeat/shared';
 import { createElement, Fragment } from 'react';
 
 import { HomeScreen } from '../home/index.ts';
-import { SettingsScreen } from '../settings/index.ts';
+import { AccountScreen, BabiesScreen } from '../settings/index.ts';
 import {
   BABY,
   bottleFeeding,
@@ -15,8 +15,10 @@ import {
   offline,
   openScreen,
   refusal,
+  smallBrowser,
   smallServer,
 } from '../testing/index.ts';
+import { CaregiverScreen, HouseholdScreen } from './index.ts';
 
 const BOB = {
   id: '3f1b7a52-0c5e-4d0c-9c0b-2a7d5a3e9f10',
@@ -35,7 +37,18 @@ const BOBS: Household = { ...SHARED, owner_caregiver_id: BOB.id };
 const HANDED_OVER_FIRST =
   'You are the owner of a household with other people in it. Make another caregiver its owner first.';
 
-const settings = createElement(SettingsScreen);
+const HOUSEHOLD_URL = 'https://example.test/api/household';
+const account = createElement(AccountScreen);
+const household_screen = createElement(HouseholdScreen);
+const bobs_screen = createElement(CaregiverScreen);
+/** What settings lead to that shows something of the household. */
+const settings = createElement(
+  Fragment,
+  null,
+  createElement(BabiesScreen),
+  household_screen,
+  account,
+);
 /** Home stays on the page, as it does under settings. */
 const both = createElement(Fragment, null, createElement(HomeScreen), settings);
 
@@ -47,11 +60,16 @@ async function open(household: Household, screen = settings) {
     server,
     texts,
     storage,
-    ...(await openScreen(screen, { token: 'token-1', server, storage })),
+    // The address is that of Bob's own screen, and the others take nothing from it.
+    ...(await openScreen(screen, {
+      token: 'token-1',
+      server,
+      storage,
+      browser: smallBrowser(`/caregiver?id=${BOB.id}`),
+    })),
   };
 }
 
-const times = (words: string, part: string) => words.split(part).length - 1;
 const assertAllOfTheOld = (words: string) => {
   for (const old of [BABY.name, BOB.email, '118 ml']) assert.ok(words.includes(old), old);
 };
@@ -60,28 +78,33 @@ const assertNothingOfTheOld = (words: string, texts: Map<string, string>) => {
   for (const kept of texts.values()) assert.ok(!kept.includes(BABY.id), 'the old baby is kept');
 };
 
-test('the owner sees Remove beside each other caregiver, and not beside their own name', async () => {
-  const { text } = await open({ ...HOUSEHOLD, caregivers: [...SHARED.caregivers, CAT] });
-  assert.equal(times(text(), 'Remove'), 2);
-  assert.ok(text().includes(`ada@example.test (you) ${BOB.email} Remove`));
+test('the owner is led to each other caregiver, and not to their own name', async () => {
+  const { links } = await open({ ...HOUSEHOLD, caregivers: [...SHARED.caregivers, CAT] });
+  const led_to = links().filter(({ href }) => href?.startsWith('/caregiver'));
+  assert.deepEqual(led_to, [
+    { label: `${BOB.email} ›`, href: `/caregiver?id=${BOB.id}` },
+    { label: `${CAT.email} ›`, href: `/caregiver?id=${CAT.id}` },
+  ]);
 });
 
 test('an owner who is alone is offered neither Remove nor leaving', async () => {
-  const { text } = await open(HOUSEHOLD);
+  const { text, links } = await open(HOUSEHOLD);
   assert.ok(text().includes('ada@example.test (you)'));
-  assert.ok(!text().includes('Remove') && !text().includes('Make owner'));
+  assert.ok(!text().includes('Remove') && !text().includes('Make them the owner'));
+  assert.ok(!links().some(({ href }) => href?.startsWith('/caregiver')));
   assert.ok(!text().includes('Leave this household'));
 });
 
 test('a caregiver who is not the owner may leave, and is not offered to remove anyone', async () => {
-  const { text } = await open(BOBS);
-  assert.ok(text().includes('Leave this household'));
-  assert.ok(!text().includes('Remove') && !text().includes('Make owner'));
+  const { text, links, button } = await open(BOBS);
+  assert.ok(button('Leave this household'));
+  assert.ok(!text().includes('Remove') && !text().includes('Make them the owner'));
+  assert.ok(!links().some(({ href }) => href?.startsWith('/caregiver')));
 });
 
 test('a caregiver is removed only after a confirmation that says what happens', async () => {
-  const { text, press, server } = await open(SHARED);
-  await press('Remove');
+  const { text, press, server, visited } = await open(SHARED, bobs_screen);
+  await press('Remove from the household');
   assert.ok(text().includes(`Remove ${BOB.email} from this household?`));
   assert.ok(text().includes('a fresh, empty household'));
   assert.ok(text().includes('stays here'));
@@ -89,45 +112,97 @@ test('a caregiver is removed only after a confirmation that says what happens', 
   assert.ok(!text().includes('a fresh, empty household'));
   assert.deepEqual(server.writes(), []);
 
-  await press('Remove');
+  await press('Remove from the household');
   await press('Remove them');
   const [{ method, url } = {}] = server.writes();
-  const address = `https://example.test/api/household/caregivers/${BOB.id}`;
-  assert.deepEqual([method, url], ['DELETE', address]);
-  assert.ok(!text().includes(BOB.email));
+  assert.deepEqual([method, url], ['DELETE', `${HOUSEHOLD_URL}/caregivers/${BOB.id}`]);
+  assert.deepEqual(visited, ['dismissTo /household']);
+  const { text: textAfter } = await openScreen(household_screen, { token: 'token-1', server });
+  assert.ok(textAfter().includes('ada@example.test (you)') && !textAfter().includes(BOB.email));
 });
 
-test('a refused removal leaves the list as it was', async () => {
-  const { text, press, server } = await open(SHARED);
-  await press('Remove');
+test('after a removal or a hand-over, the old list is not shown while it is read again', async () => {
+  for (const [first, second] of [
+    ['Remove from the household', 'Remove them'],
+    ['Make them the owner', 'Make them the owner'],
+  ] as const) {
+    const server = smallServer({ household: SHARED });
+    let release = () => {};
+    const send: typeof fetch = async (url, init) => {
+      const reply = await server.send(url, init);
+      if (init?.method !== 'GET') release = server.hold();
+      return reply;
+    };
+    const { text, press, catchUp } = await openScreen(
+      createElement(Fragment, null, household_screen, bobs_screen),
+      {
+        token: 'token-1',
+        server: { requests: server.requests, send },
+        browser: smallBrowser(`/caregiver?id=${BOB.id}`),
+      },
+    );
+    await press(first);
+    await press(second);
+    assert.ok(text().includes('Loading…') && !text().includes(BOB.email), text());
+    release();
+    await catchUp();
+    assert.ok(!text().includes('Loading…') && text().includes('ada@example.test (you)'));
+  }
+});
+
+test('a refused removal leaves the person as they were', async () => {
+  const { text, press, server, button, visited } = await open(SHARED, bobs_screen);
+  await press('Remove from the household');
   server.failure = () => refusal(403, 'Only the owner of the household can remove others.');
   await press('Remove them');
   assert.ok(text().includes('Only the owner of the household can remove others.'));
+  assert.deepEqual(visited, []);
   await press('Keep them');
-  assert.ok(text().includes(`ada@example.test (you) ${BOB.email} Remove Make owner`));
+  assert.ok(text().includes(BOB.email));
+  assert.ok(button('Remove from the household') && button('Make them the owner'));
 });
 
-test('an owner who tries to leave is told to hand over first, and can', async () => {
-  const { text, press, server, texts } = await open(SHARED);
-  await press('Leave this household');
-  server.failure = () => refusal(403, HANDED_OVER_FIRST);
-  await press('Yes, leave');
-  assert.ok(text().includes(HANDED_OVER_FIRST));
-  assert.ok(text().includes(BOB.email) && text().includes(BABY.name));
-  assert.equal(texts.get('chosen_baby_id'), BABY.id);
+test('only one question is asked at a time, where its button was', async () => {
+  const { text, press } = await open(SHARED, bobs_screen);
+  await press('Make them the owner');
+  assert.ok(!text().includes('Remove from the household'));
+  await press('Stay the owner');
+  await press('Remove from the household');
+  assert.ok(text().includes('There is one owner.'), 'what is above keeps its place');
+});
 
-  server.failure = undefined;
-  await press('Stay in this household');
-  await press('Make owner');
+test('an owner is told to hand over before leaving, and can', async () => {
+  const shared = await open(SHARED);
+  assert.ok(shared.text().includes(HANDED_OVER_FIRST));
+  assert.throws(() => shared.button('Leave this household'));
+
+  const { text, press, server, storage, visited } = await open(SHARED, bobs_screen);
+  await press('Make them the owner');
   assert.ok(text().includes(`Make ${BOB.email} the owner?`));
   assert.ok(text().includes('invites and removes people'));
-  assert.equal(server.writes().length, 1);
+  assert.deepEqual(server.writes(), []);
   await press('Make them the owner');
-  const { method, url, body } = server.writes()[1] ?? {};
-  assert.deepEqual([method, url], ['PUT', 'https://example.test/api/household/owner']);
+  const [{ method, url, body } = {}] = server.writes();
+  assert.deepEqual([method, url], ['PUT', `${HOUSEHOLD_URL}/owner`]);
   assert.deepEqual(body, { caregiver_id: BOB.id });
-  assert.ok(text().includes(`Only the owner of the household, ${BOB.email}`));
-  assert.ok(!text().includes('Make owner') && !text().includes('Remove'));
+  assert.deepEqual(visited, ['dismissTo /household']);
+
+  const after = await openScreen(settings, { token: 'token-1', server, storage });
+  await after.catchUp();
+  assert.ok(after.text().includes(`Only the owner of the household, ${BOB.email}`));
+  assert.ok(after.button('Leave this household'));
+  assert.ok(!after.links().some(({ href }) => href?.startsWith('/caregiver')));
+});
+
+test('a refused hand-over is said, and the owner stays the owner', async () => {
+  const { text, press, server, button, visited } = await open(SHARED, bobs_screen);
+  await press('Make them the owner');
+  server.failure = offline;
+  await press('Make them the owner');
+  assert.ok(text().includes('cannot be reached'));
+  assert.deepEqual(visited, []);
+  await press('Stay the owner');
+  assert.ok(button('Make them the owner'));
 });
 
 test('leaving is confirmed first, and then nothing of the old household is left', async () => {
@@ -140,7 +215,7 @@ test('leaving is confirmed first, and then nothing of the old household is left'
 
   await press('Yes, leave');
   const [{ method, url } = {}] = server.writes();
-  assert.deepEqual([method, url], ['POST', 'https://example.test/api/household/leave']);
+  assert.deepEqual([method, url], ['POST', `${HOUSEHOLD_URL}/leave`]);
   assertNothingOfTheOld(text(), texts);
   assert.ok(text().includes('ada@example.test (you)'));
   assert.ok(!text().includes('Leave this household'));

@@ -19,6 +19,6 @@ export function LegalLinks() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'center', gap: 24 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 24 },
   link: { fontSize: 16, paddingVertical: 12 },
 });
