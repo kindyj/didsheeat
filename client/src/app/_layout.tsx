@@ -57,7 +57,12 @@ export default function RootLayout() {
           <Stack.Screen name="log-weigh-in" />
           <Stack.Screen name="feeding-schedule" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="this-device" />
+          <Stack.Screen name="babies" />
           <Stack.Screen name="baby" />
+          <Stack.Screen name="household" />
+          <Stack.Screen name="caregiver" />
+          <Stack.Screen name="account" />
         </Stack.Protected>
         <Stack.Protected guard={!is_signed_in} redirectTo="index">
           <Stack.Screen name="sign-in" />

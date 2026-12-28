@@ -1,9 +1,12 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { useTheme, type Palette } from '@/theme';
 
-/** What a button is filled with, or `plain` for an outline and `link` for the words alone. */
-export type ButtonTone = 'lamp' | 'dusk' | 'danger' | 'plain' | 'link';
+/**
+ * What a button is filled with, or `plain` for an outline and `link` for the words alone.
+ * `danger_plain` is an outline too, for what asks before it does something that `danger` then does.
+ */
+export type ButtonTone = 'lamp' | 'dusk' | 'danger' | 'danger_plain' | 'plain' | 'link';
 
 /** A label longer than this is set smaller on a big button, so that a third of a phone holds it. */
 const LONGEST_BIG_LABEL = 8;
@@ -25,11 +28,7 @@ export function Button({
   is_disabled = false,
 }: ButtonProps) {
   const theme = useTheme();
-  const has_fill = tone !== 'plain' && tone !== 'link';
-  const colors = has_fill
-    ? { backgroundColor: theme[tone], borderColor: theme[tone] }
-    : { borderColor: tone === 'plain' ? theme.line : 'transparent' };
-  const words_color = has_fill ? theme.on_fill : tone === 'plain' ? theme.text : theme.link;
+  const { words_color, ...colors } = colorsOf(tone, theme);
   const has_big_label = size === 'big' && label.length <= LONGEST_BIG_LABEL;
   return (
     <Pressable
@@ -48,6 +47,13 @@ export function Button({
       </Text>
     </Pressable>
   );
+}
+
+function colorsOf(tone: ButtonTone, theme: Palette) {
+  if (tone === 'plain') return { borderColor: theme.line, words_color: theme.text };
+  if (tone === 'danger_plain') return { borderColor: theme.danger, words_color: theme.danger };
+  if (tone === 'link') return { borderColor: 'transparent', words_color: theme.link };
+  return { backgroundColor: theme[tone], borderColor: theme[tone], words_color: theme.on_fill };
 }
 
 const styles = StyleSheet.create({

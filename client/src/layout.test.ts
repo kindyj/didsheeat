@@ -6,7 +6,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import RootLayout from './app/_layout.tsx';
+import AccountRoute from './app/account.tsx';
+import BabiesRoute from './app/babies.tsx';
+import CaregiverRoute from './app/caregiver.tsx';
 import FeedingScheduleRoute from './app/feeding-schedule.tsx';
+import HouseholdRoute from './app/household.tsx';
+import SettingsRoute from './app/settings.tsx';
+import DeviceRoute from './app/this-device.tsx';
 import { createSignOuts } from './auth/index.ts';
 import { NO_NEW_BUILD } from './install/index.ts';
 import { PALETTES } from './theme/index.ts';
@@ -30,7 +36,7 @@ test('a signed-in caregiver opens the app at home, not at the screens for signin
   const { text } = await openScreen(layout, { token: 'token-1', is_app_start: true });
   assert.equal(
     text(),
-    'index day log-bottle log-breast-feeding log-pumping log-weigh-in feeding-schedule settings baby blocked, go to  index',
+    'index day log-bottle log-breast-feeding log-pumping log-weigh-in feeding-schedule settings this-device babies baby household caregiver account blocked, go to  index',
   );
 });
 
@@ -38,6 +44,21 @@ test('the address of the feeding schedule opens its screen', async () => {
   const opening = { token: 'token-1', server: smallServer() };
   const { text } = await openScreen(createElement(FeedingScheduleRoute), opening);
   assert.ok(text().includes('Feeding schedule for Testling'));
+});
+
+test('each address that settings lead to opens its screen', async () => {
+  for (const [route, title] of [
+    [SettingsRoute, 'Settings'],
+    [DeviceRoute, 'This device'],
+    [BabiesRoute, 'Babies'],
+    [HouseholdRoute, 'Household'],
+    [CaregiverRoute, 'That person is not in your household.'],
+    [AccountRoute, 'Account'],
+  ] as const) {
+    const opening = { token: 'token-1', server: smallServer() };
+    const { text } = await openScreen(createElement(route), opening);
+    assert.ok(text().includes(title), title);
+  }
 });
 
 test('the layout looks for a new build of the website, and offers it above the screens', async () => {

@@ -9,20 +9,34 @@ interface PageProps {
   title: string;
   /** Puts the way home above the title. */
   has_home_link?: boolean;
+  /** Puts the way back to the screen this one belongs to above the title. */
+  back_link?: { href: Href; label: string };
+  /** Sets the title smaller, for one that is an email address. */
+  has_small_title?: boolean;
   children: ReactNode;
 }
 
 /** One narrow column below a title, which scrolls clear of the keyboard. */
-export function Page({ title, has_home_link = false, children }: PageProps) {
+export function Page({
+  title,
+  has_home_link = false,
+  back_link = has_home_link ? { href: '/', label: 'Home' } : undefined,
+  has_small_title = false,
+  children,
+}: PageProps) {
   const theme = useTheme();
   return (
     <Column>
-      {has_home_link && (
-        <Link href="/" dismissTo style={[styles.link, { color: theme.link }]}>
-          Home
+      {back_link && (
+        <Link href={back_link.href} dismissTo style={[styles.link, { color: theme.link }]}>
+          {back_link.label}
         </Link>
       )}
-      <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: theme.text }]}>
+      <Text
+        accessibilityRole="header"
+        aria-level={1}
+        style={[styles.title, has_small_title && styles.smallTitle, { color: theme.text }]}
+      >
         {title}
       </Text>
       {children}
@@ -63,6 +77,12 @@ export function Paragraph({ children }: { children: ReactNode }) {
   return <Text style={[styles.paragraph, { color: theme.text }]}>{children}</Text>;
 }
 
+/** Words that explain what is beside them. */
+export function QuietText({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  return <Text style={[styles.quiet, { color: theme.quiet }]}>{children}</Text>;
+}
+
 export function TextLink({ href, children }: { href: Href; children: string }) {
   const theme = useTheme();
   return (
@@ -76,7 +96,9 @@ const styles = StyleSheet.create({
   page: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 20 },
   column: { flexGrow: 1, width: '100%', maxWidth: 440, gap: 16 },
   title: { fontSize: 30, fontWeight: '700' },
+  smallTitle: { fontSize: 26 },
   heading: { fontSize: 21, fontWeight: '600', marginTop: 16 },
   paragraph: { fontSize: 17, lineHeight: 25 },
+  quiet: { fontSize: 15, lineHeight: 21 },
   link: { fontSize: 17, paddingVertical: 12 },
 });

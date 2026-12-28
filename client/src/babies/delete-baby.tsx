@@ -4,7 +4,16 @@ import { useState } from 'react';
 import { changedWords, nextChangeMs } from '@/entries';
 import { useHousehold } from '@/households';
 import { useServices } from '@/services';
-import { Button, Paragraph, Problem, ShownError, TextField, useSend } from '@/ui';
+import {
+  Button,
+  Paragraph,
+  Problem,
+  QuietText,
+  SetApart,
+  ShownError,
+  TextField,
+  useSend,
+} from '@/ui';
 
 interface DeleteBabyProps {
   baby: Baby;
@@ -17,10 +26,19 @@ export function DeleteBaby(props: DeleteBabyProps) {
   const [is_asking, setIsAsking] = useState(false);
 
   if (!is_owner) return null;
-  if (!is_asking) {
-    return <Button label="Delete this baby" tone="plain" onPress={() => setIsAsking(true)} />;
+  if (is_asking) {
+    return (
+      <SetApart>
+        <ConfirmDeletion {...props} onCancel={() => setIsAsking(false)} />
+      </SetApart>
+    );
   }
-  return <ConfirmDeletion {...props} onCancel={() => setIsAsking(false)} />;
+  return (
+    <SetApart>
+      <QuietText>Only the owner can delete a baby. It is erased for everybody.</QuietText>
+      <Button label="Delete this baby" tone="danger_plain" onPress={() => setIsAsking(true)} />
+    </SetApart>
+  );
 }
 
 /** Says what is erased, and does it only once the baby's name has been typed. */

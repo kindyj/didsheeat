@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { createElement, type FunctionComponent } from 'react';
 
-import { SettingsScreen } from '../settings/index.ts';
+import { DeviceScreen } from '../settings/index.ts';
 import {
   bottleFeeding,
   memoryStorage,
@@ -68,16 +68,28 @@ test('the choice is there when the page is opened again, whatever the settings b
   const { open } = device();
   await (await open(LogWeighInScreen)).press('Pounds and ounces');
 
-  const settings = await open(SettingsScreen);
-  assert.equal(settings.button('Millilitres and kilograms')['aria-checked'], true);
-  await settings.press('Ounces and pounds');
-  await settings.press('Millilitres and kilograms');
+  const settings = await open(DeviceScreen);
+  assert.equal(settings.button('Millilitres')['aria-checked'], true);
+  assert.equal(settings.button('Pounds and ounces')['aria-checked'], true);
+  await settings.press('Ounces');
+  await settings.press('Millilitres');
 
   const { button, text, press, field } = await open(LogWeighInScreen);
   assert.equal(button('Pounds and ounces')['aria-checked'], true);
   assert.ok(text().includes('7 lb 8.5 oz'));
   await press('Subtractive');
   assert.equal(field(TOGETHER_LB).value, '');
+});
+
+test('the choice made in the settings is the one on the page', async () => {
+  const { open, texts } = device();
+  await (await open(DeviceScreen)).press('Pounds and ounces');
+  assert.equal(texts.get('weigh_in_units'), 'us');
+  assert.equal(texts.get('display_units'), undefined);
+
+  const { button, text } = await open(LogWeighInScreen);
+  assert.equal(button('Pounds and ounces')['aria-checked'], true);
+  assert.ok(text().includes('7 lb 8.5 oz'));
 });
 
 test('the day and its form use the weigh-in units, and the rest of the day does not', async () => {

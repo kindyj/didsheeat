@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useServices } from '@/services';
-import { Button, Form, Paragraph } from '@/ui';
+import { Button, Form, Heading, Paragraph } from '@/ui';
 
 /** Deletes the caregiver's account, after saying what goes with it. */
 export function DeleteAccount() {
@@ -9,10 +9,17 @@ export function DeleteAccount() {
   const [is_asking, setIsAsking] = useState(false);
 
   if (!is_asking) {
-    return <Button label="Delete my account" tone="plain" onPress={() => setIsAsking(true)} />;
+    return (
+      <>
+        <Heading>Delete my account</Heading>
+        <Paragraph>Deletes your email address and password. It asks once more first.</Paragraph>
+        <Button label="Delete my account" tone="danger_plain" onPress={() => setIsAsking(true)} />
+      </>
+    );
   }
   return (
     <>
+      <Heading>Delete my account</Heading>
       <Paragraph>
         Your email address and password are deleted, and this cannot be undone. If nobody else is in
         your household, the babies and every feeding in it are deleted too. If somebody is, they

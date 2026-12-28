@@ -6,7 +6,7 @@ import { createElement, Fragment } from 'react';
 
 import { LogBottleScreen } from '../feedings/index.ts';
 import { HomeScreen } from '../home/index.ts';
-import { SettingsScreen } from '../settings/index.ts';
+import { BabiesScreen, SettingsScreen } from '../settings/index.ts';
 import {
   BABY,
   bottleFeeding,
@@ -79,6 +79,13 @@ test('a caregiver who is not the owner is not offered to delete a baby', async (
   assert.ok(!text().includes('Delete this baby'));
 });
 
+test('a baby’s own screen and the one for adding lead back to the babies', async () => {
+  const { links } = await open();
+  assert.deepEqual(links(), [{ label: 'Babies', href: '/babies' }]);
+  const adding = await openScreen(baby_screen, { token: 'token-1', server: smallServer() });
+  assert.deepEqual(adding.links(), [{ label: 'Babies', href: '/babies' }]);
+});
+
 test('a baby that is only being added cannot be deleted', async () => {
   const { text, catchUp } = await openScreen(baby_screen, {
     token: 'token-1',
@@ -122,7 +129,7 @@ test('after deleting a baby, every screen drops it and shows the other', async (
   const [{ method, url } = {}] = server.writes();
   const address = `https://example.test/api/babies/${BABY.id}?updated_at_ms=${OPENED_AT_MS + 1}`;
   assert.deepEqual([method, url], ['DELETE', address]);
-  assert.deepEqual(visited, ['dismissTo /settings']);
+  assert.deepEqual(visited, ['dismissTo /babies']);
   assert.ok(!text().includes(BABY.name) && !text().includes('118 ml'));
   assert.ok(!text().includes('since'), 'the timer is gone');
   assert.ok(text().includes('No feeding in the last 7 days'));
@@ -167,7 +174,7 @@ test('a deletion that fails says why, and can be sent again', async () => {
   assert.deepEqual(visited, []);
   server.failure = undefined;
   await press('Delete for good');
-  assert.deepEqual(visited, ['dismissTo /settings']);
+  assert.deepEqual(visited, ['dismissTo /babies']);
 });
 
 test('a baby that another caregiver changed meanwhile is not taken for deleted', async () => {
@@ -197,6 +204,7 @@ test('another caregiver’s device drops a deleted baby on its next read', async
     null,
     createElement(HomeScreen),
     createElement(SettingsScreen),
+    createElement(BabiesScreen),
   );
   const { text, passTime, catchUp, server, texts } = await open(screens, { household: BOBS });
   assert.ok(text().includes(BABY.name) && text().includes('118 ml'));
