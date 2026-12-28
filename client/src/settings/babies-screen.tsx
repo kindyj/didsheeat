@@ -77,10 +77,12 @@ function BabyLinks({ baby, schedules }: BabyLinksProps) {
         <CardLink
           href={`/baby?id=${baby.id}`}
           label="Name, dates and sex"
+          about={baby.name}
           detail={detailsWords(baby)}
         />
         <CardPress
           label="Feeding schedule"
+          about={baby.name}
           detail={schedule ? feedingAmountText(schedule, today, units) : schedules && 'None yet'}
           onPress={openSchedule}
         />

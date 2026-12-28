@@ -26,17 +26,15 @@ export function DeleteBaby(props: DeleteBabyProps) {
   const [is_asking, setIsAsking] = useState(false);
 
   if (!is_owner) return null;
-  if (is_asking) {
-    return (
-      <SetApart>
-        <ConfirmDeletion {...props} onCancel={() => setIsAsking(false)} />
-      </SetApart>
-    );
-  }
   return (
     <SetApart>
+      {/* It stays while the question is asked, which keeps the answer below where the button was. */}
       <QuietText>Only the owner can delete a baby. It is erased for everybody.</QuietText>
-      <Button label="Delete this baby" tone="danger_plain" onPress={() => setIsAsking(true)} />
+      {is_asking ? (
+        <ConfirmDeletion {...props} onCancel={() => setIsAsking(false)} />
+      ) : (
+        <Button label="Delete this baby" tone="danger_plain" onPress={() => setIsAsking(true)} />
+      )}
     </SetApart>
   );
 }

@@ -9,7 +9,8 @@ interface ForgetOptions {
 
 /**
  * Which household's rows this device has been showing. When that turns out to be another one,
- * whoever listens drops what it read of the old one, and so it does when a baby is deleted.
+ * whoever listens drops what it read of the old one, and so it does when a baby is deleted or its
+ * caregivers are changed here.
  */
 export function createShownHousehold({ forgetKept, forgetBaby }: ForgetOptions) {
   let generation = 0;
@@ -45,6 +46,8 @@ export function createShownHousehold({ forgetKept, forgetBaby }: ForgetOptions) 
       };
     },
     hasChanged,
+    /** Told when this device removed somebody or handed over the role. */
+    caregiversHaveChanged: dropWhatWasRead,
     /** Told of a baby this device deleted. */
     babyIsDeleted,
     seeHousehold(household_id: string) {

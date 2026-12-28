@@ -20,6 +20,7 @@ import {
   smallBrowser,
   smallServer,
 } from '../testing/index.ts';
+import { PALETTES } from '../theme/index.ts';
 import { BabyScreen } from './index.ts';
 
 const TWIN = { ...BABY, id: '55555555-5555-4555-8555-555555555555', name: 'Mockling' };
@@ -68,9 +69,15 @@ async function open(
   return { server, texts, ...opened };
 }
 
-test('the owner is offered to delete a baby', async () => {
-  const { text } = await open();
-  assert.ok(text().includes('Delete this baby'));
+test('the owner is offered to delete a baby, in the colour of danger', async () => {
+  const { textsReading } = await open();
+  assert.equal(textsReading('Delete this baby')[0]?.style.color, PALETTES.dark.danger);
+});
+
+test('what stands above the question stays while it is asked, so its answer comes lower', async () => {
+  const { text, press } = await open();
+  await press('Delete this baby');
+  assert.match(text(), /It is erased for everybody\..*cannot be undone.*Delete for good/);
 });
 
 test('a caregiver who is not the owner is not offered to delete a baby', async () => {

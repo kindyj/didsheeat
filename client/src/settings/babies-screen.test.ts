@@ -87,6 +87,22 @@ test('a baby’s feeding schedule opens for that baby, whichever was looked at',
   assert.ok(schedule.text().includes('Feeding schedule for Mockling'));
 });
 
+test('the feeding schedule is a button, which a keyboard can press, and has no address', async () => {
+  const { button, links } = await openBabies(smallServer());
+  assert.equal(button('Feeding schedule').accessibilityRole, 'button');
+  assert.ok(!links().some(({ href }) => href === '/feeding-schedule'));
+});
+
+test('each row is heard with the name of its baby and all that it shows', async () => {
+  const { button } = await openBabies();
+  assert.equal(
+    button('Born 2026-01-14, male')['aria-label'],
+    'Name, dates and sex for Mockling. Born 2026-01-14, male',
+  );
+  assert.equal(button('No dates or sex yet')['aria-label']?.includes('for Testling'), true);
+  assert.equal(button('None yet')['aria-label'], 'Feeding schedule for Testling. None yet');
+});
+
 test('adding a baby is offered to the owner and to another caregiver', async () => {
   for (const household of [HOUSEHOLD, BOBS]) {
     const { press, visited } = await openBabies(smallServer({ household }));

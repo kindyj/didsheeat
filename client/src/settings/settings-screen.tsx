@@ -7,7 +7,13 @@ import { useChoice, useServices } from '@/services';
 import { LoadProblem, Page } from '@/ui';
 import { useWeighInUnits } from '@/weigh-ins';
 import { MenuLink } from './menu-link';
-import { babiesWords, deviceWords, householdWords, signedInEmail } from './menu-words';
+import {
+  accountWords,
+  babiesWords,
+  deviceWords,
+  householdWords,
+  signedInEmail,
+} from './menu-words';
 
 /** The settings by whom they affect: four lines, each with what is set now. */
 export function SettingsScreen() {
@@ -27,7 +33,6 @@ export function SettingsScreen() {
     void household.reload();
   };
   const loadingWords = (own_problem: string | undefined) => (own_problem ? undefined : 'Loading…');
-  const is_alone = household.loaded?.caregivers.length === 1;
 
   return (
     <Page title="Settings" has_home_link>
@@ -57,7 +62,7 @@ export function SettingsScreen() {
           href="/account"
           label="Account"
           now={household.loaded ? signedInEmail(household.loaded) : loadingWords(household.problem)}
-          affects={`Affects only you: sign out, ${is_alone ? '' : 'leave, '}delete`}
+          affects={accountWords(household.loaded)}
         />
       </View>
       <LegalLinks />

@@ -88,6 +88,27 @@ test('a caregiver who has become the owner since still sees the server refuse', 
   assert.ok(text().includes('Stay in this household'));
 });
 
+test('what stands above a question stays while it is asked, so its answer comes lower', async () => {
+  const { text, press } = await openAccount(BOBS);
+  const above_leaving = 'You get an empty household of your own.';
+  const above_deleting = 'Deletes your email address and password,';
+  assert.ok(text().includes(above_leaving) && text().includes(above_deleting));
+  await press('Leave this household');
+  await press('Delete my account');
+  assert.match(
+    text(),
+    /You get an empty household of your own\..*Leave this household\?.*Yes, leave/,
+  );
+  assert.match(text(), /Deletes your email address and password,.*cannot be undone.*for good/);
+});
+
+test('deleting says at once that somebody alone deletes the babies too', async () => {
+  const { text } = await openAccount();
+  assert.ok(
+    text().includes('and the babies and every entry too if nobody else is in your household'),
+  );
+});
+
 test('leaving is not offered to somebody who is alone', async () => {
   assert.ok(!(await openAccount()).text().includes('Leave this household'));
 });

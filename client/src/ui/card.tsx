@@ -35,10 +35,15 @@ export function CardRow(props: CardRowProps) {
   );
 }
 
-export function CardLink({ href, ...words }: CardRowProps & { href: Href }) {
+interface CardWayProps extends CardRowProps {
+  /** Whom it is about, for who hears the row without the heading above it. */
+  about?: string;
+}
+
+export function CardLink({ href, about, ...words }: CardWayProps & { href: Href }) {
   return (
     <Link href={href} asChild>
-      <Pressable style={styles.row}>
+      <Pressable aria-label={heardWords(words, about)} style={styles.row}>
         <RowWords {...words} />
         <Chevron />
       </Pressable>
@@ -48,18 +53,30 @@ export function CardLink({ href, ...words }: CardRowProps & { href: Href }) {
 
 /**
  * Leads somewhere after doing something first. It has no address of its own, because opened in
- * another tab that would leave out what comes first.
+ * another tab that would leave out what comes first. So it is a button: on the web a link without
+ * an address does nothing when a key is pressed.
  */
-export function CardPress({ onPress, ...words }: CardRowProps & { onPress: () => void }) {
+export function CardPress({ onPress, about, ...words }: CardWayProps & { onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="link" onPress={onPress} style={styles.row}>
+    <Pressable
+      accessibilityRole="button"
+      aria-label={heardWords(words, about)}
+      onPress={onPress}
+      style={styles.row}
+    >
       <RowWords {...words} />
       <Chevron />
     </Pressable>
   );
 }
 
-/** Says to the eye that a row leads somewhere. A screen reader hears that it is a link. */
+/** All that a row shows, with whom it is about. Without that, a screen reader reads the row itself. */
+function heardWords({ label, detail }: CardRowProps, about: string | undefined) {
+  if (!about) return undefined;
+  return `${label} for ${about}${detail ? `. ${detail}` : ''}`;
+}
+
+/** Says to the eye that a row leads somewhere. A screen reader hears what the row is. */
 export function Chevron() {
   return (
     <Text aria-hidden style={[styles.chevron, { color: useTheme().quiet }]}>

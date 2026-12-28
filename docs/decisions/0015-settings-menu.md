@@ -29,8 +29,11 @@ These are choices made while building it, not Josh's.
 - **A feeding schedule that could not be read says nothing,** and "None yet" only when the baby is known to have none.
 - **A baby's feeding schedule is opened by a press, not by an address.** The press chooses the baby first; an address opened in another tab would show the baby chosen before. Home then shows that baby too.
 - **Under the weigh-in units, the screen says that they follow the choice above** until one is made for them.
-- **A question opens where its button was, and what is above it stays.** In the drawing everything else on a person's screen goes away when one is asked, which would put "Remove them" close to where "Remove from the household" was just pressed. This way a second press lands on the words.
+- **A button that confirms never appears where the button that opened its question was,** so that a second quick press does not answer it. What stands above the opening button stays while the question is asked, and the question's own words come before its answer. This holds for leaving, removing, handing over, deleting the account and deleting a baby. The drawing takes away what is above. Before changing the words or the layout of one of these, measure the gap between the two buttons at every width from 320 to 460 points: the tests see that the words stay, not where the buttons are.
+- **After a removal or a hand-over, no screen shows the household it had read before.** Household says "Loading…" until it has been read again.
+- **The menu's line for Account says what is true for whoever reads it.** Only a caregiver who may leave is told "Affects only you: sign out, leave, delete", as drawn. An owner of others reads "Sign out, and how to leave or delete", and somebody alone "Sign out, or delete your account", because that deletes the babies and entries too.
+- **Each row on Babies is heard with the baby's name.** The feeding schedule's row is a button to a keyboard and a screen reader, because on the web a link without an address ignores the keys.
 - **The legal links are on Account and at the foot of the menu.** The issue names the first and the drawing the second.
-- **A baby's own screen and the one for adding a baby lead back to Babies,** and saving or deleting a baby returns there, not to the menu.
+- **A baby's own screen and the one for adding a baby lead back to Babies,** and saving or deleting a baby returns there, not to the menu. Adding a baby goes to home, as before.
 - **On a screen lower than 700 points the four lines stand closer,** so that the menu fits a window 667 points high. One 568 points high, or text set larger, scrolls.
 - **Light mode has the same layout.** Every colour comes from the palette.

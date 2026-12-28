@@ -121,6 +121,35 @@ test('a caregiver is removed only after a confirmation that says what happens', 
   assert.ok(textAfter().includes('ada@example.test (you)') && !textAfter().includes(BOB.email));
 });
 
+test('after a removal or a hand-over, the old list is not shown while it is read again', async () => {
+  for (const [first, second] of [
+    ['Remove from the household', 'Remove them'],
+    ['Make them the owner', 'Make them the owner'],
+  ] as const) {
+    const server = smallServer({ household: SHARED });
+    let release = () => {};
+    const send: typeof fetch = async (url, init) => {
+      const reply = await server.send(url, init);
+      if (init?.method !== 'GET') release = server.hold();
+      return reply;
+    };
+    const { text, press, catchUp } = await openScreen(
+      createElement(Fragment, null, household_screen, bobs_screen),
+      {
+        token: 'token-1',
+        server: { requests: server.requests, send },
+        browser: smallBrowser(`/caregiver?id=${BOB.id}`),
+      },
+    );
+    await press(first);
+    await press(second);
+    assert.ok(text().includes('Loading…') && !text().includes(BOB.email), text());
+    release();
+    await catchUp();
+    assert.ok(!text().includes('Loading…') && text().includes('ada@example.test (you)'));
+  }
+});
+
 test('a refused removal leaves the person as they were', async () => {
   const { text, press, server, button, visited } = await open(SHARED, bobs_screen);
   await press('Remove from the household');

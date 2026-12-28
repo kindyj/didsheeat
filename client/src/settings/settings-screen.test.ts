@@ -39,13 +39,13 @@ async function openMenu(
 }
 
 test('settings are a menu of four, with the way home and the legal texts', async () => {
-  const { links, text } = await openMenu();
+  const { links, button } = await openMenu();
   assert.deepEqual(
     links().map(({ href }) => href),
     ['/', '/this-device', '/babies', '/household', '/account', '/privacy', '/terms'],
   );
   for (const gone of ['Sign out', 'Delete my account', 'Send the invitation', 'Add a baby']) {
-    assert.ok(!text().includes(gone), gone);
+    assert.throws(() => button(gone), gone);
   }
 });
 
@@ -74,12 +74,13 @@ test('the menu says who is in the household, and which account is signed in', as
   const alone = await words(HOUSEHOLD);
   assert.ok(alone.includes('Only you'));
   assert.ok(alone.includes('ada@example.test'));
-  assert.ok(alone.includes('Affects only you: sign out, delete'));
+  assert.ok(alone.includes('Sign out, or delete your account') && !alone.includes('only you:'));
   const shared = await words(SHARED);
   assert.ok(shared.includes('2 people, and you are the owner'));
-  assert.ok(shared.includes('Affects only you: sign out, leave, delete'));
+  assert.ok(shared.includes('Sign out, and how to leave or delete'));
   const bobs = await words({ ...SHARED, owner_caregiver_id: BOB.id });
   assert.ok(bobs.includes('2 people, and you are not the owner'));
+  assert.ok(bobs.includes('Affects only you: sign out, leave, delete'));
   assert.ok(!bobs.includes(BOB.email));
 });
 
@@ -106,4 +107,28 @@ test('the menu leads everywhere while it is read and when it cannot be', async (
   await catchUp();
   assert.ok(text().includes('Testling') && text().includes('Only you'));
   assert.ok(!text().includes('cannot be reached'));
+});
+
+test('the menu says so when only the household cannot be read', async () => {
+  const server = smallServer();
+  const send: typeof fetch = async (url, init) => {
+    if (String(url).endsWith('/household')) throw offline();
+    return server.send(url, init);
+  };
+  const { text, catchUp } = await openScreen(createElement(SettingsScreen), {
+    token: 'token-1',
+    server: { requests: server.requests, send },
+  });
+  await catchUp();
+  assert.ok(text().includes('cannot be reached') && text().includes('Testling'));
+  assert.ok(!text().includes('Loading…'));
+});
+
+test('the four lines stand closer on a low screen', async () => {
+  const heightAt = async (phone_height: number) => {
+    const opening = { token: 'token-1', server: smallServer(), phone_height };
+    const { button } = await openScreen(createElement(SettingsScreen), opening);
+    return (button('Babies').style as { minHeight: number }).minHeight;
+  };
+  assert.ok((await heightAt(667)) < (await heightAt(844)));
 });

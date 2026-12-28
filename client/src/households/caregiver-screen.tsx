@@ -54,12 +54,17 @@ function AboutCaregiver({ household, caregiver }: AboutCaregiverProps) {
  * opens where its button was, so that a second press at the same place does not answer it.
  */
 function CaregiverControls({ caregiver }: Pick<AboutCaregiverProps, 'caregiver'>) {
-  const { api } = useServices();
+  const { api, shown_household } = useServices();
   const router = useRouter();
   const [asking, setAsking] = useState<'removal' | 'hand_over'>();
   const { id, email } = caregiver;
   const stopAsking = () => setAsking(undefined);
-  const goBack = () => router.dismissTo(TO_HOUSEHOLD.href);
+
+  function goBack() {
+    // The list this goes back to is not shown again until it has been read again.
+    shown_household.caregiversHaveChanged();
+    router.dismissTo(TO_HOUSEHOLD.href);
+  }
 
   if (asking === 'hand_over') {
     return (

@@ -126,6 +126,8 @@ export async function openScreen(
     fragment: () => router_stub.params['#'],
     openFragment: (new_fragment: string) =>
       settle(() => router_stub.setParams({ '#': new_fragment })),
+    /** Gives the screen the parameters of another address, as a link to the same screen does. */
+    openParams: (params: Record<string, string>) => settle(() => router_stub.setParams(params)),
     changeAppState: (state: AppStateStatus) =>
       settle(() => app_state_listeners.forEach((listener) => listener(state))),
     field: findField,

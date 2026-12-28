@@ -36,6 +36,18 @@ export function householdWords(household: Household): string {
   return `${caregivers.length} people, and you are ${is_owner ? '' : 'not '}the owner`;
 }
 
+/**
+ * What there is to do about the account. Only somebody who may leave can also delete the account
+ * without a change for others or for the babies.
+ */
+export function accountWords(household: Household | undefined): string {
+  if (!household) return 'Sign out, and more about your account';
+  const { caregivers, owner_caregiver_id, signed_in_caregiver_id } = household;
+  if (caregivers.length === 1) return 'Sign out, or delete your account';
+  if (owner_caregiver_id === signed_in_caregiver_id) return 'Sign out, and how to leave or delete';
+  return 'Affects only you: sign out, leave, delete';
+}
+
 export function signedInEmail(household: Household): string | undefined {
   const { caregivers, signed_in_caregiver_id } = household;
   return caregivers.find(({ id }) => id === signed_in_caregiver_id)?.email;

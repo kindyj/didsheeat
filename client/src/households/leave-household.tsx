@@ -31,31 +31,31 @@ function Leaving() {
   const { api, shown_household } = useServices();
   const [is_asking, setIsAsking] = useState(false);
 
-  if (!is_asking) {
-    return (
-      <>
-        <Paragraph>
-          You get an empty household of your own. What you added stays in this one. It asks once
-          more first.
-        </Paragraph>
+  return (
+    <>
+      {/* It stays while the question is asked, which keeps the answer below where the button was. */}
+      <Paragraph>
+        You get an empty household of your own. What you added stays in this one. It asks once more
+        first.
+      </Paragraph>
+      {is_asking ? (
+        <Confirmation
+          words="Leave this household? You will get a fresh, empty household of your own. The babies and everything recorded stay with the household you leave, and you will no longer see them."
+          submit_label="Yes, leave"
+          cancel_label="Stay in this household"
+          onCancel={() => setIsAsking(false)}
+          onConfirm={async () => {
+            await api.leaveHousehold();
+            shown_household.hasChanged();
+          }}
+        />
+      ) : (
         <Button
           label="Leave this household"
           tone="danger_plain"
           onPress={() => setIsAsking(true)}
         />
-      </>
-    );
-  }
-  return (
-    <Confirmation
-      words="Leave this household? You will get a fresh, empty household of your own. The babies and everything recorded stay with the household you leave, and you will no longer see them."
-      submit_label="Yes, leave"
-      cancel_label="Stay in this household"
-      onCancel={() => setIsAsking(false)}
-      onConfirm={async () => {
-        await api.leaveHousehold();
-        shown_household.hasChanged();
-      }}
-    />
+      )}
+    </>
   );
 }
