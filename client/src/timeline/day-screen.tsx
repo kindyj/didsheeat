@@ -9,6 +9,7 @@ import { EntryRow } from '@/entries';
 import { dayTotalsText } from '@/feedings';
 import { dayPumpingsText } from '@/pumpings';
 import { useChoice, useServices } from '@/services';
+import { useWeighInUnits } from '@/weigh-ins';
 import { Button, ButtonRow, LoadProblem, Page, Paragraph, useLoaded, useNow } from '@/ui';
 import {
   describeEntry,
@@ -82,6 +83,7 @@ function DayList({
 }) {
   const { device, display_units } = useServices();
   const units = useChoice(display_units);
+  const weigh_in_units = useWeighInUnits();
   const { feedings, diapers, pumpings } = lists;
   return (
     <>
@@ -96,7 +98,7 @@ function DayList({
             // An id is only known to be the only one among entries of its kind.
             key={`${day_entry.kind} ${day_entry.entry.id}`}
             when={clockText(day_entry.entry.occurred_at_ms, device.utcOffsetMinsAt)}
-            words={describeEntry(day_entry, units)}
+            words={describeEntry(day_entry, day_entry.kind === 'weigh_in' ? weigh_in_units : units)}
             note={day_entry.entry.note}
             onPress={() => onChoose(day_entry)}
           />

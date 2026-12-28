@@ -29,6 +29,7 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **diaper**           | A diaper change: wet, dirty or both.                                                                       | nappy, change, potty                 |
 | **wet flag**         | What home shows in place of the last wet diaper once that was more than 6 hours ago.                       | alert, warning, alarm                |
 | **weigh-in**         | A baby's weight at a moment, in `weight_grams`.                                                            | weight, measurement, growth          |
+| **weigh-in units**   | The units weigh-ins are shown and typed in on a device: `weigh_in_units`. Those in settings until chosen.  | scale units                          |
 | **direct**           | A weigh-in with the baby alone on the scale.                                                               | plain, normal                        |
 | **subtractive**      | A weigh-in with somebody holding the baby: what the scale shows less what it shows for that person alone.  | held, difference, tare               |
 | **reading**          | What a scale shows in a subtractive weigh-in. Only the difference of the two is stored.                    | gross weight                         |
