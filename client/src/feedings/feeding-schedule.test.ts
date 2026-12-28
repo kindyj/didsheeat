@@ -37,8 +37,12 @@ const withSchedule = (changed: Parameters<typeof feedingSchedule>[0]) =>
   smallServer({ feeding_schedules: [feedingSchedule(changed)] });
 
 test('home shows the feeding amount, and the next one from midnight on the day it goes up', async () => {
-  const { text, passTime } = await open(HomeScreen);
-  assert.match(text(), /Feeding amount\s*100 ml\s*Goes up 4 ml on Mon and Thu/);
+  const { text, passTime, press } = await open(HomeScreen);
+  await press('More');
+  assert.match(
+    text(),
+    /Feeding amount 100 ml, 800 ml a day in 8 feedings\s*Goes up 4 ml on Mon and Thu/,
+  );
   await passTime(2 * DAY_MS);
   assert.match(text(), /Feeding amount\s*100 ml/);
   await passTime(DAY_MS);
@@ -49,9 +53,14 @@ test('home shows the schedule of the baby looked at, and nothing without one', a
   const babies = [BABY, TWIN];
   const feeding_schedules = [feedingSchedule({ baby_id: TWIN.id, volume_ml: 60 })];
   const { text, press, links } = await open(HomeScreen, smallServer({ babies, feeding_schedules }));
+  assert.ok(!text().includes('Next feeding'));
+  await press('More');
   assert.ok(!text().includes('Feeding amount'));
   assert.ok(JSON.stringify(links()).includes('/feeding-schedule'));
+  await press('Close');
   await press('Mockling');
+  assert.match(text(), /Next feeding 60 ml/);
+  await press('More');
   assert.match(text(), /Feeding amount\s*60 ml/);
 });
 
@@ -243,6 +252,7 @@ test('the amount goes up at the caregiver’s midnight, not at midnight in UTC',
     withSchedule({ ...new_york, set_at_ms: OPENED_AT_MS - DAY_MS, step_weekdays: ['friday'] });
 
   const home = await open(HomeScreen, serverOnThursday(), new_york);
+  await home.press('More');
   assert.match(home.text(), /Feeding amount\s*100 ml/);
   await home.passTime(2 * 60 * 60 * 1000);
   assert.match(home.text(), /Feeding amount\s*104 ml/);
@@ -293,7 +303,11 @@ test('the amount and the step are shown and typed in the caregiver’s units', a
   // 3.5 oz, going up by a quarter of an ounce.
   const inOunces = () => withSchedule({ volume_ml: 104, step_volume_ml: 7 });
   const home = await open(HomeScreen, inOunces(), us);
-  assert.match(home.text(), /Feeding amount\s*3\.5 oz\s*Goes up 0\.25 oz on Mon and Thu/);
+  await home.press('More');
+  assert.match(
+    home.text(),
+    /Feeding amount 3\.5 oz, .* 8 feedings\s*Goes up 0\.25 oz on Mon and Thu/,
+  );
   const { field, type, press, server } = await open(FeedingScheduleScreen, inOunces(), us);
   assert.equal(field('Feeding amount today in oz').value, '3.5');
   await type('Goes up by, in oz', '0.5');
@@ -308,6 +322,7 @@ test('every amount in the schedule form, the line on home and the bottle form ar
   const inOunces = () =>
     withSchedule({ volume_ml: 104, step_volume_ml: 7, maximum_volume_ml: 148 });
   const home = await open(HomeScreen, inOunces(), us);
+  await home.press('More');
   assert.match(home.text(), /Goes up 0\.25 oz on Mon and Thu, to at most 5 oz/);
   const bottle = await open(LogBottleScreen, inOunces(), us);
   assert.equal(bottle.field('Amount in oz').value, '3.5');

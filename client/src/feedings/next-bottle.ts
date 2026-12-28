@@ -20,7 +20,7 @@ export function nextBottleAt(
   return nextBottleVolumeMl(schedule, day_number, last && now_ms - last.occurred_at_ms);
 }
 
-/** Such as `480 ml a day in 8 feedings`. */
+/** Such as `480 ml a day in 8 feedings`, which is the daily amount. */
 export function dailyAmountText(
   schedule: FeedingSchedule,
   day_number: number,

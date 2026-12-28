@@ -45,34 +45,37 @@ async function open(
 test('home shows the next bottle, which grows with the time since the last feeding', async () => {
   const kept = { feeding_schedules: [SCHEDULE], feedings: [fedAgo(30), fedAgo(3)] };
   const { text, passTime } = await open(HomeScreen, kept);
-  assert.match(text(), /Next bottle\s*60 ml\s*Feeding amount\s*60 ml/);
+  assert.match(text(), /Next feeding 60 ml .*If fed now 60 ml/);
   await passTime(HOUR_MS);
-  assert.match(text(), /Next bottle\s*80 ml\s*Feeding amount\s*60 ml/);
+  assert.match(text(), /Next feeding 60 ml .*If fed now 80 ml/);
   // With no limit after a long gap.
   await passTime(4 * HOUR_MS);
-  assert.match(text(), /Next bottle\s*160 ml/);
+  assert.match(text(), /If fed now 160 ml/);
 });
 
 test('the next bottle counts from a breast feeding as from a bottle', async () => {
   const feedings = [fedAgo(6), fedAgo(1.5, breastFeeding({}))];
   const { text } = await open(HomeScreen, { feeding_schedules: [SCHEDULE], feedings });
-  assert.match(text(), /Next bottle\s*30 ml/);
+  assert.match(text(), /If fed now 30 ml/);
 });
 
 test('with no feeding to count from, the next bottle is the feeding amount', async () => {
   const { text } = await open(HomeScreen, { feeding_schedules: [SCHEDULE] });
-  assert.match(text(), /Next bottle\s*60 ml/);
+  assert.match(text(), /If fed now 60 ml/);
 });
 
 test('home says what the day comes to, and no next bottle without a schedule', async () => {
   const scheduled = await open(HomeScreen, { feeding_schedules: [SCHEDULE] });
+  await scheduled.press('More');
   assert.ok(scheduled.text().includes('480 ml a day in 8 feedings'));
   const ten = feedingSchedule({ volume_ml: 60, feedings_per_day: 10 });
   const fed = await open(HomeScreen, { feeding_schedules: [ten], feedings: [fedAgo(3)] });
+  await fed.press('More');
   assert.ok(fed.text().includes('600 ml a day in 10 feedings'));
-  assert.match(fed.text(), /Next bottle\s*75 ml/);
+  assert.match(fed.text(), /If fed now 75 ml/);
   const unscheduled = await open(HomeScreen, { feedings: [fedAgo(3)] });
-  assert.ok(!unscheduled.text().includes('Next bottle'));
+  await unscheduled.press('More');
+  assert.ok(!unscheduled.text().includes('If fed now'));
   assert.ok(!unscheduled.text().includes('a day in'));
 });
 
@@ -80,18 +83,21 @@ test('home counts the feedings a day once each of the last three days has one', 
   // The screen opens at 3:10 am, so these are one, two and three days before.
   const three_days = [fedAgo(60), fedAgo(52), fedAgo(50), fedAgo(28), fedAgo(12), fedAgo(10)];
   const counted = await open(HomeScreen, { feeding_schedules: [SCHEDULE], feedings: three_days });
+  await counted.press('More');
   assert.ok(counted.text().includes('2 feedings a day over the last 3 days'));
   // Today's are not counted, and the day amount stays as the caregiver chose.
   const today = await open(HomeScreen, {
     feeding_schedules: [SCHEDULE],
     feedings: [...three_days, fedAgo(2), fedAgo(1)],
   });
+  await today.press('More');
   assert.ok(today.text().includes('2 feedings a day over the last 3 days'));
   assert.ok(today.text().includes('480 ml a day in 8 feedings'));
   const two_days = await open(HomeScreen, {
     feeding_schedules: [SCHEDULE],
     feedings: three_days.slice(2),
   });
+  await two_days.press('More');
   assert.ok(!two_days.text().includes('over the last 3 days'));
 });
 
@@ -131,7 +137,8 @@ test('the next bottle is in ounces for a caregiver who chose them', async () => 
   // 120 ml, which is not a round number of ounces.
   const fed = { feeding_schedules: [SCHEDULE], feedings: [fedAgo(6)] };
   const home = await open(HomeScreen, fed, { storage: ouncesStorage() });
-  assert.match(home.text(), /Next bottle\s*4\.06 oz/);
+  await home.press('More');
+  assert.match(home.text(), /If fed now 4\.06 oz/);
   assert.ok(home.text().includes('16.23 oz a day in 8 feedings'));
   const bottle = await open(LogBottleScreen, fed, { storage: ouncesStorage() });
   assert.equal(bottle.field('Amount in oz').value, '4.06');
@@ -172,7 +179,8 @@ test('the days counted are the caregiver’s own, not those of UTC', async () =>
   // which leaves Tuesday without one in UTC.
   const feedings = [fedAgo(76), fedAgo(50), fedAgo(26)];
   const kept = { feeding_schedules: [SCHEDULE], feedings };
-  const { text } = await open(HomeScreen, kept, { utc_offset_mins: -300 });
+  const { text, press } = await open(HomeScreen, kept, { utc_offset_mins: -300 });
+  await press('More');
   assert.ok(text().includes('1 feeding a day over the last 3 days'));
 });
 
@@ -187,5 +195,5 @@ test('a feeding logged by a clock that is ahead counts as just now', async () =>
   const { field } = await open(LogBottleScreen, fed);
   assert.equal(field('Amount in ml').value, '');
   const home = await open(HomeScreen, fed);
-  assert.match(home.text(), /Next bottle\s*0 ml/);
+  assert.match(home.text(), /If fed now 0 ml/);
 });

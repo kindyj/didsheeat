@@ -27,25 +27,26 @@ async function openHome(server = smallServer()) {
 }
 
 test('the main pumping button opens the form and starts no timer', async () => {
-  const { press, visited, server } = await openHome();
-  await press('Log a pumping');
-  assert.deepEqual(visited, ['push /log-pumping']);
+  const { press, links, server } = await openHome();
+  await press('More');
+  assert.deepEqual(links()[0], { label: 'Log a pumping', href: '/log-pumping' });
   assert.deepEqual(server.writes(), []);
   assert.deepEqual(server.kept.pumping_timers, []);
 });
 
 test('a finished pumping can be logged while a pumping timer runs', async () => {
-  const { text, press, visited, server } = await openHome(
+  const { text, press, links, server } = await openHome(
     smallServer({ pumping_timers: [pumpingTimer({})] }),
   );
+  await press('More');
   assert.ok(!text().includes('Start a pumping timer'));
-  await press('Log a pumping');
-  assert.deepEqual(visited, ['push /log-pumping']);
+  assert.deepEqual(links()[0], { label: 'Log a pumping', href: '/log-pumping' });
   assert.deepEqual(server.writes(), []);
 });
 
 test('a pumping timer is started, stopped, and then the amounts are asked for', async () => {
   const { text, type, press, passTime, server } = await openHome();
+  await press('More');
   await press('Start a pumping timer');
   const [started] = server.writes();
   assert.match(started?.url ?? '', /\/api\/pumping-timers\/[0-9a-f-]{36}$/);
@@ -153,6 +154,7 @@ test('a pumping timer left running for more than a day can only be given its end
     smallServer({ pumping_timers: [pumpingTimer({ started_at_ms })] }),
   );
   assert.ok(!text().includes('Stop pumping'));
+  await press('When did it end?');
   await type('Time it ended', '2:30 am');
   await press('Save the end');
   assert.deepEqual(server.writes()[0]?.body, {

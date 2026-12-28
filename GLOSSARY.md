@@ -19,12 +19,15 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **step**             | How much the feeding amount goes up on each of the chosen weekdays: `step_volume_ml`.                      | increment, raise, increase           |
 | **feedings per day** | How many feedings a day a caregiver plans for a baby in its feeding schedule: `feedings_per_day`.          | frequency, interval, rhythm          |
 | **daily amount**     | What a baby is given in a day at present: the feeding amount in each of the feedings per day.              | daily goal, quota, intake            |
-| **next bottle**      | How much to give now: the share of the daily amount for the time since the last feeding.                   | recommendation, suggestion, dose     |
+| **next bottle**      | How much to give if fed now, as home says it: the daily amount's share since the last feeding.             | recommendation, suggestion, dose     |
+| **next feeding**     | The feeding that comes next by the schedule: when it is due, and the feeding amount of that day.           | upcoming feed, target time           |
+| **due**              | When the next feeding is to be: the last feeding plus 24 hours divided by the feedings per day.            | expected, scheduled, late            |
 | **breast timer**     | A breast feeding under way: the side in use and when it started. Stopping it writes the feeding.           | nursing session, stopwatch           |
 | **pumping**          | A caregiver expressing milk: `volume_ml` for each side and a duration. It belongs to no baby.              | expression, pump session             |
 | **frozen**           | How much of a pumping was put in the freezer: `frozen_volume_ml`.                                          | stashed, stored, saved               |
 | **pumping timer**    | A pumping under way: when it started. Stopping it writes the pumping.                                      | pump session, stopwatch              |
 | **diaper**           | A diaper change: wet, dirty or both.                                                                       | nappy, change, potty                 |
+| **wet flag**         | What home shows in place of the last wet diaper once that was more than 6 hours ago.                       | alert, warning, alarm                |
 | **weigh-in**         | A baby's weight at a moment, in `weight_grams`.                                                            | weight, measurement, growth          |
 | **weigh-in units**   | The units weigh-ins are shown and typed in on a device: `weigh_in_units`. Those in settings until chosen.  | scale units                          |
 | **direct**           | A weigh-in with the baby alone on the scale.                                                               | plain, normal                        |
@@ -34,6 +37,8 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **percentile**       | The share of babies of the same sex and age that weigh less than at a weigh-in: `weight_percentile`.       | rank, score, centile                 |
 | **corrected age**    | The age of a baby born early, counted from the due date: `is_age_corrected`.                               | adjusted age, gestational correction |
 | **timeline**         | Everything recorded on one day, every kind in one list by time.                                            | feed, history, activity              |
+| **bar**              | What stays at the bottom of home: the running timers and the buttons that log something.                   | toolbar, footer, dock                |
+| **More**             | What the bar opens for the rest of home: the pumping form and timer, the schedule and the links.           | menu, drawer, overflow               |
 | **outbox**           | The entries saved on the device that the server has not confirmed yet. Sending one twice leaves one entry. | queue, sync list, pending, drafts    |
 | **marker**           | What stays of a deleted entry or baby so that other devices delete it too. It holds none of the contents.  | tombstone, trash                     |
 | **change number**    | The order in which changes in a household reached the server. A device catches up from the last it read.   | version, revision, timestamp         |

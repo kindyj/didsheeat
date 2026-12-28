@@ -2,11 +2,17 @@ const MINUTES_PER_DAY = 24 * 60;
 
 export function agoText(at_ms: number, now_ms: number): string {
   const minutes = Math.floor((now_ms - at_ms) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < MINUTES_PER_DAY) return `${hoursAndMinutes(minutes)} ago`;
+  return minutes < 1 ? 'just now' : `${elapsedText(now_ms - at_ms)} ago`;
+}
+
+/** Such as `2 h 10 min`, or in days and hours from one day on. */
+export function elapsedText(elapsed_ms: number): string {
+  const minutes = Math.floor(elapsed_ms / 60_000);
+  if (minutes < 1) return 'under a minute';
+  if (minutes < MINUTES_PER_DAY) return hoursAndMinutes(minutes);
   const days = Math.floor(minutes / MINUTES_PER_DAY);
   const hours = Math.floor((minutes % MINUTES_PER_DAY) / 60);
-  return `${days} ${days === 1 ? 'day' : 'days'}${hours ? ` ${hours} h` : ''} ago`;
+  return `${days} ${days === 1 ? 'day' : 'days'}${hours ? ` ${hours} h` : ''}`;
 }
 
 /** What a running timer shows. */
