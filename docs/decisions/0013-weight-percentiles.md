@@ -14,7 +14,9 @@ The choices this left open were put to him the same day:
 - A baby born early: **"Add a due date first".** The percentile goes by the corrected age.
 - What such a weigh-in shows: **"Corrected only, saying so".** One number, such as "45th percentile for weight at corrected age (WHO)".
 - Before the due date: **"No percentile".**
-- How long the corrected age is used: **"Have the agent verify first".** What was found is below. It does not settle it, so this one is still his to decide.
+- How long the corrected age is used: first **"Have the agent verify first"**, then, shown that the guidance below disagrees, **"24 months corrected age".** This is the rule of Alberta Health Services, written for the WHO charts.
+- After that: **"Percentile by age since birth",** with the words "at this age".
+- Which babies: **"Only before 37 weeks".** A baby born 1 to 21 days before its due date is not corrected, and has a percentile from birth.
 
 ## Where the data comes from, and what may be done with it
 
@@ -39,8 +41,8 @@ All read on 2026-12-27.
 | CDC                                                                                           | Nothing on corrected age in its report on the growth charts or its page on using the WHO ones.                                                                                                                         | https://www.cdc.gov/mmwr/preview/mmwrhtml/rr5909a1.htm, https://www.cdc.gov/growth-chart-training/hcp/using-growth-charts/who-using.html                 |
 | World Health Organization, training course on child growth assessment                         | A pre-term birth is "before 37 weeks", and the gestational age is to be recorded. None of its 13 files says to correct the age.                                                                                        | https://iris.who.int/handle/10665/43601                                                                                                                  |
 
-- **They agree on which babies:** those born before 37 weeks. That is built.
-- **They agree on the first year and on nothing after it.** Until Josh chooses, a baby born before 37 weeks has no percentile from a year after its birth, so that no answer is given that one of them contradicts. That is a stop and not a choice: `CORRECTED_FOR_DAYS` in `server/src/weigh-ins/weight-for-age/compared-age.ts`.
+- **They agree on which babies:** those born before 37 weeks.
+- **They agree on the first year and on nothing after it.** Josh chose 24 months of corrected age.
 
 ## How that is built
 
@@ -52,6 +54,7 @@ These are design choices made while building it, not Josh's.
 - **There is no percentile without a date of birth and a sex, before birth, or after 1,826 days** (five years), where the table ends.
 - **Born before 37 weeks means more than 21 days before the due date,** which is at 40 weeks. A baby born nearer to it, on it or after it goes by the age since birth and keeps the words "at this age", as the guidance says. Its weigh-ins before the due date have a percentile.
 - **`is_age_corrected` comes with the percentile,** so the words are never worked out from the dates a second time.
+- **24 months is 731 days after the due date.** The last corrected day is day 730, and day 731 goes by the age since birth. WHO's package counts a month as 30.4375 days and says "below 24 months (i.e. below 731 days)" (`R/anthro-package.R` and `R/z-score.R` in the commit above, read on 2026-12-27). The number steps on that day, because the age compared jumps by the days the baby was early.
 - **A due date is not checked against the date of birth.** One far too late gives no percentile until it has come.
 - **The words say only what the number is,** with "Below the 1st" and "Above the 99th" at the ends. There is no advice, colour or alarm.
 - **A baby's `sex` is female, male or null,** and the form starts at "Not said". It and `due_date` are erased with the rest when the baby is deleted, the form says what they are for, and the privacy policy names them.

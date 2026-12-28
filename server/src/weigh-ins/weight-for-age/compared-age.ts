@@ -4,11 +4,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DAYS_FROM_37_WEEKS_TO_DUE = 21;
 
 /**
- * How long after its birth the weight of a baby born early is compared by corrected age. The guidance
- * read agrees on the correction up to a year and no further, so from then on such a baby has no
- * percentile: docs/decisions/0013-weight-percentiles.md.
+ * A baby born early goes by corrected age until it is 24 months old by it, which WHO's tables count
+ * as 731 days: docs/decisions/0013-weight-percentiles.md.
  */
-const CORRECTED_FOR_DAYS = 365;
+const CORRECTED_BELOW_DAYS = 731;
 
 interface WeighedOn {
   /** The day of the weigh-in where it was made, counted from 1 January 1970. */
@@ -23,7 +22,7 @@ interface ComparedAge {
   is_age_corrected: boolean;
 }
 
-/** The age a weight is compared at, or null when a baby born early has none to be compared at. */
+/** The age a weight is compared at, or null for a baby born early and not yet due. */
 export function comparedAge({
   day_number,
   date_of_birth,
@@ -31,9 +30,10 @@ export function comparedAge({
 }: WeighedOn): ComparedAge | null {
   const born_on = Date.parse(date_of_birth) / DAY_MS;
   const due_on = due_date === null ? born_on : Date.parse(due_date) / DAY_MS;
-  if (due_on - born_on <= DAYS_FROM_37_WEEKS_TO_DUE) {
+  const is_born_early = due_on - born_on > DAYS_FROM_37_WEEKS_TO_DUE;
+  const corrected_days = day_number - due_on;
+  if (!is_born_early || corrected_days >= CORRECTED_BELOW_DAYS) {
     return { age_days: day_number - born_on, is_age_corrected: false };
   }
-  if (day_number < due_on || day_number - born_on >= CORRECTED_FOR_DAYS) return null;
-  return { age_days: day_number - due_on, is_age_corrected: true };
+  return corrected_days < 0 ? null : { age_days: corrected_days, is_age_corrected: true };
 }

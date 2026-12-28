@@ -60,7 +60,7 @@ export function BabyForm({ baby, onSaved }: BabyFormProps) {
       />
       <Paragraph>
         With a date of birth and a sex, a weigh-in shows its percentile. The due date is for a baby
-        born before 37 weeks, whose percentile goes by the age since that day.
+        born before 37 weeks, whose percentile goes by the age since that day until 24 months.
       </Paragraph>
     </Form>
   );

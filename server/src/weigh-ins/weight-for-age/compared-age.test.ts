@@ -30,8 +30,10 @@ test('there is no age to compare before the due date, and there is on it', () =>
   assert.deepEqual(ageOn('2026-02-12', '2026-02-12'), { age_days: 0, is_age_corrected: true });
 });
 
-test('a baby born early has no age to compare from a year old, and any other baby has', () => {
-  assert.deepEqual(ageOn('2026-12-31', '2026-02-12'), { age_days: 322, is_age_corrected: true });
-  assert.equal(ageOn('2027-01-01', '2026-02-12'), null);
-  assert.deepEqual(ageOn('2027-01-01', null), { age_days: 365, is_age_corrected: false });
+test('a baby born early goes by corrected age to 24 months of it, then by the age since birth', () => {
+  // The first birthday changes nothing.
+  assert.deepEqual(ageOn('2027-01-01', '2026-02-12'), { age_days: 323, is_age_corrected: true });
+  // 731 days is 24 months in WHO's tables, and the birth was 42 days before the due date.
+  assert.deepEqual(ageOn('2028-02-12', '2026-02-12'), { age_days: 730, is_age_corrected: true });
+  assert.deepEqual(ageOn('2028-02-13', '2026-02-12'), { age_days: 773, is_age_corrected: false });
 });

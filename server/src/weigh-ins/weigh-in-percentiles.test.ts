@@ -89,3 +89,18 @@ test('a baby born early is compared by its corrected age, and not before its due
   await changeBaby({ ...early, due_date: null }, TEST_NOW_MS + 2);
   assert.ok(Number(await listed()) < 5, 'by the age since birth');
 });
+
+test('from 24 months after the due date a baby born early is compared by its age', async (t) => {
+  const early = { date_of_birth: '2023-11-20', due_date: '2024-01-01' };
+  const { ada, weighAt } = await serverWithWeighIn(t, early);
+  const isAgeCorrected = async () => {
+    const changes = await ada.api('GET', '/weigh-ins/changes?since=0');
+    const [weigh_in] = weighInChangesSchema.parse(await changes.json()).weigh_ins;
+    return weigh_in && !weigh_in.is_deleted && weigh_in.is_age_corrected;
+  };
+  // 730 days after the due date, then 731.
+  assert.notEqual(await weighAt(TEST_NOW_MS - DAY_MS, -300, TEST_NOW_MS), null);
+  assert.equal(await isAgeCorrected(), true);
+  assert.notEqual(await weighAt(TEST_NOW_MS, -300, TEST_NOW_MS + 1), null);
+  assert.equal(await isAgeCorrected(), false);
+});
