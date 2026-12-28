@@ -4,7 +4,13 @@ import { test } from 'node:test';
 import { createElement, type FunctionComponent } from 'react';
 
 import { SettingsScreen } from '../settings/index.ts';
-import { memoryStorage, openScreen, smallServer, weighIn } from '../testing/index.ts';
+import {
+  bottleFeeding,
+  memoryStorage,
+  openScreen,
+  smallServer,
+  weighIn,
+} from '../testing/index.ts';
 import { DayScreen } from '../timeline/index.ts';
 import { LogWeighInScreen } from './index.ts';
 
@@ -16,7 +22,10 @@ const ALONE_LB = 'The same person alone, in lb';
 /** A device, which keeps its choices from one opening to the next. */
 function device(kept: [string, string][] = []) {
   const texts = new Map(kept);
-  const server = smallServer({ weigh_ins: [weighIn({ weight_grams: 3416 })] });
+  const server = smallServer({
+    weigh_ins: [weighIn({ weight_grams: 3416 })],
+    feedings: [bottleFeeding({ volume_ml: 118 })],
+  });
   const open = (screen: FunctionComponent) =>
     openScreen(createElement(screen), {
       token: 'token-1',
@@ -75,15 +84,17 @@ test('the day and its form use the weigh-in units, and the rest of the day does 
   const { open } = device([['display_units', 'us']]);
   await (await open(LogWeighInScreen)).press('Kilograms');
 
-  const { text, press, field, services } = await open(DayScreen);
+  const { text, press, field, button, services } = await open(DayScreen);
   assert.ok(text().includes('Weighed 3.416 kg'), text());
+  assert.ok(text().includes('4 oz of formula'), text());
   assert.equal(services.display_units.get(), 'us');
-  await press('3:10 am');
+  await press('Weighed 3.416 kg');
   assert.equal(field('Weight in kg').value, '3.416');
+  assert.throws(() => button('Kilograms'), 'a weigh-in being changed has no toggle');
 });
 
 test('changing the units empties the weights typed, and keeps the rest of the form', async () => {
-  const { open, server } = device();
+  const { open, server, texts } = device();
   const { press, type, field, button } = await open(LogWeighInScreen);
   await type('Weight in kg', '4.2');
   await press('Subtractive');
@@ -94,6 +105,7 @@ test('changing the units empties the weights typed, and keeps the rest of the fo
 
   await press('Kilograms');
   assert.equal(field(TOGETHER_KG).value, '75.3', 'the units already chosen change nothing');
+  assert.equal(texts.get('weigh_in_units'), 'metric', 'and are kept from then on');
 
   await press('Pounds and ounces');
   assert.equal(field(TOGETHER_LB).value, '');
