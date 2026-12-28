@@ -11,10 +11,13 @@ const WEIGH_IN = {
   note: null,
   updated_at_ms: START_OF_2000_MS,
   weight_grams: 4200,
+  is_clothed: false,
 };
 
 const ACCEPTED = {
   'an ordinary weight': WEIGH_IN,
+  'of a clothed baby': { ...WEIGH_IN, is_clothed: true },
+  'of a baby nobody said was clothed or unclothed': { ...WEIGH_IN, is_clothed: null },
   'as little as 200 grams': { ...WEIGH_IN, weight_grams: 200 },
   'as much as 50 kilograms': { ...WEIGH_IN, weight_grams: 50_000 },
 };
@@ -31,6 +34,10 @@ const REFUSED = {
   'dated before the year 2000': { ...WEIGH_IN, occurred_at_ms: START_OF_2000_MS - 1 },
   'given a note of two lines': { ...WEIGH_IN, note: 'a\nb' },
   'sent without its note, which would erase the old one': { ...WEIGH_IN, note: undefined },
+  'sent without whether the baby was clothed, which would erase it': {
+    ...WEIGH_IN,
+    is_clothed: undefined,
+  },
 };
 for (const [name, weigh_in] of Object.entries(REFUSED)) {
   test(`a weigh-in may not be ${name}`, () => {

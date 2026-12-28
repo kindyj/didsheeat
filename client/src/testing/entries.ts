@@ -123,6 +123,7 @@ export function weighIn(changed: Partial<WeighIn>): WeighIn {
     ...ABOUT_THE_BABY,
     id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     weight_grams: 3500,
+    is_clothed: null,
     ...changed,
   };
 }

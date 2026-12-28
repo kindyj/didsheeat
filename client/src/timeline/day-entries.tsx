@@ -3,8 +3,8 @@ import type { Diaper, Feeding, Pumping, WeighIn } from '@didsheeat/shared';
 import { describeDiaper, EditDiaper } from '@/diapers';
 import { describeFeeding, EditFeeding } from '@/feedings';
 import { describePumping, EditPumping } from '@/pumpings';
-import { weightText, type DisplayUnits } from '@/units';
-import { EditWeighIn } from '@/weigh-ins';
+import type { DisplayUnits } from '@/units';
+import { describeWeighIn, EditWeighIn } from '@/weigh-ins';
 
 /** What was recorded on one day, each kind the earliest first. */
 export interface DayLists {
@@ -42,7 +42,7 @@ export function describeEntry({ kind, entry }: DayEntry, units: DisplayUnits): s
     case 'pumping':
       return describePumping(entry, units);
     case 'weigh_in':
-      return `Weighed ${weightText(entry.weight_grams, units)}`;
+      return `Weighed ${describeWeighIn(entry, units)}`;
   }
 }
 

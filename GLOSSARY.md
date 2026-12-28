@@ -24,6 +24,10 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **pumping timer**    | A pumping under way: when it started. Stopping it writes the pumping.                                      | pump session, stopwatch           |
 | **diaper**           | A diaper change: wet, dirty or both.                                                                       | nappy, change, potty              |
 | **weigh-in**         | A baby's weight at a moment, in `weight_grams`.                                                            | weight, measurement, growth       |
+| **direct**           | A weigh-in with the baby alone on the scale.                                                               | plain, normal                     |
+| **subtractive**      | A weigh-in with somebody holding the baby: what the scale shows less what it shows for that person alone.  | held, difference, tare            |
+| **reading**          | What a scale shows in a subtractive weigh-in. Only the difference of the two is stored.                    | gross weight                      |
+| **clothed**          | What the baby was at a weigh-in, or else unclothed: `is_clothed`, null when nobody said.                   | dressed, naked                    |
 | **timeline**         | Everything recorded on one day, every kind in one list by time.                                            | feed, history, activity           |
 | **outbox**           | The entries saved on the device that the server has not confirmed yet. Sending one twice leaves one entry. | queue, sync list, pending, drafts |
 | **marker**           | What stays of a deleted entry or baby so that other devices delete it too. It holds none of the contents.  | tombstone, trash                  |

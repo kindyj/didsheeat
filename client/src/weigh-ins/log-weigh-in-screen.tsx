@@ -8,9 +8,9 @@ import { dayName, dayOf } from '@/days';
 import { EntryRow } from '@/entries';
 import { useChoice, useServices } from '@/services';
 import { Heading, LoadProblem, Page, Paragraph, useLoaded } from '@/ui';
-import { weightText } from '@/units';
 import { EditWeighIn } from './edit-weigh-in';
 import { WeighInForm } from './weigh-in-form';
+import { describeWeighIn } from './weigh-in-words';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -63,7 +63,7 @@ function WeighIns({ baby, switcher }: { baby: Baby; switcher: ReactNode }) {
               <EntryRow
                 key={weigh_in.id}
                 when={dayName(dayOfInstant(weigh_in.occurred_at_ms), today)}
-                words={weightText(weigh_in.weight_grams, units)}
+                words={describeWeighIn(weigh_in, units)}
                 note={weigh_in.note}
                 onPress={() => setEditing(weigh_in)}
               />

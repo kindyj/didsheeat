@@ -25,11 +25,16 @@ const ERASURE = `
   occurred_at_ms = NULL,
   utc_offset_mins = NULL,
   note = NULL,
-  weight_grams = NULL`;
+  weight_grams = NULL,
+  is_clothed = NULL`;
 
 /** SQLite has no booleans. The schema of a marker drops the empty columns. */
 function weighInFromRow(row: Row): WeighInOrMarker {
-  return weighInOrMarkerSchema.parse({ ...row, is_deleted: row.is_deleted === 1 });
+  return weighInOrMarkerSchema.parse({
+    ...row,
+    is_deleted: row.is_deleted === 1,
+    is_clothed: row.is_clothed === null ? null : row.is_clothed === 1,
+  });
 }
 
 /** The weigh-in, or the marker of a deleted one. */
@@ -59,12 +64,13 @@ export function saveWeighIn(
   // Its baby may have been deleted with it, which is no reason to refuse.
   if (kept?.is_deleted) return kept;
   checkBabyIsInHousehold(database, household_id, weigh_in.baby_id);
-  const { baby_id, updated_at_ms, occurred_at_ms, utc_offset_mins, note, weight_grams } = weigh_in;
+  const { baby_id, updated_at_ms, occurred_at_ms, utc_offset_mins } = weigh_in;
+  const { note, weight_grams, is_clothed } = weigh_in;
   database.run(
     `INSERT INTO weigh_ins
        (household_id, id, baby_id, updated_at_ms, caregiver_id, occurred_at_ms, utc_offset_mins,
-        note, weight_grams, change_number)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ${NEXT_CHANGE_NUMBER})
+        note, weight_grams, is_clothed, change_number)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${NEXT_CHANGE_NUMBER})
      ON CONFLICT (household_id, id) DO UPDATE SET
        baby_id = excluded.baby_id,
        updated_at_ms = excluded.updated_at_ms,
@@ -72,10 +78,11 @@ export function saveWeighIn(
        utc_offset_mins = excluded.utc_offset_mins,
        note = excluded.note,
        weight_grams = excluded.weight_grams,
+       is_clothed = excluded.is_clothed,
        change_number = excluded.change_number
      WHERE weigh_ins.is_deleted = 0 AND excluded.updated_at_ms > weigh_ins.updated_at_ms`,
     ...[household_id, id, baby_id, updated_at_ms, caregiver_id, occurred_at_ms, utc_offset_mins],
-    ...[note, weight_grams],
+    ...[note, weight_grams, is_clothed === null ? null : Number(is_clothed)],
     household_id,
   );
   return findWeighIn(database, household_id, id);
