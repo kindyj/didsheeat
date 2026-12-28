@@ -25,7 +25,7 @@ const OPENED_ON = Math.floor(OPENED_AT_MS / DAY_MS);
 const SCHEDULE = feedingSchedule({ volume_ml: 60 });
 const fedAgo = (hours: number, feeding: Feeding = bottleFeeding({})): Feeding => ({
   ...feeding,
-  id: `66666666-6666-4666-8666-${String(hours * 10).padStart(12, '0')}`,
+  id: `66666666-6666-4666-8666-${String(Math.abs(hours * 10)).padStart(12, '0')}`,
   occurred_at_ms: OPENED_AT_MS - hours * HOUR_MS,
 });
 
@@ -33,10 +33,10 @@ const fedAgo = (hours: number, feeding: Feeding = bottleFeeding({})): Feeding =>
 async function open(
   screen: Parameters<typeof createElement>[0],
   kept: Parameters<typeof smallServer>[0],
-  storage?: ReturnType<typeof ouncesStorage>,
+  device: { storage?: ReturnType<typeof ouncesStorage>; utc_offset_mins?: number } = {},
 ) {
   const server = smallServer(kept);
-  const opening = { token: 'token-1', server, ...(storage && { storage }) };
+  const opening = { token: 'token-1', server, ...device };
   const opened = await openScreen(createElement(screen), opening);
   await opened.catchUp();
   return { server, ...opened };
@@ -130,24 +130,24 @@ test('the bottle form starts with the next bottle, and with nothing just after a
 test('the next bottle is in ounces for a caregiver who chose them', async () => {
   // 120 ml, which is not a round number of ounces.
   const fed = { feeding_schedules: [SCHEDULE], feedings: [fedAgo(6)] };
-  const home = await open(HomeScreen, fed, ouncesStorage());
+  const home = await open(HomeScreen, fed, { storage: ouncesStorage() });
   assert.match(home.text(), /Next bottle\s*4\.06 oz/);
   assert.ok(home.text().includes('16.23 oz a day in 8 feedings'));
-  const bottle = await open(LogBottleScreen, fed, ouncesStorage());
+  const bottle = await open(LogBottleScreen, fed, { storage: ouncesStorage() });
   assert.equal(bottle.field('Amount in oz').value, '4.06');
 });
 
 test('the schedule form starts with 8 feedings a day, and shows and saves the baby’s own', async () => {
   const first = await open(FeedingScheduleScreen, {});
-  assert.equal(first.field('Feedings a day').value, '8');
-  assert.equal(first.field('Feedings a day').inputMode, 'numeric');
+  assert.equal(first.field('Feedings per day').value, '8');
+  assert.equal(first.field('Feedings per day').inputMode, 'numeric');
 
   const ten = feedingSchedule({ feedings_per_day: 10 });
   const { field, type, press, server } = await open(FeedingScheduleScreen, {
     feeding_schedules: [ten],
   });
-  assert.equal(field('Feedings a day').value, '10');
-  await type('Feedings a day', '12');
+  assert.equal(field('Feedings per day').value, '10');
+  await type('Feedings per day', '12');
   await press('Save schedule');
   assert.equal(server.kept.feeding_schedules[0]?.feedings_per_day, 12);
 });
@@ -157,12 +157,35 @@ test('feedings a day that are not a whole number from 1 to 24 are not sent', asy
     feeding_schedules: [SCHEDULE],
   });
   for (const wrong of ['', 'lots', '0', '7.5', '25']) {
-    await type('Feedings a day', wrong);
+    await type('Feedings per day', wrong);
     await press('Save schedule');
-    assert.ok(text().includes('Enter the feedings a day as a whole number, up to 24.'), wrong);
+    assert.ok(text().includes('Enter the feedings per day as a whole number, up to 24.'), wrong);
   }
   assert.deepEqual(server.writes(), []);
-  await type('Feedings a day', '24');
+  await type('Feedings per day', '24');
   await press('Save schedule');
   assert.equal(server.kept.feeding_schedules[0]?.feedings_per_day, 24);
+});
+
+test('the days counted are the caregiver’s own, not those of UTC', async () => {
+  // Late on Thursday in New York. Monday's feeding there was on Monday in UTC too, at 11:10 pm,
+  // which leaves Tuesday without one in UTC.
+  const feedings = [fedAgo(76), fedAgo(50), fedAgo(26)];
+  const kept = { feeding_schedules: [SCHEDULE], feedings };
+  const { text } = await open(HomeScreen, kept, { utc_offset_mins: -300 });
+  assert.ok(text().includes('1 feeding a day over the last 3 days'));
+});
+
+test('the bottle form counts from a feeding of days ago, as home does', async () => {
+  const fed = { feeding_schedules: [SCHEDULE], feedings: [fedAgo(30)] };
+  const { field } = await open(LogBottleScreen, fed);
+  assert.equal(field('Amount in ml').value, '600');
+});
+
+test('a feeding logged by a clock that is ahead counts as just now', async () => {
+  const fed = { feeding_schedules: [SCHEDULE], feedings: [fedAgo(-1)] };
+  const { field } = await open(LogBottleScreen, fed);
+  assert.equal(field('Amount in ml').value, '');
+  const home = await open(HomeScreen, fed);
+  assert.match(home.text(), /Next bottle\s*0 ml/);
 });

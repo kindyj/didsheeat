@@ -48,7 +48,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'With each entry: when it happened, which baby it is about (except for pumping), when it was last changed and which caregiver recorded it.',
         'With each entry and timer: your time zone’s difference from standard time, so “today” is right for you.',
         'Feeding and pumping timers while they are running: when each one started and was last changed and, for a feeding, which baby, which side and whether you switched sides.',
-        'A baby’s feeding schedule, if one is set: the amount, how much it goes up and on which days, any maximum, whether it is paused, when it was set and last changed, and your time zone’s difference from standard time when it was set.',
+        'A baby’s feeding schedule, if one is set: the amount, how much it goes up and on which days, any maximum, whether it is paused, how many feedings a day, when it was set and last changed, and your time zone’s difference from standard time when it was set.',
         'Your household: which caregivers are in it, when it was created, when each caregiver joined, which of them is its owner, and a setting for metric or US units.',
         'The email address of each person you invite, and that you invited them.',
         'A scrambled code that keeps you signed in, and scrambled codes for confirmation, password-reset and invitation links.',

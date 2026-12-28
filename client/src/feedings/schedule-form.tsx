@@ -67,7 +67,9 @@ export function ScheduleForm({ baby_id, schedule, onSaved }: ScheduleFormProps) 
       }
       const feedings_per_day = readNumber(feedings);
       if (!isFeedingsPerDay(feedings_per_day)) {
-        throw new ShownError(`Enter the feedings a day as a whole number, up to ${MOST_FEEDINGS}.`);
+        throw new ShownError(
+          `Enter the feedings per day as a whole number, up to ${MOST_FEEDINGS}.`,
+        );
       }
       const updated_at_ms = nextChangeMs(device.nowMs(), original);
       const kept = await api.saveFeedingSchedule(baby_id, {
@@ -110,7 +112,7 @@ export function ScheduleForm({ baby_id, schedule, onSaved }: ScheduleFormProps) 
         onChangeText={setMaximum}
       />
       <TextField
-        label="Feedings a day"
+        label="Feedings per day"
         value={feedings}
         inputMode="numeric"
         onChangeText={setFeedings}
