@@ -63,15 +63,18 @@ export function NumberSheet(props: NumberSheetProps) {
     props;
   const { is_open, onChange, onClose } = props;
   const { device } = useServices();
-  const [typed, setTyped] = useState({ text: first_text, at_ms: draft.set_at_ms });
+  // Nothing until something is typed: the same number typed again is right at a new instant.
+  const [typed, setTyped] = useState<{ text: string; at_ms: number }>();
   const [has_problem, setHasProblem] = useState(false);
 
-  const change = read(typed.text, typed.at_ms);
+  const { text: shown_text, at_ms } = typed ?? { text: first_text, at_ms: draft.set_at_ms };
+  const change = read(shown_text, at_ms);
   const outcome = change && describe?.({ ...draft, ...change });
 
   function finish() {
-    if (typed.text === first_text) return onClose();
-    if (!change) return setHasProblem(true);
+    if (!typed) return onClose();
+    // What was empty and is empty again was not changed.
+    if (!change) return typed.text === first_text ? onClose() : setHasProblem(true);
     onChange(change);
     onClose();
   }
@@ -88,7 +91,7 @@ export function NumberSheet(props: NumberSheetProps) {
         label={label}
         hint={hint}
         unit={unit}
-        value={typed.text}
+        value={shown_text}
         inputMode={unit ? 'decimal' : 'numeric'}
         onChangeText={(text) => {
           setTyped({ text, at_ms: device.nowMs() });

@@ -9,6 +9,7 @@ export type { Field } from './fields';
 export { Form } from './form';
 export { LoadProblem } from './load-problem';
 export { Column, Heading, Page, PageTop, Paragraph, QuietText, TextLink } from './page';
+export { PressShield } from './press-shield';
 export { Problem } from './problem';
 export { SetApart } from './set-apart';
 export { Sheet, SheetLink } from './sheet';

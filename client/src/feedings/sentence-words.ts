@@ -8,6 +8,7 @@ import { feedingsText, weekdaysText } from './schedule-words';
 
 const MINUTE_MS = 60_000;
 const MINUTES_PER_DAY = 24 * 60;
+const NO_BREAK_SPACE = '\u00a0';
 
 /** What a press in the sentence changes. */
 export type SchedulePart = 'feedings' | 'bottle' | 'days' | 'step' | 'maximum' | 'pause';
@@ -99,8 +100,9 @@ function stateWords(draft: ScheduleDraft, units: DisplayUnits, offsetAt: OffsetA
   if (is_paused) {
     return volume_ml === undefined ? 'paused' : `paused at ${volumeText(volume_ml, units)}`;
   }
-  const is_at_maximum = nextRise(draft, offsetAt) === 'none' && !clashWords(draft);
-  return is_at_maximum ? 'at its maximum' : 'going up';
+  if (clashWords(draft) || nextRise(draft, offsetAt) !== 'none') return 'going up';
+  // With no maximum it is at the most a bottle can be logged with.
+  return draft.maximum_volume_ml === null ? 'as high as it goes' : 'at its maximum';
 }
 
 /** What the day comes to, such as `That is 720 ml a day, one feeding about every 3 h.` */
@@ -113,9 +115,9 @@ export function dayText(draft: ScheduleDraft, units: DisplayUnits): string {
 
 /** To five minutes, as the words around it say `about`. */
 function betweenFeedingsText(feedings_per_day: number): string {
-  if (feedings_per_day === 1) return '24 h';
+  if (feedings_per_day === 1) return `24${NO_BREAK_SPACE}h`;
   const minutes = Math.round(MINUTES_PER_DAY / feedings_per_day / 5) * 5;
-  return elapsedText(minutes * MINUTE_MS);
+  return elapsedText(minutes * MINUTE_MS).replaceAll(' ', NO_BREAK_SPACE);
 }
 
 /** Such as `8 feedings of 90 ml is 720 ml a day.` */
@@ -134,15 +136,22 @@ export function nextText(
   draft: ScheduleDraft,
   units: DisplayUnits,
   offsetAt: OffsetAt,
+  today: number,
 ): string | undefined {
   if (clashWords(draft)) return undefined;
   if (draft.is_paused) return 'While paused, each bottle stays the same.';
   const rise = nextRise(draft, offsetAt);
   if (rise === undefined) return 'The amount goes up by itself on the days you choose.';
   if (rise === 'none') return 'Each bottle stays the same from here.';
-  const day = `${rise.is_in_a_week ? 'next ' : ''}${weekdayName(rise.day_number)}`;
+  const day = riseDayText(rise.day_number, today);
   const total = aboutVolumeText(rise.volume_ml, draft.feedings_per_day, units);
   return `Next: ${volumeText(rise.volume_ml, units)} in each bottle from ${day}, ${total} a day.`;
+}
+
+/** Such as `Thu`, which is `next Thu` on a Thursday. The screen may stay open until the day itself. */
+function riseDayText(day_number: number, today: number): string {
+  if (day_number === today) return 'today';
+  return `${day_number - today === 7 ? 'next ' : ''}${weekdayName(day_number)}`;
 }
 
 /** Such as `The first time, each bottle goes from 90 ml to 94 ml.` */

@@ -26,12 +26,14 @@ These are choices made while building it, not Josh's.
 - **Save names the first thing missing, in the order of the sentence:** the amount, the days, then "Choose how much each bottle goes up by."
 - **A first schedule is set by pressing each blank.** One sheet does not open the next.
 - **The other sheets use the small words drawn for option A,** which rule out the wrong reading: "How many you plan for, breast and bottle together.", "Each time it goes up. Not the total for the day." The sheet of the step also says what it makes: "The first time, each bottle goes from 90 ml to 94 ml."
-- **Every day reads "Every day each bottle goes up by".** A next rise a week away is "from next Fri", as "from Fri" on a Friday would be today.
-- **Paused reads "paused at 90 ml",** and in place of the next rise "While paused, each bottle stays the same." At its maximum it reads "at its maximum" and "Each bottle stays the same from here."
+- **Every day reads "Every day each bottle goes up by".** A next rise a week away is "from next Fri", as "from Fri" on a Friday would be today. On a screen left open until the day itself it is "from today".
+- **Paused reads "paused at 90 ml",** and in place of the next rise "While paused, each bottle stays the same." At its maximum it reads "at its maximum" and "Each bottle stays the same from here." With no maximum, at the 2,000 ml a bottle can be logged with, it reads "as high as it goes".
 - **The time between feedings is to five minutes,** after the word "about".
 - **In ounces a day's total is to the half ounce and says "about".** A bottle is stored to the millilitre, so eight of 3 oz come to 24.08 oz. One feeding, or a total below an ounce, is given as it is. Home's More still shows hundredths.
 - **After a save the button reads "Saved" for 0.7 seconds, and then home opens.** Save is where home has the buttons that log a diaper with one press, so a second quick press would have logged one.
-- **A second quick press on Done, or on a part of the sentence, changes nothing.** The first may open another sheet and the second may close the one that opened. Done never stands where Save is.
+- **A sheet, and the page it uncovers, take no press for half a second.** Otherwise the second of two quick presses lands on what has come under the finger: a day or "No, paused" in the sheet on a small phone, or Save below the button that closed it. This holds for every sheet as it opens, home's More too.
+- **Nothing can be changed from the press on Save until it fails or home opens,** as a change made then would not be in what was sent.
+- **An amount typed again after midnight is that day's amount,** the same number too. A sheet nobody typed in changes nothing.
 - **A save that fails or is refused is said above Save, and every change stays.** A schedule does not go through the outbox, as before. Leaving the screen or choosing another baby without saving drops the changes, as before.
 - **Each part is heard with the words around it,** such as "with 90 ml in each bottle", and the loose words are not read out. One after another the buttons say the sentence. The words are laid out one by one, because a button inside a `Text` does not stand on the line on an iPhone.
 - **A sheet moves up whole when the keyboard opens.** It stands at the bottom, where the keyboard would cover it. This holds for every sheet.

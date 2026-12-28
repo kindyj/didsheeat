@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
 import { Button } from './button';
+import { PressShield } from './press-shield';
 
 interface SheetProps {
   title: string;
@@ -73,6 +74,8 @@ export function Sheet({ title, is_open, close_label = 'Close', onClose, children
             {children}
           </View>
         </ScrollView>
+        {/* The press that opened the sheet may be the first of two. */}
+        <PressShield />
       </KeyboardAvoidingView>
     </Modal>
   );

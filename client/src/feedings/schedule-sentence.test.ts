@@ -8,6 +8,7 @@ import {
   BABY,
   feedingSchedule,
   memoryStorage,
+  offline,
   OPENED_AT_MS,
   openScreen,
   scheduleParts,
@@ -87,7 +88,7 @@ const SHAPES: [string, Partial<FeedingSchedule>, string[]][] = [
     { volume_ml: 2000 },
     [
       'until you stop it.',
-      'Right now it is at its maximum.',
+      'Right now it is as high as it goes.',
       'Each bottle stays the same from here.',
     ],
   ],
@@ -239,4 +240,86 @@ test('every part is a button of 44 points that is heard with the words around it
     const styles = typeof style === 'function' ? style({ pressed: false } as never) : style;
     assert.match(JSON.stringify(styles), /"minHeight":44/, heard);
   }
+});
+
+/** The unseen areas over the page that take a press in place of what is below them. */
+const shieldsOf = ({ areas }: Pick<Awaited<ReturnType<typeof open>>, 'areas'>) =>
+  areas().filter(({ testID }) => testID === 'press-shield');
+
+test('a second quick press is kept from what a sheet puts under the finger, or uncovers', async () => {
+  const opened = await open(DRAWN);
+  assert.equal(shieldsOf(opened).length, 0);
+  await opened.press('Right now it is going up');
+  const [shield] = shieldsOf(opened);
+  assert.ok(shield);
+  assert.ok(shield.onStartShouldSetResponder?.({} as never));
+  const { position, top, right, bottom, left } = shield.style;
+  assert.deepEqual([position, top, right, bottom, left], ['absolute', 0, 0, 0, 0]);
+  await opened.passTime(500);
+  assert.equal(shieldsOf(opened).length, 0);
+
+  await opened.press('Done');
+  assert.equal(shieldsOf(opened).length, 1);
+  await opened.passTime(500);
+  assert.equal(shieldsOf(opened).length, 0);
+
+  // Each opening and closing has its own.
+  await opened.press('On Mon and Thu');
+  assert.equal(shieldsOf(opened).length, 1);
+  await opened.passTime(500);
+  await opened.press('Done');
+  assert.equal(shieldsOf(opened).length, 1);
+});
+
+test('no part can be changed while a save is under way or has just been made', async () => {
+  const { press, isDisabled, catchUp, server } = await open(DRAWN);
+  const parts = [
+    'Testling has 8 feedings a day',
+    'with 90 ml in each bottle',
+    'On Mon and Thu',
+    'each bottle goes up by 4 ml',
+    'until a bottle has 120 ml',
+    'Right now it is going up',
+  ];
+  const areDisabled = () => parts.map(isDisabled);
+  assert.deepEqual(areDisabled(), Array(6).fill(false));
+
+  const releaseFailure = server.hold();
+  await press('Save schedule');
+  assert.deepEqual(areDisabled(), Array(6).fill(true));
+  server.failure = offline;
+  releaseFailure();
+  await catchUp();
+  assert.deepEqual(areDisabled(), Array(6).fill(false));
+
+  server.failure = undefined;
+  await press('Save schedule');
+  assert.ok(isDisabled('Saved'));
+  assert.deepEqual(areDisabled(), Array(6).fill(true));
+});
+
+test('the same amount typed again after midnight is that day’s amount', async () => {
+  const { passTime, change, press, server } = await open(DRAWN);
+  await passTime(3 * DAY_MS);
+  await change('bottle', '90');
+  await press('Save schedule');
+  const { volume_ml, set_at_ms } = server.kept.feeding_schedules[0] ?? {};
+  assert.deepEqual([volume_ml, set_at_ms], [90, OPENED_AT_MS + 3 * DAY_MS]);
+});
+
+test('a blank typed in and emptied again closes without a refusal', async () => {
+  const { openPart, type, labelOf, press, shown, words } = await open(undefined);
+  await openPart('bottle');
+  await type(labelOf('bottle'), '9');
+  await type(labelOf('bottle'), '');
+  await press('Done');
+  assert.ok(!words().includes('Enter the amount'));
+  assert.equal(shown('bottle'), 'how much?');
+});
+
+test('on a screen left open until the day it goes up, that day is today', async () => {
+  const { passTime, words } = await open({ ...DRAWN, step_weekdays: ['saturday'] });
+  assert.ok(words().includes('in each bottle from Sat,'));
+  await passTime(DAY_MS);
+  assert.ok(words().includes('in each bottle from today,'));
 });

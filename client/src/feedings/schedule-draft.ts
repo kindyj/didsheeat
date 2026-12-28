@@ -58,8 +58,6 @@ export function readDraft(draft: ScheduleDraft): Settled {
 export interface NextRise {
   day_number: number;
   volume_ml: number;
-  /** Whether the day is a week after the amount was set, and so has the same weekday. */
-  is_in_a_week: boolean;
 }
 
 /** The first rise after the day the amount was set, or `none` when it has nowhere to go. */
@@ -73,8 +71,7 @@ export function nextRise(draft: ScheduleDraft, offsetAt: OffsetAt): NextRise | '
   for (let days_ahead = 1; days_ahead <= 7; days_ahead += 1) {
     const risen_ml = feedingAmountOn(schedule, set_on + days_ahead);
     if (risen_ml > volume_ml) {
-      const is_in_a_week = days_ahead === 7;
-      return { day_number: set_on + days_ahead, volume_ml: risen_ml, is_in_a_week };
+      return { day_number: set_on + days_ahead, volume_ml: risen_ml };
     }
   }
   return 'none';

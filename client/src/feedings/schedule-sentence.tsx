@@ -5,6 +5,8 @@ import type { PressedPart, SchedulePart, Sentence } from './sentence-words';
 
 interface ScheduleSentenceProps {
   sentence: Sentence;
+  /** Whether its parts cannot be changed now. */
+  is_disabled: boolean;
   onPress: (part: SchedulePart) => void;
 }
 
@@ -13,13 +15,20 @@ interface ScheduleSentenceProps {
  * button inside a `Text` does not stand on the line on an iPhone. A screen reader is spared the
  * single words: it hears each button with the words around it, which together say the sentence.
  */
-export function ScheduleSentence({ sentence, onPress }: ScheduleSentenceProps) {
+export function ScheduleSentence({ sentence, is_disabled, onPress }: ScheduleSentenceProps) {
   return (
     <View style={styles.sentence}>
       {sentence.flatMap((piece, place) =>
         typeof piece === 'string'
           ? piece.split(/\s+/).map((word, index) => <Word key={`${place} ${index}`} word={word} />)
-          : [<PartButton key={piece.part} pressed={piece} onPress={() => onPress(piece.part)} />],
+          : [
+              <PartButton
+                key={piece.part}
+                pressed={piece}
+                is_disabled={is_disabled}
+                onPress={() => onPress(piece.part)}
+              />,
+            ],
       )}
     </View>
   );
@@ -34,7 +43,13 @@ function Word({ word }: { word: string }) {
   );
 }
 
-function PartButton({ pressed, onPress }: { pressed: PressedPart; onPress: () => void }) {
+interface PartButtonProps {
+  pressed: PressedPart;
+  is_disabled: boolean;
+  onPress: () => void;
+}
+
+function PartButton({ pressed, is_disabled, onPress }: PartButtonProps) {
   const theme = useTheme();
   const { words, heard, is_missing = false, mark } = pressed;
   const colors = is_missing
@@ -45,12 +60,13 @@ function PartButton({ pressed, onPress }: { pressed: PressedPart; onPress: () =>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={heard}
+        disabled={is_disabled}
         onPress={onPress}
         style={({ pressed: is_pressed }) => [
           styles.button,
           is_missing && styles.missing,
           colors,
-          is_pressed && styles.dimmed,
+          (is_disabled || is_pressed) && styles.dimmed,
         ]}
       >
         <Text style={[styles.words, styles.pressed, { color: theme.link }]}>{words}</Text>
