@@ -10,7 +10,7 @@ import { openScreen, ouncesStorage, smallServer } from '../testing/index.ts';
 import { LogWeighInScreen } from '../weigh-ins/index.ts';
 
 for (const [screen_name, screen, labels] of [
-  ['a baby', BabyScreen, ['Name', 'Date of birth (optional)']],
+  ['a baby', BabyScreen, ['Name', 'Date of birth (optional)', 'Due date (optional)']],
   ['a bottle', LogBottleScreen, ['Note (optional)', 'Amount in oz', 'Time']],
   ['a weigh-in', LogWeighInScreen, ['Note (optional)', 'Pounds', 'Ounces']],
 ] as const) {

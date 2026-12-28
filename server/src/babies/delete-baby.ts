@@ -32,6 +32,7 @@ export function deleteBaby(
          change_number = ${NEXT_CHANGE_NUMBER},
          name = NULL,
          date_of_birth = NULL,
+         due_date = NULL,
          sex = NULL,
          created_at_ms = NULL
        WHERE household_id = ? AND id = ? AND is_deleted = 0 AND updated_at_ms <= ?`,

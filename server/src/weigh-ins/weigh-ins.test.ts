@@ -53,6 +53,7 @@ test('a weigh-in is kept as sent, with who logged it', async (t) => {
     caregiver_id: ada.id,
     is_deleted: false,
     weight_percentile: WEIGHT_PERCENTILE,
+    is_age_corrected: false,
   };
   assert.deepEqual(await response.json(), sent);
   assert.deepEqual(await listWeighIns(bob, baby_id), [sent]);
@@ -97,6 +98,7 @@ test('a newer edit replaces all of a weigh-in but who logged it', async (t) => {
       caregiver_id: ada.id,
       is_deleted: false,
       weight_percentile: 98.4,
+      is_age_corrected: false,
     },
   ]);
 });
@@ -168,6 +170,7 @@ test('a weigh-in outlives the account that logged it, with nobody named', async 
       caregiver_id: null,
       is_deleted: false,
       weight_percentile: WEIGHT_PERCENTILE,
+      is_age_corrected: false,
     },
   ]);
 });

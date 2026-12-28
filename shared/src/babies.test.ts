@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { babyOrMarkerSchema, babyWriteSchema } from './index.ts';
 
 const BABY = {
+  due_date: null,
   name: 'Test Baby',
   date_of_birth: null,
   sex: null,
@@ -26,6 +27,14 @@ test('a baby needs a name of printable characters, and a date of birth that exis
 
 test('a date of birth left out is refused, because the write would erase the old one', () => {
   assert.equal(babyWriteSchema.safeParse({ ...BABY, date_of_birth: undefined }).success, false);
+});
+
+test('a due date may be unknown, is a day that exists, and is refused when left out', () => {
+  const due = { ...BABY, due_date: '2026-03-14' };
+  assert.deepEqual(babyWriteSchema.parse(due), due);
+  for (const due_date of ['2026-02-30', '', undefined]) {
+    assert.equal(babyWriteSchema.safeParse({ ...BABY, due_date }).success, false);
+  }
 });
 
 test('a baby’s sex is female, male or not said, and is refused when left out', () => {

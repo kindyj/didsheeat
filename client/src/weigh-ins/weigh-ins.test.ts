@@ -131,6 +131,15 @@ test('a weigh-in says its percentile, in the list and in the day, when it has on
   assert.ok(!text().includes('percentile'));
 });
 
+test('a percentile by corrected age says so, and is the only one shown', async () => {
+  for (const screen of [LogWeighInScreen, DayScreen]) {
+    const corrected = weighIn({ weight_percentile: 45.4, is_age_corrected: true });
+    const { text } = await open(screen, smallServer({ weigh_ins: [corrected] }), memoryStorage());
+    assert.ok(text().includes('3.5 kg. 45th percentile for weight at corrected age (WHO)'));
+    assert.ok(!text().includes('at this age'));
+  }
+});
+
 test('a weigh-in is changed and deleted from the day', async () => {
   const server = smallServer({ weigh_ins: [weighIn({ weight_grams: 3416, note: 'Clinic' })] });
   const { text, press, type } = await open(DayScreen, server);

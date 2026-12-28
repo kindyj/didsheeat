@@ -20,6 +20,7 @@ export const TEST_NOW_MS = new Date(TEST_NOW).getTime();
 export const TEST_BABY: BabyWrite = {
   name: 'Test Baby',
   date_of_birth: '2026-01-01',
+  due_date: '2026-01-01',
   sex: 'female',
   updated_at_ms: TEST_NOW_MS,
 };

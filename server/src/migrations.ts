@@ -314,6 +314,11 @@ const BABY_SEX = `
   ALTER TABLE babies ADD COLUMN sex TEXT CHECK (sex IS NULL OR is_deleted = 0);
 `;
 
+/** A baby added before has none, and neither has a marker. */
+const BABY_DUE_DATE = `
+  ALTER TABLE babies ADD COLUMN due_date TEXT CHECK (due_date IS NULL OR is_deleted = 0);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -326,6 +331,7 @@ export const MIGRATIONS = [
   FEEDINGS_PER_DAY,
   CLOTHED_WEIGH_INS,
   BABY_SEX,
+  BABY_DUE_DATE,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

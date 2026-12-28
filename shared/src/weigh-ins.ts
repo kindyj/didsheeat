@@ -23,10 +23,12 @@ export const weighInSchema = z.intersection(
     /**
      * The share of babies of the same sex and age that weigh less, by the World Health Organization's
      * Child Growth Standards. It is worked out for each reply, so it follows a change of the baby's
-     * date of birth or sex, which is no change of the weigh-in. Null without either, or at an age
-     * the standards do not cover.
+     * dates or sex, which is no change of the weigh-in. Null without a date of birth or a sex, or at
+     * an age it is not compared at.
      */
     weight_percentile: z.number().min(0).max(100).nullable(),
+    /** Whether the percentile goes by corrected age: the age since the due date. */
+    is_age_corrected: z.boolean(),
   }),
 );
 

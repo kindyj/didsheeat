@@ -15,6 +15,7 @@ export const BABY: Baby = {
   id: '11111111-1111-4111-8111-111111111111',
   name: 'Testling',
   date_of_birth: null,
+  due_date: null,
   sex: null,
   updated_at_ms: OPENED_AT_MS,
   is_deleted: false,
@@ -126,6 +127,7 @@ export function weighIn(changed: Partial<WeighIn>): WeighIn {
     weight_grams: 3500,
     is_clothed: null,
     weight_percentile: null,
+    is_age_corrected: false,
     ...changed,
   };
 }

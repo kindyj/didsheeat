@@ -4,13 +4,14 @@ import { weightText, type DisplayUnits } from '@/units';
 
 /** The weight, whether the baby was clothed if anybody said, and its percentile if it has one. */
 export function describeWeighIn(
-  { weight_grams, is_clothed, weight_percentile }: WeighIn,
+  { weight_grams, is_clothed, weight_percentile, is_age_corrected }: WeighIn,
   units: DisplayUnits,
 ): string {
   const weight = weightText(weight_grams, units);
   const clothes = is_clothed === null ? '' : is_clothed ? ', clothed' : ', unclothed';
   if (weight_percentile === null) return `${weight}${clothes}`;
-  return `${weight}${clothes}. ${percentileName(weight_percentile)} percentile for weight at this age (WHO)`;
+  const age = is_age_corrected ? 'corrected age' : 'this age';
+  return `${weight}${clothes}. ${percentileName(weight_percentile)} percentile for weight at ${age} (WHO)`;
 }
 
 function percentileName(percentile: number): string {

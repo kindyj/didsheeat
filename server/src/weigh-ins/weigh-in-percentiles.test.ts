@@ -13,6 +13,8 @@ import { addCaregiver } from '../testing/caregivers.ts';
 import { addBaby, TEST_BABY, TEST_NOW_MS, weighIn } from '../testing/entries.ts';
 import { startTestServer } from '../testing/test-server.ts';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 async function serverWithWeighIn(t: TestContext, changed: Partial<BabyWrite> = {}) {
   const server = await startTestServer();
   t.after(server.stop);
@@ -74,4 +76,16 @@ test('a percentile follows a change of the baby', async (t) => {
   assert.equal(await listed(), 50);
   await changeBaby({ sex: 'male' }, TEST_NOW_MS + 3);
   assert.ok(Number(await listed()) < 45);
+});
+
+test('a baby born early is compared by its corrected age, and not before its due date', async (t) => {
+  const early = { date_of_birth: '2025-11-20', due_date: '2026-01-01' };
+  const { ada, changeBaby, weighAt, listed } = await serverWithWeighIn(t, early);
+  assert.equal(await weighAt(TEST_NOW_MS, -300, TEST_NOW_MS), 50);
+  const changes = await ada.api('GET', '/weigh-ins/changes?since=0');
+  const [weigh_in] = weighInChangesSchema.parse(await changes.json()).weigh_ins;
+  assert.ok(weigh_in && !weigh_in.is_deleted && weigh_in.is_age_corrected);
+  assert.equal(await weighAt(TEST_NOW_MS - DAY_MS, -300, TEST_NOW_MS + 1), null);
+  await changeBaby({ ...early, due_date: null }, TEST_NOW_MS + 2);
+  assert.ok(Number(await listed()) < 5, 'by the age since birth');
 });

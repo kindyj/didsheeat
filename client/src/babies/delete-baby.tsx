@@ -45,7 +45,7 @@ function ConfirmDeletion({
   return (
     <>
       <Paragraph>
-        {`Delete ${name} for everybody in the household? The name, the date of birth, the sex and every feeding, diaper and weigh-in recorded for ${name} are erased, and a breast timer still running is removed. Pumpings stay. This cannot be undone.`}
+        {`Delete ${name} for everybody in the household? The name, the date of birth, the due date, the sex and every feeding, diaper and weigh-in recorded for ${name} are erased, and a breast timer still running is removed. Pumpings stay. This cannot be undone.`}
       </Paragraph>
       <TextField
         label={`Type ${name} to confirm`}

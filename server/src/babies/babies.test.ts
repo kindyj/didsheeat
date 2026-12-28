@@ -47,6 +47,7 @@ test('the newer of two changes to a baby is kept, whichever arrives last', async
   const renamed = {
     name: 'Renamed Baby',
     date_of_birth: null,
+    due_date: '2026-02-20',
     sex: 'male',
     updated_at_ms: TEST_NOW_MS + 2,
   };
