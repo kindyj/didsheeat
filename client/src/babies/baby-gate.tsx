@@ -2,17 +2,19 @@ import type { Baby } from '@didsheeat/shared';
 import type { ReactNode } from 'react';
 
 import { useChoice, useServices } from '@/services';
-import { ChoiceRow, Column, LoadProblem, Page, Paragraph, TextLink } from '@/ui';
+import { ChoiceRow, ChoiceTabs, Column, LoadProblem, Page, Paragraph, TextLink } from '@/ui';
 import { BabyForm } from './baby-form';
 import { useBabies } from './use-babies';
 
 interface BabyGateProps {
   /** Given the baby being looked at, and the way to another when the household has several. */
   children: (baby: Baby, switcher: ReactNode) => ReactNode;
+  /** Makes the way to another baby a low row of names, for a screen with little room. */
+  has_low_switcher?: boolean;
 }
 
 /** Shows a screen about one baby, once the household has one. */
-export function BabyGate({ children }: BabyGateProps) {
+export function BabyGate({ children, has_low_switcher = false }: BabyGateProps) {
   const { chosen_baby_id } = useServices();
   const { loaded: babies, problem, reload } = useBabies();
   const chosen_id = useChoice(chosen_baby_id);
@@ -45,8 +47,9 @@ export function BabyGate({ children }: BabyGateProps) {
     );
   }
 
+  const Choices = has_low_switcher ? ChoiceTabs : ChoiceRow;
   const switcher = babies.length > 1 && (
-    <ChoiceRow
+    <Choices
       label="Baby"
       choices={babies.map(({ id, name }) => ({ value: id, label: name }))}
       value={baby.id}

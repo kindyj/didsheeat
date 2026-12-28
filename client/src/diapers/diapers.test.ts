@@ -24,9 +24,9 @@ const open = async (screen: typeof HomeScreen, server = smallServer()) => ({
 });
 
 for (const [label, is_wet, is_dirty, words] of [
-  ['Wet', true, false, 'Wet, just now'],
-  ['Dirty', false, true, 'Dirty, just now'],
-  ['Both', true, true, 'Wet and dirty, just now'],
+  ['Wet', true, false, /Last wet just now .*Last dirty None in the last 7 days/],
+  ['Dirty', false, true, /Last wet None in the last 7 days Last dirty just now/],
+  ['Both', true, true, /Last wet just now .*Last dirty just now/],
 ] as const) {
   test(`pressing ${label} on home logs a diaper at once`, async () => {
     const { text, press, server } = await open(HomeScreen);
@@ -44,7 +44,7 @@ for (const [label, is_wet, is_dirty, words] of [
       note: null,
       updated_at_ms: OPENED_AT_MS,
     });
-    assert.ok(text().includes(words));
+    assert.match(text(), words);
   });
 }
 
@@ -60,7 +60,7 @@ test('a diaper that could not be saved is sent again as it was pressed', async (
   const [first, second] = server.writes();
   assert.deepEqual(second, first);
   assert.equal(server.kept.diapers.length, 1);
-  assert.ok(text().includes('Dirty, 5 min ago'));
+  assert.ok(text().includes('Last dirty 5 min ago'));
 });
 
 test('a diaper that could not be saved can be given up', async () => {

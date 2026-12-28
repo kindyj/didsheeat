@@ -76,8 +76,9 @@ for (const [index, label] of DAY_LABELS.entries()) {
     await press(label);
     await press('Save schedule');
     assert.deepEqual(server.kept.feeding_schedules[0]?.step_weekdays, [WEEKDAYS[index]]);
-    const { text } = await open(HomeScreen, server);
-    assert.match(text(), new RegExp(`Goes up 4 ml on ${label}\\b`));
+    const home = await open(HomeScreen, server);
+    await home.press('More');
+    assert.match(home.text(), new RegExp(`Goes up 4 ml on ${label}\\b`));
   });
 }
 
@@ -182,7 +183,8 @@ test('the schedule is of the instant it was opened, sent under the baby’s id',
 });
 
 test('home leads to the feeding schedule by name', async () => {
-  const { links } = await open(HomeScreen);
+  const { links, press } = await open(HomeScreen);
+  await press('More');
   const link = links().find(({ href }) => href === '/feeding-schedule');
   assert.equal(link?.label, 'Feeding schedule');
 });
@@ -238,6 +240,7 @@ test('the offset sent is the one when the amount was set, though the clocks chan
 
 test('home says when the feeding amount is at its maximum', async () => {
   const schedules = [feedingSchedule({ maximum_volume_ml: 100 })];
-  const { text } = await open(HomeScreen, smallServer({ feeding_schedules: schedules }));
+  const { text, press } = await open(HomeScreen, smallServer({ feeding_schedules: schedules }));
+  await press('More');
   assert.ok(text().includes('At its maximum'));
 });

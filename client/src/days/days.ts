@@ -45,7 +45,12 @@ export function dayName(day_number: number, today: number): string {
   if (day_number === today) return 'Today';
   if (day_number === today - 1) return 'Yesterday';
   const date = new Date(day_number * DAY_MS);
-  return `${WEEKDAYS[date.getUTCDay()]}, ${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
+  return `${weekdayName(day_number)}, ${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
+}
+
+/** Such as `Fri`. */
+export function weekdayName(day_number: number): string {
+  return WEEKDAYS[new Date(day_number * DAY_MS).getUTCDay()] ?? '';
 }
 
 /** The time of day, such as `3:05 am`. */

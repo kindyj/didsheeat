@@ -2,7 +2,7 @@ import type { Feeding } from '@didsheeat/shared';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { clockText } from '@/days';
-import { agoText } from '@/entries';
+import { elapsedText } from '@/entries';
 import { useChoice, useServices } from '@/services';
 import { useTheme } from '@/theme';
 import { describeFeeding } from './feeding-words';
@@ -21,22 +21,31 @@ export function LastFeeding({ baby_name, feeding, now_ms }: LastFeedingProps) {
   const color = { color: theme.text };
 
   if (!feeding) {
-    return <Text style={[styles.detail, color]}>No feeding in the last 7 days.</Text>;
+    return <Text style={[styles.none, color]}>No feeding in the last 7 days.</Text>;
   }
+  const { occurred_at_ms } = feeding;
+  const since_ms = now_ms - occurred_at_ms;
+  const is_just_now = since_ms < 60_000;
+  const at = `at ${clockText(occurred_at_ms, device.utcOffsetMinsAt)}`;
   return (
-    <View>
-      <Text style={[styles.detail, { color: theme.quiet }]}>
-        {`${baby_name} last ate at ${clockText(feeding.occurred_at_ms, device.utcOffsetMinsAt)}`}
+    <View style={styles.last}>
+      <Text numberOfLines={1} style={[styles.who, { color: theme.quiet }]}>
+        {`${baby_name} last ate`}
       </Text>
       <Text accessibilityRole="header" aria-level={1} style={[styles.answer, color]}>
-        {agoText(feeding.occurred_at_ms, now_ms)}
+        {is_just_now ? 'just now' : elapsedText(since_ms)}
       </Text>
-      <Text style={[styles.detail, color]}>{describeFeeding(feeding, units)}</Text>
+      <Text style={[styles.what, color]}>
+        {`${is_just_now ? '' : 'ago, '}${at}: ${describeFeeding(feeding, units)}`}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  answer: { fontSize: 52, lineHeight: 58, fontWeight: '700', letterSpacing: -1, marginVertical: 4 },
-  detail: { fontSize: 20, lineHeight: 28 },
+  last: { marginTop: 10 },
+  none: { fontSize: 20, lineHeight: 28, marginTop: 10 },
+  who: { fontSize: 18, lineHeight: 24 },
+  answer: { fontSize: 56, lineHeight: 60, fontWeight: '700', letterSpacing: -2 },
+  what: { fontSize: 17, lineHeight: 23 },
 });

@@ -3,7 +3,7 @@
  * Node, except that `open-screen.tsx` can reach the controls on the page and the app's state.
  */
 import { useEffect } from 'react';
-import type { AppStateStatus, PressableProps, TextInputProps } from 'react-native';
+import type { AppStateStatus, ModalProps, PressableProps, TextInputProps } from 'react-native';
 import { Pressable as WebPressable, TextInput as WebTextInput } from 'react-native-web';
 
 export * from 'react-native-web';
@@ -35,6 +35,11 @@ export function TextInput(props: TextInputProps) {
 /** Draws nothing: react-native-web fetches a picture through the browser's `Image`. */
 export function Image() {
   return null;
+}
+
+/** Shows what it holds where it stands: react-native-web puts it at the end of the browser's page. */
+export function Modal({ visible = true, children }: ModalProps) {
+  return visible ? children : null;
 }
 
 export const AppState = {

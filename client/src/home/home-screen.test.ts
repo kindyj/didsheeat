@@ -58,7 +58,7 @@ test('home says how long ago the last feeding was and which side, and what today
   assert.ok(text().includes('2 h 10 min ago'));
   assert.ok(text().includes('Left side, 12 min'));
   // The bottle was before midnight.
-  assert.ok(text().includes('1 feeding today'));
+  assert.ok(text().includes('Today 1 feeding'));
 
   server.failure = offline;
   await passTime(MINUTE_MS);
@@ -225,6 +225,7 @@ test('a timer left running for more than a day can only be given its end', async
   assert.ok(text().includes('When did it end?'));
 
   // It starts out at the start, which cannot be the end.
+  await press('When did it end?');
   await press('Save the end');
   assert.ok(text().includes('after it started'));
   assert.deepEqual(server.writes(), []);
@@ -241,7 +242,8 @@ test('a forgotten timer can be given an earlier end, and the server’s words ar
   const { text, type, press, server } = await openHome(
     smallServer({ breast_timers: [breastTimer({ started_at_ms })] }),
   );
-  await press('It ended earlier');
+  // The time so far leads to it.
+  await press('2:00:00');
   await type('Time it ended', '4:00 am');
   await press('Save the end');
   assert.ok(text().includes('has not come yet'));
@@ -350,13 +352,13 @@ test('a schedule that cannot be read leaves out the feeding amount and nothing e
   assert.ok(text().includes('118 ml of formula'));
   assert.ok(text().includes('Feeding on the left side'));
   assert.ok(text().includes('Stop pumping'));
-  assert.ok(!text().includes('Feeding amount'));
+  assert.ok(!text().includes('Next feeding'));
   assert.ok(!text().includes('Try again'));
 
   server.failing_path = undefined;
   await passTime(30_000);
   await catchUp();
-  assert.ok(text().includes('Feeding amount'));
+  assert.ok(text().includes('Next feeding'));
 });
 
 test('a later read of the schedule that fails takes the feeding amount away until one works', async () => {
@@ -366,19 +368,19 @@ test('a later read of the schedule that fails takes the feeding amount away unti
   );
   const { text, passTime, catchUp } = await openHome(server);
   await catchUp();
-  assert.ok(text().includes('Feeding amount'));
+  assert.ok(text().includes('Next feeding'));
 
   server.failing_path = '/api/feeding-schedules';
   await passTime(30_000);
   await catchUp();
-  assert.ok(!text().includes('Feeding amount'));
+  assert.ok(!text().includes('Next feeding'));
   assert.ok(text().includes('118 ml of formula'));
   assert.ok(!text().includes('Try again'));
 
   server.failing_path = undefined;
   await passTime(30_000);
   await catchUp();
-  assert.ok(text().includes('Feeding amount'));
+  assert.ok(text().includes('Next feeding'));
 });
 
 test('feedings that cannot be read are said, with a way to try again', async () => {

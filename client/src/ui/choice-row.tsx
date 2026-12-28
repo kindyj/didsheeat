@@ -1,7 +1,7 @@
 import { ChoiceField } from './choice-field';
 import { ChoicePill } from './choice-pill';
 
-interface ChoiceRowProps<Value extends string> {
+export interface ChoiceRowProps<Value extends string> {
   label: string;
   choices: readonly { value: Value; label: string }[];
   /** The one chosen, if any is yet. */

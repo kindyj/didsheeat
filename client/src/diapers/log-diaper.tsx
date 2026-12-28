@@ -1,4 +1,5 @@
 import type { DiaperWrite } from '@didsheeat/shared';
+import type { ReactNode } from 'react';
 
 import { OnePress } from '@/entries';
 import { useServices } from '@/services';
@@ -9,10 +10,12 @@ interface LogDiaperProps {
   baby_id: string;
   /** Reads the household again. */
   onChanged: () => Promise<void>;
+  /** The button at the end of the row. */
+  beside: ReactNode;
 }
 
 /** A button for each kind of diaper, which logs one as of now. The day is where it is corrected. */
-export function LogDiaper({ baby_id, onChanged }: LogDiaperProps) {
+export function LogDiaper({ baby_id, onChanged, beside }: LogDiaperProps) {
   const { api, device } = useServices();
 
   function changedNow(contents: Pick<DiaperWrite, 'is_wet' | 'is_dirty'>): DiaperWrite {
@@ -31,6 +34,7 @@ export function LogDiaper({ baby_id, onChanged }: LogDiaperProps) {
     <OnePress<DiaperWrite>
       title="Log a diaper"
       again_label="Send the diaper again"
+      beside={beside}
       save={async (id, diaper) => {
         await api.saveDiaper(id, diaper);
         await onChanged();
@@ -42,6 +46,7 @@ export function LogDiaper({ baby_id, onChanged }: LogDiaperProps) {
             key={value}
             label={label}
             tone="plain"
+            size="medium"
             is_disabled={is_sending}
             onPress={() => press(changedNow(contents))}
           />

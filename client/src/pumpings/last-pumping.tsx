@@ -1,7 +1,7 @@
 import type { Pumping } from '@didsheeat/shared';
+import { StyleSheet, View } from 'react-native';
 
-import { clockText } from '@/days';
-import { agoText, LastEntry } from '@/entries';
+import { agoText, SummaryLine } from '@/entries';
 import { useChoice, useServices } from '@/services';
 import { Button } from '@/ui';
 import { sumText } from '@/units';
@@ -16,22 +16,24 @@ interface LastPumpingProps {
 }
 
 export function LastPumping({ pumping, todays, now_ms, onMeasure }: LastPumpingProps) {
-  const { device, display_units } = useServices();
-  const units = useChoice(display_units);
-  const { occurred_at_ms } = pumping;
+  const units = useChoice(useServices().display_units);
   const volumes_ml = measuredVolumes(pumping);
   const is_measured = volumes_ml.length > 0;
   const amount = is_measured ? sumText(volumes_ml, units) : 'Not measured';
   return (
     <>
-      <LastEntry
-        label={`Last pumping at ${clockText(occurred_at_ms, device.utcOffsetMinsAt)}`}
-        words={`${amount}, ${agoText(occurred_at_ms, now_ms)}`}
-        today={`${dayPumpingsText(todays, units)} today`}
+      <SummaryLine
+        label="Pumping"
+        words={`${amount}, ${agoText(pumping.occurred_at_ms, now_ms)}`}
       />
+      <SummaryLine words={`${dayPumpingsText(todays, units)} today`} />
       {!is_measured && (
-        <Button label="Add the amounts" tone="plain" onPress={() => onMeasure(pumping)} />
+        <View style={styles.measure}>
+          <Button label="Add the amounts" tone="plain" onPress={() => onMeasure(pumping)} />
+        </View>
       )}
     </>
   );
 }
+
+const styles = StyleSheet.create({ measure: { marginTop: 6 } });

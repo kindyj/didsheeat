@@ -11,6 +11,6 @@ export function ButtonRow({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
-  place: { flexGrow: 1, flexBasis: 0, minWidth: 84 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  place: { flexGrow: 1, flexBasis: 0, minWidth: 64 },
 });

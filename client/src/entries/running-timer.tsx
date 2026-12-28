@@ -1,11 +1,12 @@
 import { LONGEST_DURATION_SECS } from '@didsheeat/shared';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { clockText, readPastWhen, whenAt, WhenField } from '@/days';
+import { clockText } from '@/days';
 import { useServices } from '@/services';
 import { useTheme } from '@/theme';
-import { Button, ButtonRow, Problem, ShownError, useNow, useSend } from '@/ui';
+import { Button, ButtonRow, Problem, useNow, useSend } from '@/ui';
+import { EarlierEnd } from './earlier-end';
 import { stopwatchText } from './entry-words';
 
 interface RunningTimerProps {
@@ -16,8 +17,13 @@ interface RunningTimerProps {
   stop_label: string;
   /** Stops it on the server and shows what came of it. */
   stop: (stopped_at_ms: number) => Promise<void>;
-  /** A change to what is under way, which therefore goes on. */
+  /**
+   * A change to what is under way, which therefore goes on. With one, the buttons are big and have
+   * a row of their own. Without one, the stop is beside the time.
+   */
   change?: { label: string; send: () => Promise<void> };
+  /** A button at the end of that row that has nothing to do with the timer. */
+  beside?: ReactNode;
 }
 
 /** A stop the server does not have yet, for as long as nothing else happens to the timer. */
@@ -27,8 +33,9 @@ interface UnsentStop {
   timer_updated_at_ms: number;
 }
 
-/** Something under way: how long so far, and its end, an earlier end or a change to it. */
-export function RunningTimer({ timer, words, tone, stop_label, stop, change }: RunningTimerProps) {
+/** Something under way: how long so far, and its end or a change to it. Its time leads to an earlier end. */
+export function RunningTimer(props: RunningTimerProps) {
+  const { timer, words, tone, stop_label, stop, change, beside } = props;
   const { device } = useServices();
   const theme = useTheme();
   const now_ms = useNow(1000);
@@ -40,6 +47,7 @@ export function RunningTimer({ timer, words, tone, stop_label, stop, change }: R
   // Another caregiver's change shows that it went on, as this one's does.
   const unsent_stop_ms =
     unsent_stop?.timer_updated_at_ms === updated_at_ms ? unsent_stop.stopped_at_ms : undefined;
+  const has_unsent_stop = unsent_stop_ms !== undefined && !is_sending;
   const shown_ms = unsent_stop_ms ?? now_ms;
   const is_too_long = shown_ms - started_at_ms > LONGEST_DURATION_SECS * 1000;
 
@@ -59,84 +67,82 @@ export function RunningTimer({ timer, words, tone, stop_label, stop, change }: R
   function keepRunning() {
     forgetProblem();
     setUnsentStop(undefined);
-    setIsEndingEarlier(false);
   }
 
-  const started_at = clockText(started_at_ms, device.utcOffsetMinsAt);
+  const title = `${words}, since ${clockText(started_at_ms, device.utcOffsetMinsAt)}`;
+  const time_words = is_too_long ? 'When did it end?' : stopwatchText(started_at_ms, shown_ms);
+  const stop_button = !is_too_long && (
+    <Button
+      label={has_unsent_stop ? 'Send the stop again' : stop_label}
+      tone={tone}
+      size={change ? 'big' : 'normal'}
+      is_disabled={is_sending}
+      onPress={() => void sendStop()}
+    />
+  );
   return (
-    <View style={[styles.timer, { backgroundColor: theme.raised, borderColor: theme[tone] }]}>
-      <Text style={[styles.words, { color: theme.text }]}>{`${words}, since ${started_at}`}</Text>
-      {!is_too_long && (
-        <Text style={[styles.stopwatch, { color: theme.text }]}>
-          {stopwatchText(started_at_ms, shown_ms)}
-        </Text>
-      )}
-      {is_too_long || is_ending_earlier ? (
-        <EarlierEnd started_at_ms={started_at_ms} stop={stop} />
-      ) : (
-        <>
-          <Problem words={problem} />
-          <Button
-            label={unsent_stop_ms !== undefined && !is_sending ? 'Send the stop again' : stop_label}
-            tone={tone}
-            is_big
-            is_disabled={is_sending}
-            onPress={() => void sendStop()}
-          />
-          <ButtonRow>
-            {change && (
-              <Button
-                label={change.label}
-                tone="plain"
-                is_disabled={is_sending}
-                onPress={() => void sendChange(change.send)}
-              />
-            )}
+    <View style={styles.timer}>
+      {/* Always there, so that the words are heard as they arrive, and in the way only then. */}
+      <View style={!problem && styles.noRoom}>
+        <Problem words={problem} />
+      </View>
+      {has_unsent_stop && <Button label="Keep it running" tone="plain" onPress={keepRunning} />}
+      <View style={styles.row}>
+        <Pressable
+          accessibilityRole="button"
+          aria-label={
+            is_too_long ? `${title}. ${time_words}` : `${title}, ${time_words}. It ended earlier`
+          }
+          disabled={is_sending}
+          onPress={() => setIsEndingEarlier(true)}
+          style={styles.time}
+        >
+          <Text style={[styles.title, { color: theme.quiet }]}>{title}</Text>
+          <Text
+            style={
+              is_too_long
+                ? [styles.question, { color: theme.link }]
+                : [styles.stopwatch, { color: theme.text }]
+            }
+          >
+            {time_words}
+          </Text>
+        </Pressable>
+        {!change && stop_button && <View style={styles.stop}>{stop_button}</View>}
+      </View>
+      {change && (
+        <ButtonRow>
+          {stop_button}
+          {!is_too_long && (
             <Button
-              label="It ended earlier"
+              label={change.label}
               tone="plain"
+              size="big"
               is_disabled={is_sending}
-              onPress={() => setIsEndingEarlier(true)}
+              onPress={() => void sendChange(change.send)}
             />
-          </ButtonRow>
-        </>
+          )}
+          {beside}
+        </ButtonRow>
       )}
-      {!is_too_long && !is_sending && (is_ending_earlier || unsent_stop_ms !== undefined) && (
-        <Button label="Keep it running" tone="plain" onPress={keepRunning} />
-      )}
+      <EarlierEnd
+        is_open={is_ending_earlier}
+        title={title}
+        started_at_ms={started_at_ms}
+        stop={stop}
+        onClose={() => setIsEndingEarlier(false)}
+      />
     </View>
   );
 }
 
-/** For a timer nobody stopped. It starts out at the start, so that an end has to be chosen. */
-function EarlierEnd({
-  started_at_ms,
-  stop,
-}: Pick<RunningTimerProps, 'stop'> & { started_at_ms: number }) {
-  const { device } = useServices();
-  const theme = useTheme();
-  const { is_sending, problem, send } = useSend();
-  const [when, setWhen] = useState(() => whenAt(started_at_ms, device.utcOffsetMinsAt));
-
-  const save = () =>
-    send(async () => {
-      const stopped_at_ms = readPastWhen(when, device);
-      if (stopped_at_ms <= started_at_ms) throw new ShownError('Choose a time after it started.');
-      await stop(stopped_at_ms);
-    });
-
-  return (
-    <>
-      <Text style={[styles.words, { color: theme.text }]}>When did it end?</Text>
-      <WhenField label="Time it ended" when={when} onChange={setWhen} />
-      <Problem words={problem} />
-      <Button label="Save the end" is_disabled={is_sending} onPress={() => void save()} />
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
-  timer: { gap: 10, borderWidth: 2, borderRadius: 24, padding: 16 },
-  words: { fontSize: 18, lineHeight: 25 },
-  stopwatch: { fontSize: 56, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  timer: { gap: 4 },
+  noRoom: { position: 'absolute' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  time: { flex: 1, minHeight: 50, justifyContent: 'center' },
+  title: { fontSize: 15, lineHeight: 20 },
+  stopwatch: { fontSize: 26, lineHeight: 30, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  question: { fontSize: 20, lineHeight: 30, fontWeight: '600' },
+  stop: { width: 152 },
 });
