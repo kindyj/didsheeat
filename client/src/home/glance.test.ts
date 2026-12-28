@@ -187,3 +187,9 @@ test('a pumping timer that could not be started is sent again from the bar', asy
   assert.deepEqual(server.writes()[1], server.writes()[0]);
   assert.ok(text().includes('Pumping, since 3:10 am') && text().includes('2:00'));
 });
+
+test('the bottle button opens the form', async () => {
+  const { press, visited } = await openHome();
+  await press('Bottle');
+  assert.deepEqual(visited, ['push /log-bottle']);
+});

@@ -13,6 +13,10 @@ export const babyWriteSchema = z.object({
   name: textSchema(100),
   /** A calendar day, such as `2026-01-31`. */
   date_of_birth: z.iso.date().nullable(),
+  /** The calendar day the baby was expected, at 40 weeks. One born early is compared by it. */
+  due_date: z.iso.date().nullable(),
+  /** Which growth standard a weight is compared with. Null when nobody said. */
+  sex: z.enum(['female', 'male']).nullable(),
   /** When the caregiver made this change, by their device. The newest change is the one kept. */
   updated_at_ms: instantMsSchema,
 });

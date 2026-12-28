@@ -114,7 +114,13 @@ const ROUTES: RouteCase[] = [
     // Eve gets a baby of her own with that id. The neighbours' is not touched.
     method: 'PUT',
     path: '/babies/:baby_id',
-    body: () => ({ name: 'Another Baby', date_of_birth: null, updated_at_ms: LATER_MS }),
+    body: () => ({
+      name: 'Another Baby',
+      date_of_birth: null,
+      due_date: null,
+      sex: null,
+      updated_at_ms: LATER_MS,
+    }),
     status: 200,
   },
   { method: 'GET', path: '/babies/changes?since=0', status: 200 },

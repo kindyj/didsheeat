@@ -26,6 +26,9 @@ async function listWeighIns(
   return weighInListSchema.parse(await response.json()).weigh_ins;
 }
 
+/** What `weighIn` comes to for the test baby, a girl weighed on the day she was born. */
+const WEIGHT_PERCENTILE = 97.4;
+
 /** Differs from the first in every field a caregiver can change. */
 const editedWeighIn = (baby_id: string): WeighInWrite => ({
   baby_id,
@@ -44,7 +47,14 @@ test('a weigh-in is kept as sent, with who logged it', async (t) => {
   const response = await ada.api('PUT', `/weigh-ins/${id}`, weighIn(baby_id));
 
   assert.equal(response.status, 200);
-  const sent = { ...weighIn(baby_id), id, caregiver_id: ada.id, is_deleted: false };
+  const sent = {
+    ...weighIn(baby_id),
+    id,
+    caregiver_id: ada.id,
+    is_deleted: false,
+    weight_percentile: WEIGHT_PERCENTILE,
+    is_age_corrected: false,
+  };
   assert.deepEqual(await response.json(), sent);
   assert.deepEqual(await listWeighIns(bob, baby_id), [sent]);
 });
@@ -82,7 +92,14 @@ test('a newer edit replaces all of a weigh-in but who logged it', async (t) => {
 
   assert.deepEqual(await listWeighIns(ada, baby_id), []);
   assert.deepEqual(await listWeighIns(ada, other_baby_id), [
-    { ...editedWeighIn(other_baby_id), id, caregiver_id: ada.id, is_deleted: false },
+    {
+      ...editedWeighIn(other_baby_id),
+      id,
+      caregiver_id: ada.id,
+      is_deleted: false,
+      weight_percentile: 98.4,
+      is_age_corrected: false,
+    },
   ]);
 });
 
@@ -147,7 +164,14 @@ test('a weigh-in outlives the account that logged it, with nobody named', async 
   assert.equal((await ada.api('DELETE', '/account')).status, 204);
 
   assert.deepEqual(await listWeighIns(bob, baby_id), [
-    { ...weighIn(baby_id), id, caregiver_id: null, is_deleted: false },
+    {
+      ...weighIn(baby_id),
+      id,
+      caregiver_id: null,
+      is_deleted: false,
+      weight_percentile: WEIGHT_PERCENTILE,
+      is_age_corrected: false,
+    },
   ]);
 });
 

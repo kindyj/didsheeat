@@ -44,6 +44,8 @@ test('a caregiver with no baby is asked to add one, and then sees home', async (
   assert.deepEqual(saved?.body, {
     name: 'Testling',
     date_of_birth: '2026-01-01',
+    due_date: null,
+    sex: null,
     updated_at_ms: OPENED_AT_MS,
   });
   assert.ok(text().includes('No feeding in the last 7 days'));
@@ -390,10 +392,4 @@ test('feedings that cannot be read are said, with a way to try again', async () 
   assert.ok(text().includes('Not found.'));
   assert.ok(text().includes('Try again'));
   assert.ok(!text().includes('118 ml of formula'));
-});
-
-test('the bottle button opens the form', async () => {
-  const { press, visited } = await openHome();
-  await press('Bottle');
-  assert.deepEqual(visited, ['push /log-bottle']);
 });

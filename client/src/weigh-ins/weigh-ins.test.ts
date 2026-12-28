@@ -108,6 +108,39 @@ test('the weigh-ins before are listed below the form, the newest first, and can 
   assert.ok(text().includes('7 lb 9 oz'));
 });
 
+test('a weigh-in says its percentile, in the list and in the day, when it has one', async () => {
+  for (const [weight_percentile, words] of [
+    [45.4, '45th percentile for weight at this age (WHO)'],
+    [1, '1st percentile for'],
+    [22.3, '22nd percentile for'],
+    [3, '3rd percentile for'],
+    [11, '11th percentile for'],
+    [11.9, '12th percentile for'],
+    [13, '13th percentile for'],
+    [99, '99th percentile for'],
+    [0.9, 'Below the 1st percentile for weight at this age (WHO)'],
+    [99.1, 'Above the 99th percentile for weight at this age (WHO)'],
+  ] as const) {
+    for (const screen of [LogWeighInScreen, DayScreen]) {
+      const server = smallServer({ weigh_ins: [weighIn({ is_clothed: true, weight_percentile })] });
+      const { text } = await open(screen, server, memoryStorage());
+      assert.ok(text().includes(`3.5 kg, clothed. ${words}`), text());
+    }
+  }
+  const server = smallServer({ weigh_ins: [weighIn({})] });
+  const { text } = await open(LogWeighInScreen, server);
+  assert.ok(!text().includes('percentile'));
+});
+
+test('a percentile by corrected age says so, and is the only one shown', async () => {
+  for (const screen of [LogWeighInScreen, DayScreen]) {
+    const corrected = weighIn({ weight_percentile: 45.4, is_age_corrected: true });
+    const { text } = await open(screen, smallServer({ weigh_ins: [corrected] }), memoryStorage());
+    assert.ok(text().includes('3.5 kg. 45th percentile for weight at corrected age (WHO)'));
+    assert.ok(!text().includes('at this age'));
+  }
+});
+
 test('a weigh-in is changed and deleted from the day', async () => {
   const server = smallServer({ weigh_ins: [weighIn({ weight_grams: 3416, note: 'Clinic' })] });
   const { text, press, type } = await open(DayScreen, server);
