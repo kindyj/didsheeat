@@ -18,6 +18,7 @@ The site runs on Azure App Service behind Cloudflare. Set up on 2026-12-22.
 | MX, TXT | `send.mail`              | Resend's bounce address and SPF                                                 | no      |
 | CNAME   | `rsend.mail`             | Resend                                                                          | no      |
 
+- **`didheeat.com` is a second name that only redirects.** It is its own zone at Cloudflare, registered there on 2026-12-27. Proxied `A` records for the root and `www` hold the placeholder address `192.0.2.1`, and one redirect rule answers every request with a 301 to the same path and query on `https://didsheeat.com`. Nothing of it reaches Azure, and the app is not served under that name.
 - **Every answer under `/api` carries `Cache-Control: no-store`,** set in one place in `server/src/app.ts`. Of the website's own files only the service worker gets it (`server/src/web-export.ts`).
 - **Never give Cloudflare a rule that caches `/api`.**
 - **Only Cloudflare can reach the app.** The access restrictions in `azure/origin-access.json` allow Cloudflare's published ranges and deny everything else. Test the live site through https://didsheeat.com.
