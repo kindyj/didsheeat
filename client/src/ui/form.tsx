@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, type ButtonTone } from './button';
@@ -9,6 +9,8 @@ import { ShownError, useSend } from './use-send';
 
 interface FormProps<Name extends string> {
   fields?: readonly Field<Name>[];
+  /** What is chosen and not typed, below the fields. Its values are the caller's to keep. */
+  children?: ReactNode;
   submit_label: string;
   tone?: ButtonTone;
   /** What it throws is shown, and what was typed stays. */
@@ -18,6 +20,7 @@ interface FormProps<Name extends string> {
 /** Fields and the button that sends them, or the button alone. */
 export function Form<Name extends string = never>({
   fields = [],
+  children,
   submit_label,
   tone,
   onSubmit,
@@ -52,6 +55,7 @@ export function Form<Name extends string = never>({
           onSubmitEditing={index === fields.length - 1 ? submit : undefined}
         />
       ))}
+      {children}
       <Problem words={problem} />
       <Button label={submit_label} tone={tone} is_disabled={is_sending} onPress={submit} />
     </View>

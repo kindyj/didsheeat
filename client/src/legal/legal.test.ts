@@ -130,7 +130,7 @@ test('the privacy policy names everything that is stored', () => {
     'password, if you have one, scrambled',
     'the number google uses to identify your google account',
     'baby’s name',
-    'date of birth',
+    'date of birth and their sex, if you choose to give them',
     'when the baby was added',
     'feeding entries',
     'breast (side and duration)',

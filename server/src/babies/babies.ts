@@ -57,15 +57,17 @@ export function saveBaby(
   return database.transaction(() => {
     database.run(
       `INSERT INTO babies
-         (household_id, id, name, date_of_birth, created_at_ms, updated_at_ms, change_number)
-       VALUES (?, ?, ?, ?, ?, ?, ${NEXT_CHANGE_NUMBER})
+         (household_id, id, name, date_of_birth, sex, created_at_ms, updated_at_ms, change_number)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ${NEXT_CHANGE_NUMBER})
        ON CONFLICT (household_id, id) DO UPDATE SET
          name = excluded.name,
          date_of_birth = excluded.date_of_birth,
+         sex = excluded.sex,
          updated_at_ms = excluded.updated_at_ms,
          change_number = excluded.change_number
        WHERE babies.is_deleted = 0 AND excluded.updated_at_ms > babies.updated_at_ms`,
-      ...[household_id, id, baby.name, baby.date_of_birth, now_ms, baby.updated_at_ms],
+      ...[household_id, id, baby.name, baby.date_of_birth, baby.sex, now_ms],
+      baby.updated_at_ms,
       household_id,
     );
     return findBaby(database, household_id, id);

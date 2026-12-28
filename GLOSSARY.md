@@ -8,6 +8,7 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **caregiver**        | A person who signs in: a parent, a partner, a sitter. Belongs to a household.                              | user, parent, member              |
 | **owner**            | The one caregiver who invites and removes people and can delete a baby. The role is never shared.          | admin, head, primary caregiver    |
 | **baby**             | A child being tracked. A household can have several.                                                       | child, kid, infant                |
+| **sex**              | Female or male, given for a baby by choice: `sex`, null when nobody said.                                  | gender, girl, boy                 |
 | **entry**            | One thing a caregiver recorded about a moment: a feeding, a pumping, a diaper or a weigh-in.               | event, log, record, item          |
 | **feeding**          | A baby being fed, at the breast (a side and a duration) or from a bottle (its contents and `volume_ml`).   | meal, nursing, feed               |
 | **contents**         | What is in a bottle: breast milk, formula or fortified breast milk (breast milk with formula added).       | milk type, bottle kind            |
@@ -28,6 +29,7 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **subtractive**      | A weigh-in with somebody holding the baby: what the scale shows less what it shows for that person alone.  | held, difference, tare            |
 | **reading**          | What a scale shows in a subtractive weigh-in. Only the difference of the two is stored.                    | gross weight                      |
 | **clothed**          | What the baby was at a weigh-in, or else unclothed: `is_clothed`, null when nobody said.                   | dressed, naked                    |
+| **percentile**       | The share of babies of the same sex and age that weigh less than at a weigh-in: `weight_percentile`.       | rank, score, centile              |
 | **timeline**         | Everything recorded on one day, every kind in one list by time.                                            | feed, history, activity           |
 | **outbox**           | The entries saved on the device that the server has not confirmed yet. Sending one twice leaves one entry. | queue, sync list, pending, drafts |
 | **marker**           | What stays of a deleted entry or baby so that other devices delete it too. It holds none of the contents.  | tombstone, trash                  |

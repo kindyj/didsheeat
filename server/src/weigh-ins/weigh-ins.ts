@@ -1,4 +1,5 @@
 import {
+  babySchema,
   weighInOrMarkerSchema,
   weighInSchema,
   type WeighIn,
@@ -11,6 +12,7 @@ import { z } from 'zod';
 import type { SignedInCaregiver } from '../auth/index.ts';
 import { checkBabyIsInHousehold, eraseEntriesOfBaby, type BabyDeletion } from '../babies/index.ts';
 import type { Database, Row } from '../ports/index.ts';
+import { weightPercentile } from './weight-for-age/percentile.ts';
 
 export const CHANGES_PER_REPLY = 500;
 
@@ -28,12 +30,37 @@ const ERASURE = `
   weight_grams = NULL,
   is_clothed = NULL`;
 
+/** Weigh-ins, each with what its percentile needs to know of its baby. */
+const SELECT_WEIGH_INS = `
+  SELECT weigh_ins.*, babies.date_of_birth, babies.sex FROM weigh_ins
+  JOIN babies ON babies.household_id = weigh_ins.household_id AND babies.id = weigh_ins.baby_id`;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const weighedSchema = z.object({
+  weight_grams: z.int(),
+  occurred_at_ms: z.int(),
+  utc_offset_mins: z.int(),
+  ...babySchema.pick({ date_of_birth: true, sex: true }).shape,
+});
+
+/** The baby's age is counted by the day it was on the device that logged the weigh-in. */
+function percentileFromRow(row: Row): number | null {
+  const weighed = weighedSchema.parse(row);
+  const { weight_grams, occurred_at_ms, utc_offset_mins, date_of_birth, sex } = weighed;
+  if (date_of_birth === null || sex === null) return null;
+  const day_number = Math.floor((occurred_at_ms + utc_offset_mins * 60_000) / DAY_MS);
+  const age_days = day_number - Date.parse(date_of_birth) / DAY_MS;
+  return weightPercentile({ sex, age_days, weight_grams });
+}
+
 /** SQLite has no booleans. The schema of a marker drops the empty columns. */
 function weighInFromRow(row: Row): WeighInOrMarker {
   return weighInOrMarkerSchema.parse({
     ...row,
     is_deleted: row.is_deleted === 1,
     is_clothed: row.is_clothed === null ? null : row.is_clothed === 1,
+    ...(row.is_deleted === 0 && { weight_percentile: percentileFromRow(row) }),
   });
 }
 
@@ -44,7 +71,7 @@ function findWeighIn(
   id: string,
 ): WeighInOrMarker | undefined {
   const row = database.get(
-    'SELECT * FROM weigh_ins WHERE household_id = ? AND id = ?',
+    `${SELECT_WEIGH_INS} WHERE weigh_ins.household_id = ? AND weigh_ins.id = ?`,
     ...[household_id, id],
   );
   return row && weighInFromRow(row);
@@ -128,10 +155,11 @@ export function listWeighIns(
   checkBabyIsInHousehold(database, household_id, baby_id);
   return database
     .all(
-      `SELECT * FROM weigh_ins
-       WHERE household_id = ? AND baby_id = ? AND occurred_at_ms >= ? AND occurred_at_ms < ?
-         AND is_deleted = 0
-       ORDER BY occurred_at_ms, id`,
+      `${SELECT_WEIGH_INS}
+       WHERE weigh_ins.household_id = ? AND weigh_ins.baby_id = ?
+         AND weigh_ins.occurred_at_ms >= ? AND weigh_ins.occurred_at_ms < ?
+         AND weigh_ins.is_deleted = 0
+       ORDER BY weigh_ins.occurred_at_ms, weigh_ins.id`,
       ...[household_id, baby_id, from_ms, until_ms],
     )
     .map((row) => weighInSchema.parse(weighInFromRow(row)));
@@ -149,8 +177,9 @@ export function listWeighInChanges(
   since: number,
 ): WeighInChanges {
   const rows = database.all(
-    `SELECT * FROM weigh_ins WHERE household_id = ? AND change_number > ?
-     ORDER BY change_number LIMIT ?`,
+    `${SELECT_WEIGH_INS}
+     WHERE weigh_ins.household_id = ? AND weigh_ins.change_number > ?
+     ORDER BY weigh_ins.change_number LIMIT ?`,
     ...[household_id, since, CHANGES_PER_REPLY + 1],
   );
   const sent_rows = rows.slice(0, CHANGES_PER_REPLY);

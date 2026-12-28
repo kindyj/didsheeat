@@ -309,6 +309,11 @@ const CLOTHED_WEIGH_INS = `
     CHECK (is_clothed IS NULL OR (is_clothed IN (0, 1) AND is_deleted = 0));
 `;
 
+/** A baby added before has none, and neither has a marker. The schemas in `shared/` list them. */
+const BABY_SEX = `
+  ALTER TABLE babies ADD COLUMN sex TEXT CHECK (sex IS NULL OR is_deleted = 0);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -320,6 +325,7 @@ export const MIGRATIONS = [
   FEEDING_SCHEDULES,
   FEEDINGS_PER_DAY,
   CLOTHED_WEIGH_INS,
+  BABY_SEX,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

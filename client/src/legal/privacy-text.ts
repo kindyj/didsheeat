@@ -18,7 +18,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'The short version',
       paragraphs: [],
       bullets: [
-        'What we keep: your email address, your baby’s name, their birth date if you add it, and what you log.',
+        'What we keep: your email address, your baby’s name, their birth date and sex if you add them, and what you log.',
         'Who can see it: the people in your household. The one person who runs Did She Eat can technically read it too, and so can the companies that carry it for us (see below).',
         'Do we sell it? No. There are no ads and no tracking.',
         'How to delete it: go to Settings and choose “Delete my account”, or write to us. If someone else is in your household, the baby’s records stay with them.',
@@ -39,7 +39,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Your email address.',
         'Your password, if you have one, scrambled so that nobody, including us, can read it back.',
         'If you sign in with Google: the number Google uses to identify your Google account.',
-        'A baby’s name, their date of birth if you choose to give it, when the baby was added and when these details were last changed.',
+        'A baby’s name, their date of birth and their sex, if you choose to give them, when the baby was added and when these details were last changed.',
         'Feeding entries: breast (side and duration) or bottle (breast milk, formula or fortified breast milk, the amount, and whether the milk came from the freezer).',
         'Pumping entries: the amount from each side, how much was frozen, and the duration.',
         'Diaper entries: wet, dirty or both.',

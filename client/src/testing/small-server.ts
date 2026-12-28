@@ -186,7 +186,9 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
       return Response.json({ [list_name]: entries.filter(isInRange(searchParams)).sort(byTime) });
     }
     if (method === 'PUT') {
-      const saved = { ...sent, is_deleted: false, caregiver_id: null } as unknown as Entry;
+      const worked_out = list_name === 'weigh_ins' ? { weight_percentile: null } : {};
+      const added = { is_deleted: false, caregiver_id: null, ...worked_out };
+      const saved = { ...sent, ...added } as unknown as Entry;
       return Response.json(replace(entries, saved));
     }
     const [deleted] = remove(entries, id);
