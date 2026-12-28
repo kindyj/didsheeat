@@ -129,3 +129,20 @@ test('a weigh-in is changed and deleted from the day', async () => {
   await press('Delete for good');
   assert.ok(!text().includes('Weighed'));
 });
+
+test('an unclothed weigh-in says so in the list and the day, and stays unclothed when its note is changed', async () => {
+  const unclothed = () =>
+    smallServer({ weigh_ins: [weighIn({ weight_grams: 3416, is_clothed: false })] });
+  const list = await open(LogWeighInScreen, unclothed());
+  assert.ok(list.text().includes('7 lb 8.5 oz, unclothed'));
+
+  const server = unclothed();
+  const { text, press, type } = await open(DayScreen, server);
+  assert.ok(text().includes('Weighed 7 lb 8.5 oz, unclothed'));
+  await press('3:10 am');
+  await type('Note (optional)', 'Clinic');
+  await press('Save changes');
+  const sent = server.writes()[0]?.body as { is_clothed: boolean | null; note: string | null };
+  assert.deepEqual([sent.is_clothed, sent.note], [false, 'Clinic']);
+  assert.ok(text().includes('Weighed 7 lb 8.5 oz, unclothed'));
+});
