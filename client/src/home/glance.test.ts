@@ -16,6 +16,7 @@ import {
   pumpingTimer,
   smallServer,
 } from '../testing/index.ts';
+import { PALETTES } from '../theme/index.ts';
 import { HomeScreen } from './index.ts';
 
 const MINUTE_MS = 60_000;
@@ -25,9 +26,13 @@ const TWIN = { ...BABY, id: '55555555-5555-4555-8555-555555555555', name: 'Mockl
 const ago = (duration_ms: number) => ({ occurred_at_ms: OPENED_AT_MS - duration_ms });
 
 /** It is 3:10 am on Friday 2 January. */
-async function openHome(kept: Parameters<typeof smallServer>[0] = {}) {
+async function openHome(kept: Parameters<typeof smallServer>[0] = {}, phone_height?: number) {
   const server = smallServer(kept);
-  const opened = await openScreen(createElement(HomeScreen), { token: 'token-1', server });
+  const opened = await openScreen(createElement(HomeScreen), {
+    token: 'token-1',
+    server,
+    phone_height,
+  });
   await opened.catchUp();
   return { server, ...opened };
 }
@@ -68,6 +73,42 @@ test('with a schedule and no feeding there is an amount for now and no time yet'
   assert.match(text(), /Next feeding 60 ml no time yet If fed now 60 ml the feeding amount/);
 });
 
+/** The size of the letters of an amount that is shown once. */
+function sizeOf(home: Awaited<ReturnType<typeof openHome>>, amount: string): number {
+  const [shown] = home.textsReading(amount);
+  assert.ok(shown?.style.fontSize, amount);
+  return shown.style.fontSize;
+}
+
+test('the next feeding is the large amount until it is due, and the one for now is after', async () => {
+  const home = await openHome({
+    ...FED,
+    feedings: [bottleFeeding({ volume_ml: 60, ...ago(2 * HOUR_MS) })],
+  });
+  assert.ok(sizeOf(home, '60 ml') > sizeOf(home, '40 ml'));
+  await home.passTime(HOUR_MS + 70 * MINUTE_MS);
+  assert.ok(sizeOf(home, '83 ml') > sizeOf(home, '60 ml'));
+});
+
+test('with no feeding the amount for now is the large one', async () => {
+  const home = await openHome({ feeding_schedules: FED.feeding_schedules });
+  const sizes = home.textsReading('60 ml').map(({ style }) => style.fontSize ?? 0);
+  // The next feeding is the first of the two.
+  assert.ok((sizes[1] ?? 0) > (sizes[0] ?? 0), String(sizes));
+});
+
+test('an amount is never cut to a number of lines', async () => {
+  const home = await openHome({
+    feeding_schedules: [feedingSchedule({ volume_ml: 150 })],
+    feedings: [bottleFeeding({ volume_ml: 150, ...ago(2 * HOUR_MS) })],
+  });
+  for (const amount of ['150 ml', '100 ml']) {
+    const shown = home.textsReading(amount);
+    assert.ok(shown.length > 0, amount);
+    for (const { numberOfLines } of shown) assert.equal(numberOfLines, undefined, amount);
+  }
+});
+
 test('without a schedule there is no next feeding and no amount', async () => {
   const { text } = await openHome({ feedings: FED.feedings });
   assert.ok(text().includes('2 h ago'));
@@ -87,6 +128,34 @@ test('the wet flag shows after 6 hours in place of the last wet diaper, and goes
   await press('Wet');
   assert.ok(!text().includes('No wet diaper'));
   assert.match(text(), /Last wet just now/);
+});
+
+test('the wet flag is filled with the colour of danger', async () => {
+  const fills = (home: Awaited<ReturnType<typeof openHome>>) =>
+    home.areas().map(({ style }) => style.backgroundColor);
+  const calm = await openHome({ diapers: [diaper(ago(HOUR_MS))] });
+  assert.ok(!fills(calm).includes(PALETTES.dark.danger));
+  const flagged = await openHome({ diapers: [diaper(ago(7 * HOUR_MS))] });
+  assert.ok(fills(flagged).includes(PALETTES.dark.danger));
+});
+
+test('on a low phone the wet flag comes before the amounts, and nothing else moves', async () => {
+  const flagged = { ...FED, diapers: [diaper(ago(7 * HOUR_MS))] };
+  const isFlagFirst = (words: string) =>
+    words.indexOf('No wet diaper') < words.indexOf('Next feeding');
+  const low = await openHome(flagged, 667);
+  assert.ok(isFlagFirst(low.text()));
+  assert.match(low.text(), /Next feeding .* Last dirty None/);
+  assert.equal(isFlagFirst((await openHome(flagged)).text()), false);
+  const calm = await openHome({ ...FED, diapers: [diaper(ago(HOUR_MS))] }, 667);
+  assert.match(calm.text(), /Next feeding .* Last wet 1 h ago/);
+});
+
+test('the diapers of today leave out those of yesterday', async () => {
+  const { text } = await openHome({
+    diapers: [diaper(ago(5 * HOUR_MS)), diaper({ id: TWIN.id, ...ago(HOUR_MS) })],
+  });
+  assert.ok(text().includes('1 diaper, 1 wet and 0 dirty'));
 });
 
 test('a long time since a dirty diaper is said with its weekday, and never flagged', async () => {
@@ -118,6 +187,35 @@ test('the names are there to switch between two babies, and left out for one', a
   await two.press('Mockling');
   assert.equal(two.button('Mockling')['aria-checked'], true);
   assert.ok(two.text().includes('No feeding in the last 7 days'));
+});
+
+test('a breast timer shows for its own baby and not for the other', async () => {
+  const home = await openHome({ babies: [BABY, TWIN], breast_timers: [breastTimer({})] });
+  assert.ok(home.button('Stop') && home.button('Switch to right'));
+  await home.press('Mockling');
+  await home.catchUp();
+  assert.throws(() => home.button('Stop'));
+  assert.ok(home.button('Left') && home.button('Right'));
+});
+
+test('a diaper that did not get through for one baby is not offered for the other', async () => {
+  const { server, press, button } = await openHome({ babies: [BABY, TWIN] });
+  server.failure = offline;
+  await press('Wet');
+  assert.ok(button('Send the diaper again'));
+  server.failure = undefined;
+  await press('Mockling');
+  assert.throws(() => button('Send the diaper again'));
+});
+
+test('what is around More closes it and takes no focus', async () => {
+  const { press, areas, links, button } = await openHome();
+  await press('More');
+  assert.equal(button('Close').tabIndex, undefined);
+  const around = areas().find(({ onResponderRelease }) => onResponderRelease);
+  assert.ok(around?.onStartShouldSetResponder && around['aria-hidden']);
+  assert.equal(around.tabIndex, undefined);
+  assert.notEqual(links().length, 0);
 });
 
 test('More leads to everything that left the screen, and closes', async () => {
@@ -181,6 +279,9 @@ test('a pumping timer that could not be started is sent again from the bar', asy
   await press('Start a pumping timer');
   assert.ok(!text().includes('Close'), 'More has closed');
   assert.ok(text().includes('cannot be reached'));
+  await press('More');
+  assert.ok(!text().includes('Start a pumping timer'), 'the start that waits is the one to send');
+  await press('Close');
   await passTime(2 * MINUTE_MS);
   server.failure = undefined;
   await press('Send the start again');

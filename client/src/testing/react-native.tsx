@@ -3,13 +3,27 @@
  * Node, except that `open-screen.tsx` can reach the controls on the page and the app's state.
  */
 import { useEffect } from 'react';
-import type { AppStateStatus, ModalProps, PressableProps, TextInputProps } from 'react-native';
-import { Pressable as WebPressable, TextInput as WebTextInput } from 'react-native-web';
+import type {
+  AppStateStatus,
+  ModalProps,
+  PressableProps,
+  TextInputProps,
+  TextProps,
+  ViewProps,
+} from 'react-native';
+import {
+  Pressable as WebPressable,
+  Text as WebText,
+  TextInput as WebTextInput,
+  View as WebView,
+} from 'react-native-web';
 
 export * from 'react-native-web';
 
 export const shown_buttons = new Set<PressableProps>();
 export const shown_inputs = new Set<TextInputProps>();
+export const shown_texts = new Set<TextProps>();
+export const shown_views = new Set<ViewProps>();
 export const app_state_listeners = new Set<(state: AppStateStatus) => void>();
 
 /** Keeps the props of a control for as long as it is on the page as last rendered. */
@@ -30,6 +44,23 @@ export function Pressable(props: PressableProps) {
 export function TextInput(props: TextInputProps) {
   useShown(shown_inputs, props);
   return <WebTextInput {...props} />;
+}
+
+export function Text(props: TextProps) {
+  useShown(shown_texts, props);
+  return <WebText {...props} />;
+}
+
+export function View(props: ViewProps) {
+  useShown(shown_views, props);
+  return <WebView {...props} />;
+}
+
+/** The size of the phone. A test that changes it does so before it opens the screen. */
+export const phone = { width: 390, height: 844, scale: 1, fontScale: 1 };
+
+export function useWindowDimensions() {
+  return phone;
 }
 
 /** Draws nothing: react-native-web fetches a picture through the browser's `Image`. */

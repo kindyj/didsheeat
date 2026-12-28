@@ -15,16 +15,23 @@ interface LastDiapersProps {
   now_ms: number;
 }
 
-/** The last wet diaper and the last dirty one, each always in its own place. */
-export function LastDiapers({ diapers, now_ms }: LastDiapersProps) {
+/** The last wet diaper, and the wet flag in its place once that is too long ago. */
+export function LastWet({ diapers, now_ms }: LastDiapersProps) {
   const wet = lastWet(diapers);
   return (
-    <View style={styles.both}>
+    <View style={styles.wet}>
       {hasWetFlag(diapers, now_ms) ? (
         <WetFlag last_wet={wet} now_ms={now_ms} />
       ) : (
         <LastOne label="Last wet" diaper={wet} now_ms={now_ms} min_height={52} />
       )}
+    </View>
+  );
+}
+
+export function LastDirty({ diapers, now_ms }: LastDiapersProps) {
+  return (
+    <View style={styles.dirty}>
       <LastOne label="Last dirty" diaper={lastDirty(diapers)} now_ms={now_ms} min_height={40} />
     </View>
   );
@@ -91,7 +98,8 @@ function clockOrWeekday(diaper: Diaper, now_ms: number, offsetAt: OffsetAt): str
 }
 
 const styles = StyleSheet.create({
-  both: { marginTop: 8, marginBottom: 6 },
+  wet: { marginTop: 8 },
+  dirty: { marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   label: { width: 76, fontSize: 16, lineHeight: 24 },
   ago: { flex: 1, fontSize: 22, lineHeight: 28, fontWeight: '700' },

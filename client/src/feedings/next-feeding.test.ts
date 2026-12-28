@@ -53,3 +53,16 @@ test('the words say when it is due and how long until then, or when it was due',
   assert.equal(words(0), 'was due at 3:10 am');
   assert.equal(words(-90), 'was due at 3:10 am');
 });
+
+test('a feeding that was due on another day is said with its weekday', () => {
+  // Due at 3:10 am on Friday, which ends 20 h 50 min later.
+  const wordsAfter = (minutes: number, offsetAt = inUtc) =>
+    dueText(OPENED_AT_MS, OPENED_AT_MS + minutes * MINUTE_MS, offsetAt);
+  assert.equal(wordsAfter(1249), 'was due at 3:10 am');
+  assert.equal(wordsAfter(1250), 'was due Fri at 3:10 am');
+  // The day is the caregiver's: there it was due at 10:10 pm on Thursday.
+  assert.equal(
+    wordsAfter(110, () => -300),
+    'was due Thu at 10:10 pm',
+  );
+});

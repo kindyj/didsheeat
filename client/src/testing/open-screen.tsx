@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 
 import { act, type ReactElement, type ReactNode } from 'react';
-import type { AppStateStatus } from 'react-native';
+import { StyleSheet, type AppStateStatus } from 'react-native';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -12,7 +12,14 @@ import type { Browser } from '@/browser';
 import type { NewBuild } from '@/install';
 import type { TextStorage } from '@/storage';
 import { memoryStorage } from './memory-storage';
-import { app_state_listeners, shown_buttons, shown_inputs } from './react-native';
+import {
+  app_state_listeners,
+  phone,
+  shown_buttons,
+  shown_inputs,
+  shown_texts,
+  shown_views,
+} from './react-native';
 import { recordedServer } from './recorded-server';
 import { stillDevice } from './still-device';
 import { router_stub } from './screen-stubs';
@@ -33,6 +40,8 @@ interface Opening {
   new_build?: NewBuild;
   /** The browser tab, whose address gives the screen its parameters. Without one it is the iPhone app. */
   browser?: Browser & { address: string };
+  /** The height of the phone, in points. */
+  phone_height?: number;
   /** Leaves loading the session to the screen, as when the app has just been opened. */
   is_app_start?: boolean;
   /** Shows the screen as the router does when a sign-in opens the guard in front of it. */
@@ -53,6 +62,7 @@ export async function openScreen(
     utc_offset_mins,
     new_build,
     browser,
+    phone_height = 844,
     is_app_start = false,
     is_brought_by_guard = false,
   }: Opening = {},
@@ -79,6 +89,7 @@ export async function openScreen(
   });
   router_stub.setFocused(true, is_brought_by_guard);
 
+  phone.height = phone_height;
   const container = smallContainer();
   const root = createRoot(container);
   closeLastScreen = () => root.unmount();
@@ -89,6 +100,14 @@ export async function openScreen(
   return {
     /** The words on the page now. */
     text: () => container.textContent,
+    /** What each piece of text with exactly these words was given, with its styles made one. */
+    textsReading: (words: string) =>
+      [...shown_texts]
+        .filter(({ children }) => children === words)
+        .map((props) => ({ ...props, style: StyleSheet.flatten(props.style) ?? {} })),
+    /** What each plain area on the page was given, with its styles made one. */
+    areas: () =>
+      [...shown_views].map((props) => ({ ...props, style: StyleSheet.flatten(props.style) ?? {} })),
     /** The links on the page now, and where they lead. */
     links: () => container.links,
     requests,

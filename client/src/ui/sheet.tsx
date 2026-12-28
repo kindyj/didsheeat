@@ -26,8 +26,16 @@ export function Sheet({ title, is_open, onClose, children }: SheetProps) {
       aria-label={title}
     >
       <View style={[styles.scrim, { backgroundColor: theme.scrim }]}>
-        {/* Close does the same for whoever cannot see what is around the sheet. */}
-        <Pressable aria-hidden tabIndex={-1} style={styles.around} onPress={onClose} />
+        {/*
+         * Close does the same for whoever cannot see what is around the sheet. This is no Pressable:
+         * one takes the focus as the sheet opens, on the web even with a tabIndex of -1.
+         */}
+        <View
+          aria-hidden
+          style={styles.around}
+          onStartShouldSetResponder={() => true}
+          onResponderRelease={onClose}
+        />
         <ScrollView
           automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"

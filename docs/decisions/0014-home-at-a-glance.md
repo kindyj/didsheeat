@@ -31,4 +31,7 @@ These are choices made while building it, not Josh's.
 - **What did not get through is said on the bar, above the button that sends it again.** Bottle and More stay. More closes as a pumping timer is started, so a start that failed is sent again from the bar too.
 - **A breast timer takes the place of Left and Right,** with Bottle still at the end of the row. Several timers are shown one above another.
 - **On a screen too low for it all, what is read scrolls and the bar stays.** The bar takes four fifths of the height at most and then scrolls by itself.
+- **An amount is always shown whole.** It has no limit of lines. The two are measured out of sight at the phone's own text size, both are set smaller by up to a third where half the row is too narrow, and past that they go one above the other. React Native's `adjustsFontSizeToFit` was not used because it does nothing on the web.
+- **On a screen lower than 700 points the wet flag comes above the amounts,** which is an exception to its place not moving. In its own place it was partly or wholly behind the bar with timers running. The height counted is less where the phone's text is set larger. It goes back below them on a taller screen, and a calm "Last wet" never moves.
+- **A next feeding that was due on another day says which,** "was due Thu at 10:10 pm".
 - **More is React Native's own `Modal`,** which keeps the keyboard and a screen reader inside it and closes on Escape.
