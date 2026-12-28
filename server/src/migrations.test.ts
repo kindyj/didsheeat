@@ -231,6 +231,11 @@ test('a baby has a name, and the marker of a deleted one holds nothing of it', (
   const dateMarker = () =>
     database.run("UPDATE babies SET date_of_birth = '2026-01-01' WHERE is_deleted = 1");
   assert.throws(dateMarker, /CHECK/);
+  const sexMarker = () => database.run("UPDATE babies SET sex = 'male' WHERE is_deleted = 1");
+  assert.throws(sexMarker, /CHECK/);
+  const dueMarker = () =>
+    database.run("UPDATE babies SET due_date = '2026-01-01' WHERE is_deleted = 1");
+  assert.throws(dueMarker, /CHECK/);
 });
 
 const BAD_TABLES = {

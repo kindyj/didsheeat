@@ -93,6 +93,7 @@ test('the owner is told what is erased, and types the name before the button wor
   const { text, press, type, isDisabled, server } = await open();
   await press('Delete this baby');
   assert.ok(text().includes('every feeding, diaper and weigh-in recorded'));
+  assert.ok(text().includes('the date of birth, the due date, the sex and every'));
   assert.ok(text().includes('cannot be undone'));
 
   assert.equal(isDisabled('Delete for good'), true);

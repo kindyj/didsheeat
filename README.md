@@ -51,4 +51,6 @@ It asks for the key at a hidden prompt. Never set a key with a bare `az webapp c
 
 AGPL-3.0. See [`LICENSE`](LICENSE).
 
+The growth tables in `server/src/weigh-ins/weight-for-age/` are copyright the World Health Organization and licensed under GPL-3: see [`LICENSE`](server/src/weigh-ins/weight-for-age/LICENSE) beside them.
+
 The Google logo in `client/public/google-g.png` belongs to Google and is not covered by that licence. Google's terms for using it: https://developers.google.com/identity/branding-guidelines

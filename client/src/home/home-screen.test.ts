@@ -44,6 +44,8 @@ test('a caregiver with no baby is asked to add one, and then sees home', async (
   assert.deepEqual(saved?.body, {
     name: 'Testling',
     date_of_birth: '2026-01-01',
+    due_date: null,
+    sex: null,
     updated_at_ms: OPENED_AT_MS,
   });
   assert.ok(text().includes('No feeding in the last 7 days'));

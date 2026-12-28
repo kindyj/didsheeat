@@ -39,6 +39,13 @@ export const FIELD_KINDS = {
       undefined,
     input: { placeholder: 'YYYY-MM-DD', inputMode: 'text' },
   },
+  /** Left empty, it is read as an empty text. */
+  due_date: {
+    problem: 'Write the due date as year-month-day, such as 2026-01-31, or leave it empty.',
+    read: (typed: string) =>
+      (typed.trim() && babyWriteSchema.shape.due_date.safeParse(typed.trim()).data) ?? undefined,
+    input: { placeholder: 'YYYY-MM-DD', inputMode: 'text' },
+  },
 } satisfies Record<string, FieldKind>;
 
 interface FieldKind {
