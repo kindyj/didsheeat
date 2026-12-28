@@ -307,10 +307,10 @@ test('switching baby shows the other’s feedings, and is remembered', async () 
   const { text, press } = await openHome(server, storage);
   assert.ok(text().includes('No feeding in the last 7 days'));
   await press('Mockling');
-  assert.ok(text().includes('4 oz of formula'));
+  assert.ok(text().includes('118 ml of formula'));
 
   const reopened = await openHome(server, storage);
-  assert.ok(reopened.text().includes('4 oz of formula'));
+  assert.ok(reopened.text().includes('118 ml of formula'));
 });
 
 test('a server that cannot be reached is said, and asked again on a press', async () => {
@@ -347,7 +347,7 @@ test('a schedule that cannot be read leaves out the feeding amount and nothing e
   );
   const { text, passTime, catchUp } = await openHome(server);
   await catchUp();
-  assert.ok(text().includes('4 oz of formula'));
+  assert.ok(text().includes('118 ml of formula'));
   assert.ok(text().includes('Feeding on the left side'));
   assert.ok(text().includes('Stop pumping'));
   assert.ok(!text().includes('Feeding amount'));
@@ -372,7 +372,7 @@ test('a later read of the schedule that fails takes the feeding amount away unti
   await passTime(30_000);
   await catchUp();
   assert.ok(!text().includes('Feeding amount'));
-  assert.ok(text().includes('4 oz of formula'));
+  assert.ok(text().includes('118 ml of formula'));
   assert.ok(!text().includes('Try again'));
 
   server.failing_path = undefined;
@@ -387,7 +387,7 @@ test('feedings that cannot be read are said, with a way to try again', async () 
   await catchUp();
   assert.ok(text().includes('Not found.'));
   assert.ok(text().includes('Try again'));
-  assert.ok(!text().includes('4 oz of formula'));
+  assert.ok(!text().includes('118 ml of formula'));
 });
 
 test('the bottle button opens the form', async () => {

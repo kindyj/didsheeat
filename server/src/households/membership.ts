@@ -13,7 +13,7 @@ interface CaregiverInHousehold {
   email: string;
 }
 
-const NEW_HOUSEHOLD_DISPLAY_UNITS: Household['display_units'] = 'us';
+const NEW_HOUSEHOLD_DISPLAY_UNITS: Household['display_units'] = 'metric';
 
 const caregiverRowsSchema = z.array(
   z.object({ id: z.string(), email: z.string(), joined_at_ms: z.int() }),

@@ -294,6 +294,12 @@ const FEEDING_SCHEDULES = `
   ) STRICT;
 `;
 
+/** A schedule saved before there was a number of feedings has 8 a day. */
+const FEEDINGS_PER_DAY = `
+  ALTER TABLE feeding_schedules ADD COLUMN feedings_per_day INTEGER NOT NULL DEFAULT 8
+    CHECK (feedings_per_day BETWEEN 1 AND 24);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -303,6 +309,7 @@ export const MIGRATIONS = [
   HOUSEHOLD_OWNERS,
   BABY_MARKERS,
   FEEDING_SCHEDULES,
+  FEEDINGS_PER_DAY,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

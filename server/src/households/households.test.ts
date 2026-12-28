@@ -136,7 +136,7 @@ test('invitations are limited for each visitor address', async (t) => {
 test('leaving gives a fresh household and keeps the old one for the others', async (t) => {
   const { server, ada } = await serverWithAda(t);
   const bob = addCaregiver(server, 'bob@example.test', ada.household_id);
-  await ada.api('PATCH', '/household', { display_units: 'metric' });
+  await ada.api('PATCH', '/household', { display_units: 'us' });
   await handOver(ada, bob);
 
   const response = await ada.api('POST', '/household/leave');
@@ -144,7 +144,7 @@ test('leaving gives a fresh household and keeps the old one for the others', asy
   assert.equal(response.status, 200);
   const fresh = householdSchema.parse(await response.json());
   assert.notEqual(fresh.id, ada.household_id);
-  assert.equal(fresh.display_units, 'us');
+  assert.equal(fresh.display_units, 'metric');
   assert.deepEqual(emailsIn(fresh), [ada.email]);
   assert.deepEqual(emailsIn(await householdOf(bob)), [bob.email]);
 });

@@ -43,20 +43,22 @@ export function saveFeedingSchedule(
     database.run(
       `INSERT INTO feeding_schedules
          (household_id, baby_id, volume_ml, step_volume_ml, step_weekdays, maximum_volume_ml,
-          is_paused, set_at_ms, utc_offset_mins, updated_at_ms)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          is_paused, feedings_per_day, set_at_ms, utc_offset_mins, updated_at_ms)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (household_id, baby_id) DO UPDATE SET
          volume_ml = excluded.volume_ml,
          step_volume_ml = excluded.step_volume_ml,
          step_weekdays = excluded.step_weekdays,
          maximum_volume_ml = excluded.maximum_volume_ml,
          is_paused = excluded.is_paused,
+         feedings_per_day = excluded.feedings_per_day,
          set_at_ms = excluded.set_at_ms,
          utc_offset_mins = excluded.utc_offset_mins,
          updated_at_ms = excluded.updated_at_ms
        WHERE excluded.updated_at_ms > feeding_schedules.updated_at_ms`,
       ...[household_id, baby_id, volume_ml, step_volume_ml, schedule.step_weekdays.join(',')],
-      ...[maximum_volume_ml, schedule.is_paused ? 1 : 0, set_at_ms, utc_offset_mins, updated_at_ms],
+      ...[maximum_volume_ml, schedule.is_paused ? 1 : 0, schedule.feedings_per_day],
+      ...[set_at_ms, utc_offset_mins, updated_at_ms],
     );
     const row = database.get(
       'SELECT * FROM feeding_schedules WHERE household_id = ? AND baby_id = ?',

@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { SignInScreen } from '../auth/index.ts';
 import { BabyScreen } from '../babies/index.ts';
 import { LogBottleScreen } from '../feedings/index.ts';
-import { openScreen, smallServer } from '../testing/index.ts';
+import { openScreen, ouncesStorage, smallServer } from '../testing/index.ts';
 import { LogWeighInScreen } from '../weigh-ins/index.ts';
 
 for (const [screen_name, screen, labels] of [
@@ -15,7 +15,7 @@ for (const [screen_name, screen, labels] of [
   ['a weigh-in', LogWeighInScreen, ['Note (optional)', 'Pounds', 'Ounces']],
 ] as const) {
   test(`autofill is off in the fields about ${screen_name}`, async () => {
-    const opening = { token: 'token-1', server: smallServer() };
+    const opening = { token: 'token-1', server: smallServer(), storage: ouncesStorage() };
     const { field } = await openScreen(createElement(screen), opening);
     for (const label of labels) assert.equal(field(label).autoComplete, 'off', label);
   });

@@ -74,6 +74,7 @@ export function feedingSchedule(updated_at_ms = TEST_NOW_MS): FeedingScheduleWri
     step_weekdays: ['monday', 'thursday'],
     maximum_volume_ml: 150,
     is_paused: false,
+    feedings_per_day: 8,
     set_at_ms: TEST_NOW_MS,
     utc_offset_mins: -300,
     updated_at_ms,

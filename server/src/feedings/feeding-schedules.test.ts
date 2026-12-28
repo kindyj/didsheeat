@@ -43,6 +43,7 @@ test('any caregiver changes every part of it, and the answer is what is kept', a
     step_weekdays: [...WEEKDAYS],
     maximum_volume_ml: null,
     is_paused: true,
+    feedings_per_day: 10,
     set_at_ms: LATER_MS,
     utc_offset_mins: 60,
     updated_at_ms: LATER_MS,

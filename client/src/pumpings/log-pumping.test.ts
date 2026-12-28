@@ -5,6 +5,7 @@ import { createElement } from 'react';
 
 import {
   memoryStorage,
+  ouncesStorage,
   offline,
   OPENED_AT_MS,
   openScreen,
@@ -17,7 +18,7 @@ import { LogPumpingScreen } from './index.ts';
 const open = async (
   screen: typeof DayScreen,
   server = smallServer(),
-  storage = memoryStorage(),
+  storage = ouncesStorage(),
 ) => ({
   server,
   ...(await openScreen(createElement(screen), { token: 'token-1', server, storage })),

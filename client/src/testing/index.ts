@@ -10,7 +10,7 @@ export {
   pumpingTimer,
   weighIn,
 } from './entries';
-export { memoryStorage } from './memory-storage';
+export { memoryStorage, ouncesStorage } from './memory-storage';
 export { openScreen } from './open-screen';
 export { keychain_stub } from './secure-store';
 export { router_background } from './screen-stubs';

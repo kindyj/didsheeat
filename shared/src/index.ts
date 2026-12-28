@@ -61,10 +61,12 @@ export {
 } from './entries.ts';
 export { errorReplySchema } from './error.ts';
 export {
+  dailyVolumeMlOn,
   feedingAmountOn,
   feedingScheduleListSchema,
   feedingScheduleSchema,
   feedingScheduleWriteSchema,
+  nextBottleVolumeMl,
   WEEKDAYS,
   type FeedingSchedule,
   type FeedingScheduleList,

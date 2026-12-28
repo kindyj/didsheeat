@@ -112,7 +112,7 @@ test('the owner is told what is erased, and types the name before the button wor
 
 test('after deleting a baby, every screen drops it and shows the other', async () => {
   const { text, press, type, catchUp, visited, server, texts } = await open(home_and_baby);
-  assert.ok(text().includes('4 oz'));
+  assert.ok(text().includes('118 ml'));
   await press('Delete this baby');
   await type(CONFIRMATION, BABY.name);
   await press('Delete for good');
@@ -122,7 +122,7 @@ test('after deleting a baby, every screen drops it and shows the other', async (
   const address = `https://example.test/api/babies/${BABY.id}?updated_at_ms=${OPENED_AT_MS + 1}`;
   assert.deepEqual([method, url], ['DELETE', address]);
   assert.deepEqual(visited, ['dismissTo /settings']);
-  assert.ok(!text().includes(BABY.name) && !text().includes('4 oz'));
+  assert.ok(!text().includes(BABY.name) && !text().includes('118 ml'));
   assert.ok(!text().includes('since'), 'the timer is gone');
   assert.ok(text().includes('No feeding in the last 7 days'));
   assert.equal(texts.get('chosen_baby_id'), undefined);
@@ -137,7 +137,7 @@ test('after deleting a baby, what was read of it is gone before anything new is 
   await press('Delete for good');
   await catchUp();
   assert.equal(server.requests.at(-1)?.method, 'DELETE');
-  assert.ok(!text().includes(BABY.name) && !text().includes('4 oz'));
+  assert.ok(!text().includes(BABY.name) && !text().includes('118 ml'));
 });
 
 test('deleting a baby leaves the device on the one it had switched to', async () => {
@@ -198,11 +198,11 @@ test('another caregiver’s device drops a deleted baby on its next read', async
     createElement(SettingsScreen),
   );
   const { text, passTime, catchUp, server, texts } = await open(screens, { household: BOBS });
-  assert.ok(text().includes(BABY.name) && text().includes('4 oz'));
+  assert.ok(text().includes(BABY.name) && text().includes('118 ml'));
   server.deleteBaby(BABY.id);
   await passTime(30_000);
   await catchUp();
-  assert.ok(!text().includes(BABY.name) && !text().includes('4 oz'));
+  assert.ok(!text().includes(BABY.name) && !text().includes('118 ml'));
   assert.ok(text().includes(TWIN.name));
   assert.equal(texts.get('chosen_baby_id'), undefined);
 });
@@ -235,12 +235,12 @@ test('a screen that is not looked at drops a baby another screen has seen gone',
   const { text, setFocused, catchUp, services, server } = await open(createElement(HomeScreen), {
     household: BOBS,
   });
-  assert.ok(text().includes(BABY.name) && text().includes('4 oz'));
+  assert.ok(text().includes(BABY.name) && text().includes('118 ml'));
   await setFocused(false);
   server.deleteBaby(BABY.id);
   services.shown_household.seeBabies([TWIN.id]);
   await catchUp();
-  assert.ok(!text().includes(BABY.name) && !text().includes('4 oz'));
+  assert.ok(!text().includes(BABY.name) && !text().includes('118 ml'));
 });
 
 test('deleting a baby is not offered while the household cannot be read', async () => {

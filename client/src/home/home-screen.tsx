@@ -104,7 +104,7 @@ interface LastOfEachProps {
   onMeasure: (pumping: Pumping) => void;
 }
 
-/** The last feeding, diaper and pumping, what today adds up to and the feeding amount. */
+/** The last feeding, diaper and pumping, what today adds up to and the next bottle. */
 function LastOfEach(props: LastOfEachProps) {
   const { baby_name, feedings, schedule, diapers, pumpings, onMeasure } = props;
   const { device, display_units } = useServices();
@@ -120,7 +120,7 @@ function LastOfEach(props: LastOfEachProps) {
     <>
       <LastFeeding baby_name={baby_name} feeding={feedings.at(-1)} now_ms={now_ms} />
       <Paragraph>{`${dayTotalsText(feedings.filter(isToday), units)} today`}</Paragraph>
-      {schedule && <FeedingAmount schedule={schedule} day_number={dayOfInstant(now_ms)} />}
+      {schedule && <FeedingAmount schedule={schedule} feedings={feedings} now_ms={now_ms} />}
       <LastDiaper diaper={diapers.at(-1)} todays={diapers.filter(isToday)} now_ms={now_ms} />
       {last_pumping && (
         <LastPumping

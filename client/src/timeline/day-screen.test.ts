@@ -10,6 +10,7 @@ import {
   offline,
   OPENED_AT_MS,
   openScreen,
+  ouncesStorage,
   pumping,
   smallServer,
   weighIn,
@@ -36,7 +37,10 @@ const YESTERDAYS = bottleFeeding({
 async function openDay() {
   const server = smallServer({ feedings: [YESTERDAYS, BREAST, BOTTLE] });
   const screen = createElement(DayScreen);
-  return { server, ...(await openScreen(screen, { token: 'token-1', server })) };
+  return {
+    server,
+    ...(await openScreen(screen, { token: 'token-1', server, storage: ouncesStorage() })),
+  };
 }
 
 test('today lists its feedings, the newest first, and adds them up', async () => {
@@ -110,7 +114,11 @@ test('a new time for a feeding is by this device’s offset', async () => {
 
 test('a breast feeding keeps its seconds when only its side is edited', async () => {
   const server = smallServer({ feedings: [breastFeeding({ duration_secs: 754 })] });
-  const { press } = await openScreen(createElement(DayScreen), { token: 'token-1', server });
+  const { press } = await openScreen(createElement(DayScreen), {
+    token: 'token-1',
+    server,
+    storage: ouncesStorage(),
+  });
   await press('3:10 am');
   await press('Right');
   await press('Save changes');
@@ -156,7 +164,11 @@ test('a day shows every kind of entry in one list by time, and adds up each kind
     pumpings: [pumping({ ...at(1), left_volume_ml: 59, right_volume_ml: 59 })],
     weigh_ins: [weighIn({ ...at(2.5), weight_grams: 3416 })],
   });
-  const { text } = await openScreen(createElement(DayScreen), { token: 'token-1', server });
+  const { text } = await openScreen(createElement(DayScreen), {
+    token: 'token-1',
+    server,
+    storage: ouncesStorage(),
+  });
   assert.ok(text().includes('2 feedings, 4 oz from bottles'));
   assert.ok(text().includes('1 diaper, 1 wet and 1 dirty'));
   assert.ok(text().includes('1 pumping, 4 oz'));

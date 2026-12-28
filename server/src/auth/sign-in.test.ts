@@ -44,7 +44,7 @@ test('signing up, confirming and signing in gives a caregiver in a household of 
   const household = householdSchema.parse(
     await (await server.api('GET', '/household', session)).json(),
   );
-  assert.equal(household.display_units, 'us');
+  assert.equal(household.display_units, 'metric');
   assert.deepEqual(
     household.caregivers.map(({ email }) => email),
     [ADA.email],

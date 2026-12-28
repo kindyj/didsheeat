@@ -9,6 +9,7 @@ import {
   offline,
   OPENED_AT_MS,
   openScreen,
+  ouncesStorage,
   pumping,
   pumpingTimer,
   smallServer,
@@ -19,7 +20,10 @@ const HOUR_MS = 60 * MINUTE_MS;
 
 async function openHome(server = smallServer()) {
   const screen = createElement(HomeScreen);
-  return { server, ...(await openScreen(screen, { token: 'token-1', server })) };
+  return {
+    server,
+    ...(await openScreen(screen, { token: 'token-1', server, storage: ouncesStorage() })),
+  };
 }
 
 test('the main pumping button opens the form and starts no timer', async () => {
