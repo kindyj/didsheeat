@@ -33,6 +33,7 @@ const editedWeighIn = (baby_id: string): WeighInWrite => ({
   utc_offset_mins: 60,
   updated_at_ms: TEST_NOW_MS + 1,
   weight_grams: 4300,
+  is_clothed: false,
   note: null,
 });
 
@@ -46,6 +47,14 @@ test('a weigh-in is kept as sent, with who logged it', async (t) => {
   const sent = { ...weighIn(baby_id), id, caregiver_id: ada.id, is_deleted: false };
   assert.deepEqual(await response.json(), sent);
   assert.deepEqual(await listWeighIns(bob, baby_id), [sent]);
+});
+
+test('a weigh-in keeps that nobody said whether the baby was clothed', async (t) => {
+  const { ada, baby_id } = await serverWithCaregivers(t);
+  const unsaid = { ...weighIn(baby_id), is_clothed: null };
+  await ada.api('PUT', `/weigh-ins/${randomUUID()}`, unsaid);
+  const [kept] = await listWeighIns(ada, baby_id);
+  assert.equal(kept?.is_clothed, null);
 });
 
 test('sending a weigh-in twice leaves one row, unchanged', async (t) => {

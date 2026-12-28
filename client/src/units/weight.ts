@@ -4,6 +4,7 @@ import { readNumber, shortNumber } from './numbers.ts';
 import type { DisplayUnits } from './volume.ts';
 
 const GRAMS_PER_OZ = 28.349523125;
+const GRAMS_PER_UNIT = { us: 16 * GRAMS_PER_OZ, metric: 1000 };
 const HUNDREDTHS_PER_POUND = 16 * 100;
 
 /** A weight as it stands in the fields of a form. Metric units use the last one, US units the others. */
@@ -15,9 +16,30 @@ export interface TypedWeight {
 
 export const NO_WEIGHT: TypedWeight = { pounds: '', ounces: '', kilograms: '' };
 
+/**
+ * What a scale showed with somebody holding the baby on it, and with the same person alone, as they
+ * stand in a form: in kilograms, or in pounds with a decimal.
+ */
+export interface TypedReadings {
+  together: string;
+  alone: string;
+}
+
 /** The weight typed, in grams, or nothing when it is not one the server takes. */
 export function readWeight(typed: TypedWeight, units: DisplayUnits): number | undefined {
   const grams = units === 'us' ? readPoundsAndOunces(typed) : readKilograms(typed);
+  return weighInWriteSchema.shape.weight_grams.safeParse(grams).data;
+}
+
+/**
+ * The baby's weight in grams by two readings, or nothing when they do not leave one the server
+ * takes. It is rounded once: two rounded readings can be a gram out.
+ */
+export function readDifference(readings: TypedReadings, units: DisplayUnits): number | undefined {
+  const together = readNumber(readings.together);
+  const alone = readNumber(readings.alone);
+  if (together === undefined || !alone) return undefined;
+  const grams = Math.round((together - alone) * GRAMS_PER_UNIT[units]);
   return weighInWriteSchema.shape.weight_grams.safeParse(grams).data;
 }
 

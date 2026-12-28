@@ -300,6 +300,15 @@ const FEEDINGS_PER_DAY = `
     CHECK (feedings_per_day BETWEEN 1 AND 24);
 `;
 
+/**
+ * Whether the baby was clothed. A weigh-in saved before has neither, and so has a marker, as its
+ * contents are erased.
+ */
+const CLOTHED_WEIGH_INS = `
+  ALTER TABLE weigh_ins ADD COLUMN is_clothed INTEGER
+    CHECK (is_clothed IS NULL OR (is_clothed IN (0, 1) AND is_deleted = 0));
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -310,6 +319,7 @@ export const MIGRATIONS = [
   BABY_MARKERS,
   FEEDING_SCHEDULES,
   FEEDINGS_PER_DAY,
+  CLOTHED_WEIGH_INS,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

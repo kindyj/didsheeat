@@ -13,6 +13,8 @@ export const weighInWriteSchema = z.object({
   ...everyEntry,
   baby_id: deviceMadeIdSchema,
   weight_grams: z.int().min(200).max(50_000),
+  /** Null when nobody said, as for a weigh-in saved before it was asked. */
+  is_clothed: z.boolean().nullable(),
 });
 
 export const weighInSchema = z.intersection(weighInWriteSchema, savedEntrySchema);

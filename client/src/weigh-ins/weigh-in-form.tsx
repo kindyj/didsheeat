@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { readPastWhen, whenAt, WhenField } from '@/days';
 import { NoteField, readNote, useEntrySave, type EntryStamp } from '@/entries';
 import { useChoice, useServices } from '@/services';
-import { Button, Problem, ShownError, TextField } from '@/ui';
-import { NO_WEIGHT, readWeight, typedWeight, type TypedWeight } from '@/units';
+import { Button, ChoiceRow, Problem, ShownError } from '@/ui';
+import { firstWeighing, readWeighing } from './weighing';
+import { WeighingFields } from './weighing-fields';
 
 interface WeighInFormProps {
   baby_id: string;
@@ -14,18 +15,10 @@ interface WeighInFormProps {
   onSaved: () => void;
 }
 
-const FIELDS = {
-  us: [
-    { name: 'pounds', label: 'Pounds' },
-    { name: 'ounces', label: 'Ounces' },
-  ],
-  metric: [{ name: 'kilograms', label: 'Weight in kg' }],
-} as const;
-
-const PROBLEMS = {
-  us: 'Enter whole pounds, and ounces below 16, from 7.1 oz to 110 lb.',
-  metric: 'Enter the weight in kg, from 0.2 to 50.',
-};
+const CLOTHES = [
+  { value: 'clothed', label: 'Clothed' },
+  { value: 'unclothed', label: 'Unclothed' },
+] as const;
 
 export function WeighInForm({ baby_id, weigh_in, onSaved }: WeighInFormProps) {
   const { api, device, display_units } = useServices();
@@ -37,9 +30,8 @@ export function WeighInForm({ baby_id, weigh_in, onSaved }: WeighInFormProps) {
     onSaved,
   });
 
-  const [typed, setTyped] = useState<TypedWeight>(() =>
-    weigh_in ? typedWeight(weigh_in.weight_grams, units) : NO_WEIGHT,
-  );
+  const [weighing, setWeighing] = useState(() => firstWeighing(weigh_in?.weight_grams, units));
+  const [is_clothed, setIsClothed] = useState(weigh_in?.is_clothed ?? null);
   const [note, setNote] = useState(weigh_in?.note ?? '');
   const [when, setWhen] = useState(() =>
     whenAt(weigh_in?.occurred_at_ms ?? device.nowMs(), device.utcOffsetMinsAt),
@@ -47,11 +39,13 @@ export function WeighInForm({ baby_id, weigh_in, onSaved }: WeighInFormProps) {
 
   const submit = () =>
     save(() => {
-      const weight_grams = readWeight(typed, units);
-      if (weight_grams === undefined) throw new ShownError(PROBLEMS[units]);
+      const weight_grams = readWeighing(weighing, units);
+      // One from before it was asked may go on saying neither.
+      if (is_clothed === null && !weigh_in) throw new ShownError('Choose clothed or unclothed.');
       return {
         baby_id,
         weight_grams,
+        is_clothed,
         occurred_at_ms: readPastWhen(when, device),
         note: readNote(note),
       };
@@ -59,15 +53,13 @@ export function WeighInForm({ baby_id, weigh_in, onSaved }: WeighInFormProps) {
 
   return (
     <>
-      {FIELDS[units].map(({ name, label }) => (
-        <TextField
-          key={name}
-          label={label}
-          value={typed[name]}
-          inputMode="decimal"
-          onChangeText={(text) => setTyped({ ...typed, [name]: text })}
-        />
-      ))}
+      <WeighingFields weighing={weighing} units={units} onChange={setWeighing} />
+      <ChoiceRow
+        label="Clothes"
+        choices={CLOTHES}
+        value={is_clothed === null ? undefined : is_clothed ? 'clothed' : 'unclothed'}
+        onChoose={(clothes) => setIsClothed(clothes === 'clothed')}
+      />
       <WhenField label="Time" when={when} onChange={setWhen} />
       <NoteField note={note} onChange={setNote} />
       <Problem words={problem} />

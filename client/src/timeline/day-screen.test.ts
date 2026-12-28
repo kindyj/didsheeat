@@ -162,7 +162,7 @@ test('a day shows every kind of entry in one list by time, and adds up each kind
     feedings: [breastFeeding(at(3)), bottleFeeding(at(0))],
     diapers: [diaper({ ...at(2), is_dirty: true })],
     pumpings: [pumping({ ...at(1), left_volume_ml: 59, right_volume_ml: 59 })],
-    weigh_ins: [weighIn({ ...at(2.5), weight_grams: 3416 })],
+    weigh_ins: [weighIn({ ...at(2.5), weight_grams: 3416, is_clothed: true })],
   });
   const { text } = await openScreen(createElement(DayScreen), {
     token: 'token-1',
@@ -176,7 +176,7 @@ test('a day shows every kind of entry in one list by time, and adds up each kind
     '4 oz of formula',
     'Pumped 4 oz in 15 min',
     'Wet and dirty diaper',
-    'Weighed 7 lb 8.5 oz',
+    'Weighed 7 lb 8.5 oz, clothed',
     'Left side, 10 min',
   ].map((words) => text().indexOf(words));
   assert.ok(places.every((place) => place >= 0));

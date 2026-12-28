@@ -31,12 +31,14 @@ test('a weight typed in pounds and ounces is sent in grams', async () => {
   const { type, press, server, visited } = await open(LogWeighInScreen);
   await type('Pounds', '7');
   await type('Ounces', '8.5');
+  await press('Unclothed');
   await press('Save weigh-in');
   const [saved] = server.writes();
   assert.match(saved?.url ?? '', /\/api\/weigh-ins\/[0-9a-f-]{36}$/);
   assert.deepEqual(saved?.body, {
     baby_id: BABY.id,
     weight_grams: 3416,
+    is_clothed: false,
     occurred_at_ms: OPENED_AT_MS,
     utc_offset_mins: 0,
     note: null,
@@ -49,8 +51,10 @@ test('a caregiver who chose metric units types kilograms', async () => {
   const storage = memoryStorage(new Map([['display_units', 'metric']]));
   const { type, press, server } = await open(LogWeighInScreen, smallServer(), storage);
   await type('Weight in kg', '3.45');
+  await press('Clothed');
   await press('Save weigh-in');
   assert.equal(server.kept.weigh_ins[0]?.weight_grams, 3450);
+  assert.equal(server.kept.weigh_ins[0]?.is_clothed, true);
 });
 
 test('what is not a weight is not sent, and a save that fails can be sent again', async () => {
@@ -64,6 +68,11 @@ test('what is not a weight is not sent, and a save that fails can be sent again'
   assert.deepEqual(server.writes(), []);
 
   await type('Ounces', '7');
+  await press('Save weigh-in');
+  assert.ok(text().includes('Choose clothed or unclothed.'));
+  assert.deepEqual(server.writes(), []);
+
+  await press('Clothed');
   server.failure = offline;
   await press('Save weigh-in');
   assert.ok(text().includes('cannot be reached'));
@@ -75,7 +84,7 @@ test('what is not a weight is not sent, and a save that fails can be sent again'
 
 test('the weigh-ins before are listed below the form, the newest first, and can be changed', async () => {
   const weigh_ins = [
-    weighIn({ occurred_at_ms: OPENED_AT_MS - 20 * DAY_MS, weight_grams: 3175 }),
+    weighIn({ occurred_at_ms: OPENED_AT_MS - 20 * DAY_MS, weight_grams: 3175, is_clothed: true }),
     weighIn({
       id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       occurred_at_ms: OPENED_AT_MS - 2 * DAY_MS,
@@ -87,6 +96,8 @@ test('the weigh-ins before are listed below the form, the newest first, and can 
     smallServer({ weigh_ins }),
   );
   assert.ok(text().indexOf('7 lb 8.5 oz') < text().indexOf('7 lb 0 oz'));
+  assert.ok(text().includes('7 lb 0 oz, clothed'));
+  assert.ok(!text().includes('8.5 oz,'), 'nothing is said of one from before');
   assert.ok(text().includes('Wed, Dec 31') && text().includes('Sat, Dec 13'));
 
   await press('Wed, Dec 31');
@@ -107,6 +118,7 @@ test('a weigh-in is changed and deleted from the day', async () => {
   assert.deepEqual(server.writes()[0]?.body, {
     baby_id: BABY.id,
     weight_grams: 3416,
+    is_clothed: null,
     occurred_at_ms: OPENED_AT_MS,
     utc_offset_mins: 0,
     note: null,

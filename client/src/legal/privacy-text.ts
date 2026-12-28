@@ -43,7 +43,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Feeding entries: breast (side and duration) or bottle (breast milk, formula or fortified breast milk, the amount, and whether the milk came from the freezer).',
         'Pumping entries: the amount from each side, how much was frozen, and the duration.',
         'Diaper entries: wet, dirty or both.',
-        'Weigh-in entries: the baby’s weight.',
+        'Weigh-in entries: the baby’s weight, and whether the baby was clothed or unclothed.',
         'Any note you add to an entry.',
         'With each entry: when it happened, which baby it is about (except for pumping), when it was last changed and which caregiver recorded it.',
         'With each entry and timer: your time zone’s difference from standard time, so “today” is right for you.',

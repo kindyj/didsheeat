@@ -101,6 +101,7 @@ export function weighIn(baby_id: string, updated_at_ms = TEST_NOW_MS): WeighInWr
     note: 'a weigh-in note',
     updated_at_ms,
     weight_grams: 4200,
+    is_clothed: true,
   };
 }
 

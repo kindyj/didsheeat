@@ -10,4 +10,12 @@ export {
   volumeText,
   type DisplayUnits,
 } from './volume';
-export { NO_WEIGHT, readWeight, typedWeight, weightText, type TypedWeight } from './weight';
+export {
+  NO_WEIGHT,
+  readDifference,
+  readWeight,
+  typedWeight,
+  weightText,
+  type TypedReadings,
+  type TypedWeight,
+} from './weight';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { NO_WEIGHT, readWeight, typedWeight, weightText } from './weight.ts';
+import { NO_WEIGHT, readDifference, readWeight, typedWeight, weightText } from './weight.ts';
 
 const inPounds = (pounds: string, ounces: string) => ({ ...NO_WEIGHT, pounds, ounces });
 const inKilograms = (kilograms: string) => ({ ...NO_WEIGHT, kilograms });
@@ -32,6 +32,31 @@ test('what is not a weight, or one no baby has, is refused', () => {
   }
   for (const kilograms of ['', '0.1', '51', '3450', '-3']) {
     assert.equal(readWeight(inKilograms(kilograms), 'metric'), undefined, kilograms);
+  }
+});
+
+test('the difference of two readings is a weight, rounded once', () => {
+  assert.equal(readDifference({ together: '75.3', alone: '71.2' }, 'metric'), 4100);
+  assert.equal(readDifference({ together: ' 75,35 ', alone: '71.2' }, 'metric'), 4150);
+  assert.equal(readDifference({ together: '163.4', alone: '155.2' }, 'us'), 3719);
+  // Each reading rounded to a gram alone would come to 3628.
+  assert.equal(readDifference({ together: '8.2', alone: '0.2' }, 'us'), 3629);
+});
+
+test('a reading may be far more than a baby weighs, and the difference may not', () => {
+  assert.equal(readDifference({ together: '204', alone: '200' }, 'metric'), 4000);
+  for (const [together, alone] of [
+    ['', ''],
+    ['75', ''],
+    ['', '71'],
+    ['75', 'seventy'],
+    ['75', '0'],
+    ['71', '71'],
+    ['71', '75'],
+    ['71.1', '71'],
+    ['121.1', '71'],
+  ] as const) {
+    assert.equal(readDifference({ together, alone }, 'metric'), undefined, `${together}, ${alone}`);
   }
 });
 

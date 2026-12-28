@@ -195,7 +195,7 @@ const CONTENTS: Record<string, Record<string, string>> = {
     frozen_volume_ml: '1',
     duration_secs: '0',
   },
-  weigh_ins: { ...EVERY_ENTRYS_CONTENTS, weight_grams: '1' },
+  weigh_ins: { ...EVERY_ENTRYS_CONTENTS, weight_grams: '1', is_clothed: '0' },
 };
 
 for (const [table, contents] of Object.entries(CONTENTS)) {

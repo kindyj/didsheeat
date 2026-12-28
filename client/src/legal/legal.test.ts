@@ -140,7 +140,7 @@ test('the privacy policy names everything that is stored', () => {
     'amount from each side, how much was frozen, and the duration',
     'diaper entries',
     'wet, dirty or both',
-    'weigh-in entries: the baby’s weight',
+    'weigh-in entries: the baby’s weight, and whether the baby was clothed or unclothed',
     'note',
     'when it happened',
     'which baby',
