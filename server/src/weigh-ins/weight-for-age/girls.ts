@@ -1,7 +1,7 @@
 /**
  * Weight-for-age of girls by day, from birth to 1,826 days: the World Health Organization's Child
- * Growth Standards. Copyright World Health Organization. Licensed under GPL-3: see `LICENSE` beside
- * this file.
+ * Growth Standards. Copyright World Health Organization. Licensed under GPL-3: its text
+ * is `server/src/weigh-ins/weight-for-age/LICENSE` of https://github.com/kindyj/didsheeat.
  *
  * Changed on 2026-12-27 from `data-raw/growthstandards/weianthro.txt` of
  * https://github.com/WorldHealthOrganization/anthro at commit b776d8a: the rows of girls only, ten days

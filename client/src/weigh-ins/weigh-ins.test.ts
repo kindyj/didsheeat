@@ -114,6 +114,7 @@ test('a weigh-in says its percentile, in the list and in the day, when it has on
     [1, '1st percentile for'],
     [22.3, '22nd percentile for'],
     [3, '3rd percentile for'],
+    [11, '11th percentile for'],
     [11.9, '12th percentile for'],
     [13, '13th percentile for'],
     [99, '99th percentile for'],

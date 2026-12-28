@@ -37,3 +37,10 @@ test('the sex of a baby is shown in its form, and can be taken away', async () =
   await press('Save changes');
   assert.equal(server.kept.babies[0]?.sex, null);
 });
+
+test('the keyboard does not save a baby before the sex below the fields can be chosen', async () => {
+  const server = smallServer({ babies: [] });
+  const { type, field } = await openScreen(screen, { token: 'token-1', server });
+  await type('Name', 'Mockling');
+  assert.equal(field('Due date (optional)').onSubmitEditing, undefined);
+});

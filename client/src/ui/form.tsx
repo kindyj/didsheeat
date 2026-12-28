@@ -39,6 +39,9 @@ export function Form<Name extends string = never>({
       await onSubmit(values as Record<Name, string>);
     });
 
+  // The keyboard sends from the last field only when nothing is left to choose below it.
+  const last_typed = children ? undefined : fields.length - 1;
+
   return (
     <View style={styles.form}>
       {fields.map(({ name, label, kind, first_text }, index) => (
@@ -52,7 +55,7 @@ export function Form<Name extends string = never>({
           onChangeText={(text) => {
             typed.current[name] = text;
           }}
-          onSubmitEditing={index === fields.length - 1 ? submit : undefined}
+          onSubmitEditing={index === last_typed ? submit : undefined}
         />
       ))}
       {children}
