@@ -17,16 +17,25 @@ interface PageProps {
 }
 
 /** One narrow column below a title, which scrolls clear of the keyboard. */
-export function Page({
+export function Page({ children, ...top }: PageProps) {
+  return (
+    <Column>
+      <PageTop {...top} />
+      {children}
+    </Column>
+  );
+}
+
+/** The way back and the title alone, for a page that arranges itself. */
+export function PageTop({
   title,
   has_home_link = false,
   back_link = has_home_link ? { href: '/', label: 'Home' } : undefined,
   has_small_title = false,
-  children,
-}: PageProps) {
+}: Omit<PageProps, 'children'>) {
   const theme = useTheme();
   return (
-    <Column>
+    <>
       {back_link && (
         <Link href={back_link.href} dismissTo style={[styles.link, { color: theme.link }]}>
           {back_link.label}
@@ -39,8 +48,7 @@ export function Page({
       >
         {title}
       </Text>
-      {children}
-    </Column>
+    </>
   );
 }
 

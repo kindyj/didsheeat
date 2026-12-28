@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  aboutVolumeText,
   readVolume,
   readVolumeOrZero,
   sumText,
@@ -73,4 +74,12 @@ test('a sum is written to a tenth of an ounce, but one amount alone as it was ty
   assert.equal(sumText([0, 96], 'us'), '3.25 oz');
   assert.equal(sumText([0, 0], 'us'), '0 oz');
   assert.equal(sumText([96, 126], 'metric'), '222 ml');
+});
+
+test('a total of bottles in ounces is to the half ounce, unless it is one or very small', () => {
+  assert.equal(aboutVolumeText(89, 8, 'us'), 'about 24 oz');
+  assert.equal(aboutVolumeText(104, 7, 'us'), 'about 24.5 oz');
+  assert.equal(aboutVolumeText(104, 1, 'us'), '3.5 oz');
+  assert.equal(aboutVolumeText(7, 2, 'us'), '0.47 oz');
+  assert.equal(aboutVolumeText(90, 8, 'metric'), '720 ml');
 });

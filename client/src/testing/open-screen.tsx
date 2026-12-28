@@ -133,6 +133,13 @@ export async function openScreen(
     field: findField,
     /** What a button or a choice on the page was given. */
     button: findButton,
+    /** How the one button heard in these words is heard in full. */
+    buttonMatching(heard: RegExp): string {
+      const labels = [...shown_buttons].map(({ accessibilityLabel }) => accessibilityLabel ?? '');
+      const [label, ...others] = labels.filter((known) => heard.test(known));
+      assert.ok(label !== undefined && others.length === 0, `one button heard as ${heard}`);
+      return label;
+    },
     type(label: string, text: string) {
       const { onChangeText } = findField(label);
       assert.ok(onChangeText, `a field to type in labelled ${label}`);
@@ -151,7 +158,10 @@ export async function openScreen(
 
 /** What a button on the page was given. */
 function findButton(label: string) {
-  const button = [...shown_buttons].find(({ children }) => isLabelled(children, label));
+  const button = [...shown_buttons].find(
+    ({ accessibilityLabel, children }) =>
+      accessibilityLabel === label || isLabelled(children, label),
+  );
   assert.ok(button, `a button labelled ${label}`);
   return button;
 }

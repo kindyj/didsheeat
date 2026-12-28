@@ -1,20 +1,31 @@
 import { Link, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
 import { Button } from './button';
+import { PressShield } from './press-shield';
 
 interface SheetProps {
   title: string;
   is_open: boolean;
+  /** `Done` where what was changed in the sheet is taken as it closes. */
+  close_label?: string;
   onClose: () => void;
   children: ReactNode;
 }
 
 /** What a press brings up from the bottom, over the screen it belongs to. */
-export function Sheet({ title, is_open, onClose, children }: SheetProps) {
+export function Sheet({ title, is_open, close_label = 'Close', onClose, children }: SheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -25,9 +36,13 @@ export function Sheet({ title, is_open, onClose, children }: SheetProps) {
       onRequestClose={onClose}
       aria-label={title}
     >
-      <View style={[styles.scrim, { backgroundColor: theme.scrim }]}>
+      {/* A sheet is where the keyboard comes up, so all of it has to move. */}
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={[styles.scrim, { backgroundColor: theme.scrim }]}
+      >
         {/*
-         * Close does the same for whoever cannot see what is around the sheet. This is no Pressable:
+         * The button does the same for whoever cannot see what is around the sheet. This is no Pressable:
          * one takes the focus as the sheet opens, on the web even with a tabIndex of -1.
          */}
         <View
@@ -37,7 +52,6 @@ export function Sheet({ title, is_open, onClose, children }: SheetProps) {
           onResponderRelease={onClose}
         />
         <ScrollView
-          automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           alwaysBounceVertical={false}
           style={[styles.sheet, { backgroundColor: theme.raised }]}
@@ -55,12 +69,14 @@ export function Sheet({ title, is_open, onClose, children }: SheetProps) {
               >
                 {title}
               </Text>
-              <Button label="Close" tone="plain" onPress={onClose} />
+              <Button label={close_label} tone="plain" onPress={onClose} />
             </View>
             {children}
           </View>
         </ScrollView>
-      </View>
+        {/* The press that opened the sheet may be the first of two. */}
+        <PressShield />
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

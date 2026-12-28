@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
 
 interface BarPageProps {
-  /** What stays at the bottom, under a thumb, whatever is scrolled. */
-  bar: ReactNode;
+  /** What stays at the bottom, under a thumb, whatever is scrolled. Nothing while there is none. */
+  bar?: ReactNode;
   children: ReactNode;
 }
 
@@ -22,13 +22,18 @@ export function BarPage({ bar, children }: BarPageProps) {
       >
         <View style={styles.column}>{children}</View>
       </ScrollView>
-      <ScrollView
-        alwaysBounceVertical={false}
-        style={[styles.bar, { backgroundColor: theme.raised }]}
-        contentContainerStyle={[styles.barContent, { paddingBottom: Math.max(insets.bottom, 12) }]}
-      >
-        <View style={[styles.column, styles.barColumn]}>{bar}</View>
-      </ScrollView>
+      {bar && (
+        <ScrollView
+          alwaysBounceVertical={false}
+          style={[styles.bar, { backgroundColor: theme.raised }]}
+          contentContainerStyle={[
+            styles.barContent,
+            { paddingBottom: Math.max(insets.bottom, 12) },
+          ]}
+        >
+          <View style={[styles.column, styles.barColumn]}>{bar}</View>
+        </ScrollView>
+      )}
     </View>
   );
 }
