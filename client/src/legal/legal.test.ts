@@ -167,6 +167,7 @@ test('the privacy policy names everything kept on the device', () => {
     'if you sign out without a connection',
     'dark or light',
     'ounces or millilitres',
+    'kilograms or pounds for weigh-ins',
     'which baby you last switched to',
     'the website’s own files (its pages, code and pictures), kept by your browser',
     'they hold none of your records',

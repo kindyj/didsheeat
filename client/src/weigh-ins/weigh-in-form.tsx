@@ -3,8 +3,9 @@ import { useState } from 'react';
 
 import { readPastWhen, whenAt, WhenField } from '@/days';
 import { NoteField, readNote, useEntrySave, type EntryStamp } from '@/entries';
-import { useChoice, useServices } from '@/services';
+import { useServices } from '@/services';
 import { Button, ChoiceRow, Problem, ShownError } from '@/ui';
+import { useWeighInUnits, WeighInUnitsChoice } from './weigh-in-units';
 import { firstWeighing, readWeighing } from './weighing';
 import { WeighingFields } from './weighing-fields';
 
@@ -21,8 +22,8 @@ const CLOTHES = [
 ] as const;
 
 export function WeighInForm({ baby_id, weigh_in, onSaved }: WeighInFormProps) {
-  const { api, device, display_units } = useServices();
-  const units = useChoice(display_units);
+  const { api, device } = useServices();
+  const units = useWeighInUnits();
   const { is_sending, problem, save } = useEntrySave<Omit<WeighInWrite, keyof EntryStamp>>({
     kind_name: 'weigh-in',
     entry: weigh_in,
@@ -51,8 +52,12 @@ export function WeighInForm({ baby_id, weigh_in, onSaved }: WeighInFormProps) {
       };
     });
 
+  // A reading typed in one unit would be read as the other, so no typed weight outlasts its units.
+  const emptyWeights = () => setWeighing({ ...firstWeighing(undefined, units), way: weighing.way });
+
   return (
     <>
+      {!weigh_in && <WeighInUnitsChoice onChange={emptyWeights} />}
       <WeighingFields weighing={weighing} units={units} onChange={setWeighing} />
       <ChoiceRow
         label="Clothes"
