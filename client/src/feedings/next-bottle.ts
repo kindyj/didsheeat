@@ -7,6 +7,7 @@ import {
 } from '@didsheeat/shared';
 
 import { volumeText, type DisplayUnits } from '@/units';
+import { feedingsText } from './schedule-words';
 
 const COUNTED_DAYS = [1, 2, 3];
 
@@ -27,8 +28,7 @@ export function dailyAmountText(
   day_number: number,
   units: DisplayUnits,
 ): string {
-  const { feedings_per_day } = schedule;
-  const feedings = feedings_per_day === 1 ? '1 feeding' : `${feedings_per_day} feedings`;
+  const feedings = feedingsText(schedule.feedings_per_day);
   return `${volumeText(dailyVolumeMlOn(schedule, day_number), units)} a day in ${feedings}`;
 }
 

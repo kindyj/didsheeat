@@ -84,7 +84,7 @@ test('a baby’s feeding schedule opens for that baby, whichever was looked at',
     storage,
   });
   await schedule.catchUp();
-  assert.ok(schedule.text().includes('Feeding schedule for Mockling'));
+  assert.ok(/Mockling\s+has/.test(schedule.text()));
 });
 
 test('the feeding schedule is a button, which a keyboard can press, and has no address', async () => {

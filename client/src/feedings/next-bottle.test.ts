@@ -12,6 +12,7 @@ import {
   OPENED_AT_MS,
   openScreen,
   ouncesStorage,
+  scheduleParts,
   smallServer,
 } from '../testing/index.ts';
 import { FeedingScheduleScreen, LogBottleScreen } from './index.ts';
@@ -39,7 +40,7 @@ async function open(
   const opening = { token: 'token-1', server, ...device };
   const opened = await openScreen(createElement(screen), opening);
   await opened.catchUp();
-  return { server, ...opened };
+  return { server, ...opened, ...scheduleParts(opened) };
 }
 
 test('home shows the next bottle, which grows with the time since the last feeding', async () => {
@@ -146,30 +147,32 @@ test('the next bottle is in ounces for a caregiver who chose them', async () => 
 
 test('the schedule form starts with 8 feedings a day, and shows and saves the baby’s own', async () => {
   const first = await open(FeedingScheduleScreen, {});
-  assert.equal(first.field('Feedings per day').value, '8');
+  assert.equal(first.shown('feedings'), '8 feedings');
+  await first.openPart('feedings');
   assert.equal(first.field('Feedings per day').inputMode, 'numeric');
 
   const ten = feedingSchedule({ feedings_per_day: 10 });
-  const { field, type, press, server } = await open(FeedingScheduleScreen, {
+  const { press, server, change, shown } = await open(FeedingScheduleScreen, {
     feeding_schedules: [ten],
   });
-  assert.equal(field('Feedings per day').value, '10');
-  await type('Feedings per day', '12');
+  assert.equal(shown('feedings'), '10 feedings');
+  await change('feedings', '12');
   await press('Save schedule');
   assert.equal(server.kept.feeding_schedules[0]?.feedings_per_day, 12);
 });
 
 test('feedings a day that are not a whole number from 1 to 24 are not sent', async () => {
-  const { text, type, press, server } = await open(FeedingScheduleScreen, {
+  const { text, press, server, change, shown } = await open(FeedingScheduleScreen, {
     feeding_schedules: [SCHEDULE],
   });
   for (const wrong of ['', 'lots', '0', '7.5', '25']) {
-    await type('Feedings per day', wrong);
-    await press('Save schedule');
+    await change('feedings', wrong);
     assert.ok(text().includes('Enter the feedings per day as a whole number, up to 24.'), wrong);
   }
+  await press('Leave it as it was');
+  assert.equal(shown('feedings'), '8 feedings');
   assert.deepEqual(server.writes(), []);
-  await type('Feedings per day', '24');
+  await change('feedings', '24');
   await press('Save schedule');
   assert.equal(server.kept.feeding_schedules[0]?.feedings_per_day, 24);
 });

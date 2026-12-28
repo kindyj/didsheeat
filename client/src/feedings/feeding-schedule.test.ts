@@ -12,6 +12,7 @@ import {
   offline,
   OPENED_AT_MS,
   openScreen,
+  scheduleParts,
   smallServer,
 } from '../testing/index.ts';
 import { EditFeeding, FeedingScheduleScreen, LogBottleScreen } from './index.ts';
@@ -31,7 +32,8 @@ async function open(
   const opening = { token: 'token-1', server, storage, utc_offset_mins };
   const opened = await openScreen(createElement(screen), opening);
   await opened.catchUp();
-  return { server, ...opened };
+  const parts = scheduleParts(opened, display_units === 'us' ? 'oz' : 'ml');
+  return { server, ...opened, ...parts };
 }
 const withSchedule = (changed: Parameters<typeof feedingSchedule>[0]) =>
   smallServer({ feeding_schedules: [feedingSchedule(changed)] });
@@ -146,30 +148,31 @@ test('each twin’s bottle starts with that twin’s amount', async () => {
 });
 
 test('a first schedule is set for the baby, and the caregiver goes home', async () => {
-  const { type, press, server, visited } = await open(FeedingScheduleScreen, smallServer());
-  await type('Feeding amount today in ml', '100');
-  await type('Goes up by, in ml', '4');
-  await press('Thu');
-  await press('Mon');
-  await press('Sat');
-  await press('Sat');
+  const { press, server, visited, passTime, change, pressDays } = await open(
+    FeedingScheduleScreen,
+    smallServer(),
+  );
+  await change('bottle', '100');
+  await change('step', '4');
+  await pressDays('Thu', 'Mon', 'Sat', 'Sat');
   await press('Save schedule');
   const [saved] = server.writes();
   assert.ok(saved?.url.endsWith(`/api/feeding-schedules/${BABY.id}`));
   const { baby_id, ...expected } = feedingSchedule({});
   assert.equal(baby_id, BABY.id);
   assert.deepEqual(saved?.body, expected);
+  await passTime(1000);
   assert.deepEqual(visited, ['dismissTo /']);
 });
 
 test('changing a schedule starts from today’s amount, so that no step is taken twice', async () => {
   const server = withSchedule({ set_at_ms: OPENED_AT_MS - 7 * DAY_MS, maximum_volume_ml: 150 });
-  const { field, press, type } = await open(FeedingScheduleScreen, server);
-  assert.equal(field('Feeding amount today in ml').value, '108');
-  assert.equal(field('Goes up by, in ml').value, '4');
-  assert.equal(field('Maximum in ml (optional)').value, '150');
-  await press('Paused');
-  await type('Maximum in ml (optional)', '');
+  const { press, change, shown, choosePause } = await open(FeedingScheduleScreen, server);
+  assert.equal(shown('bottle'), '108 ml');
+  assert.equal(shown('step'), '4 ml');
+  assert.equal(shown('maximum'), '150 ml');
+  await choosePause('No, paused');
+  await change('maximum', '');
   await press('Save schedule');
   const { baby_id, ...expected } = feedingSchedule({
     volume_ml: 108,
@@ -183,51 +186,58 @@ test('changing a schedule starts from today’s amount, so that no step is taken
 
 test('a paused schedule goes on from its amount, with no step for the days it was paused', async () => {
   const server = withSchedule({ set_at_ms: OPENED_AT_MS - 7 * DAY_MS, is_paused: true });
-  const { press } = await open(FeedingScheduleScreen, server);
-  await press('Running');
+  const { press, choosePause } = await open(FeedingScheduleScreen, server);
+  await choosePause('Yes, going up');
   await press('Save schedule');
   const { volume_ml, set_at_ms, is_paused } = server.kept.feeding_schedules[0] ?? {};
   assert.deepEqual([volume_ml, set_at_ms, is_paused], [100, OPENED_AT_MS, false]);
 });
 
 test('a schedule saved after midnight counts from when its amount was shown or typed', async () => {
-  const { press, type, passTime, server } = await open(FeedingScheduleScreen);
+  const shown_first = await open(FeedingScheduleScreen);
+  await shown_first.passTime(3 * DAY_MS);
+  await shown_first.press('Save schedule');
+  assert.equal(shown_first.server.kept.feeding_schedules[0]?.set_at_ms, OPENED_AT_MS);
+
+  const { change, press, passTime, server } = await open(FeedingScheduleScreen);
   await passTime(3 * DAY_MS);
-  await press('Save schedule');
-  const setAt = (index: number) =>
-    (server.writes()[index]?.body as { set_at_ms: number }).set_at_ms;
-  assert.equal(setAt(0), OPENED_AT_MS);
-  await type('Feeding amount today in ml', '110');
+  await change('bottle', '110');
   await passTime(DAY_MS);
   await press('Save schedule');
-  assert.equal(setAt(1), OPENED_AT_MS + 3 * DAY_MS);
+  assert.equal(server.kept.feeding_schedules[0]?.set_at_ms, OPENED_AT_MS + 3 * DAY_MS);
 });
 
-test('a schedule with something missing is not sent, and the form says what', async () => {
-  const { text, type, press, server } = await open(FeedingScheduleScreen, smallServer());
+test('a schedule with something missing is not sent, and the words by Save say what', async () => {
+  const { text, change, pressDays, press, server } = await open(
+    FeedingScheduleScreen,
+    smallServer(),
+  );
   const isRefusedWith = async (words: string) => {
     await press('Save schedule');
     assert.ok(text().includes(words), words);
   };
-  await isRefusedWith('Enter the feeding amount in ml, up to 2000.');
-  await type('Feeding amount today in ml', '100');
-  await isRefusedWith('Enter how much it goes up in ml');
-  await type('Goes up by, in ml', '4');
+  await isRefusedWith('Choose how much is in each bottle.');
+  await change('bottle', '100');
+  assert.ok(!text().includes('Choose how much is in each bottle.'));
   await isRefusedWith('Choose the days it goes up.');
-  await press('Mon');
-  await type('Maximum in ml (optional)', 'lots');
-  await isRefusedWith('Enter the maximum in ml');
-  await type('Maximum in ml (optional)', '99');
-  await isRefusedWith('The maximum is less than the feeding amount.');
+  await pressDays('Mon');
+  await isRefusedWith('Choose how much each bottle goes up by.');
+  await change('step', '4');
+  await change('maximum', '99');
+  const clash = 'The maximum in one bottle is less than the amount in each bottle now.';
+  assert.ok(text().includes(clash));
+  await isRefusedWith(clash);
   assert.deepEqual(server.writes(), []);
-  await type('Maximum in ml (optional)', '100');
+  await change('maximum', '100');
+  assert.ok(!text().includes(clash));
   await press('Save schedule');
   assert.equal(server.kept.feeding_schedules[0]?.maximum_volume_ml, 100);
 });
 
 test('the form keeps what was typed when a save fails or another caregiver’s change won', async () => {
-  const { field, text, type, press, passTime, server, visited } = await open(FeedingScheduleScreen);
-  await type('Goes up by, in ml', '5');
+  const { text, press, passTime, server, visited, change, shown } =
+    await open(FeedingScheduleScreen);
+  await change('step', '5');
   server.failure = offline;
   await press('Save schedule');
   assert.ok(text().includes('cannot be reached'));
@@ -241,7 +251,7 @@ test('the form keeps what was typed when a save fails or another caregiver’s c
   const { updated_at_ms } = server.writes().at(-1)?.body as { updated_at_ms: number };
   assert.equal(updated_at_ms, OPENED_AT_MS + 30_000);
   assert.ok(text().includes('Another caregiver has changed this feeding schedule'));
-  assert.equal(field('Goes up by, in ml').value, '5');
+  assert.equal(shown('step'), '5 ml');
   assert.deepEqual(visited, []);
 });
 
@@ -260,8 +270,8 @@ test('the amount goes up at the caregiver’s midnight, not at midnight in UTC',
   const bottle = await open(LogBottleScreen, serverOnThursday(), new_york);
   assert.equal(bottle.field('Amount in ml').value, '100');
 
-  const { field, press, server } = await open(FeedingScheduleScreen, serverOnThursday(), new_york);
-  assert.equal(field('Feeding amount today in ml').value, '100');
+  const { press, server, shown } = await open(FeedingScheduleScreen, serverOnThursday(), new_york);
+  assert.equal(shown('bottle'), '100 ml');
   await press('Save schedule');
   assert.equal(server.kept.feeding_schedules[0]?.utc_offset_mins, -300);
 });
@@ -271,11 +281,11 @@ test('the schedule form shows and saves the schedule of the baby looked at', asy
     babies: [BABY, TWIN],
     feeding_schedules: [feedingSchedule({}), feedingSchedule({ baby_id: TWIN.id, volume_ml: 60 })],
   });
-  const { field, press, catchUp } = await open(FeedingScheduleScreen, server);
-  assert.equal(field('Feeding amount today in ml').value, '100');
+  const { press, catchUp, shown } = await open(FeedingScheduleScreen, server);
+  assert.equal(shown('bottle'), '100 ml');
   await press('Mockling');
   await catchUp();
-  assert.equal(field('Feeding amount today in ml').value, '60');
+  assert.equal(shown('bottle'), '60 ml');
   await press('Save schedule');
   const [saved] = server.writes();
   assert.ok(saved?.url.endsWith(`/api/feeding-schedules/${TWIN.id}`));
@@ -295,7 +305,7 @@ test('the schedule form is not shown until the schedule has been read', async ()
   is_schedule_reachable = true;
   await opened.passTime(30_000);
   await opened.catchUp();
-  assert.equal(opened.field('Feeding amount today in ml').value, '100');
+  assert.equal(opened.shown('bottle'), '100 ml');
 });
 
 test('the amount and the step are shown and typed in the caregiver’s units', async () => {
@@ -308,9 +318,9 @@ test('the amount and the step are shown and typed in the caregiver’s units', a
     home.text(),
     /Feeding amount 3\.5 oz, .* 8 feedings\s*Goes up 0\.25 oz on Mon and Thu/,
   );
-  const { field, type, press, server } = await open(FeedingScheduleScreen, inOunces(), us);
-  assert.equal(field('Feeding amount today in oz').value, '3.5');
-  await type('Goes up by, in oz', '0.5');
+  const { press, server, change, shown } = await open(FeedingScheduleScreen, inOunces(), us);
+  assert.equal(shown('bottle'), '3.5 oz');
+  await change('step', '0.5');
   await press('Save schedule');
   const { volume_ml, step_volume_ml } = server.kept.feeding_schedules[0] ?? {};
   assert.deepEqual([volume_ml, step_volume_ml], [104, 15]);
@@ -327,21 +337,21 @@ test('every amount in the schedule form, the line on home and the bottle form ar
   const bottle = await open(LogBottleScreen, inOunces(), us);
   assert.equal(bottle.field('Amount in oz').value, '3.5');
 
-  const { field, type, press, server } = await open(FeedingScheduleScreen, inOunces(), us);
-  assert.equal(field('Goes up by, in oz').value, '0.25');
-  assert.equal(field('Maximum in oz (optional)').value, '5');
-  await type('Maximum in oz (optional)', '6');
+  const { press, server, change, shown } = await open(FeedingScheduleScreen, inOunces(), us);
+  assert.equal(shown('step'), '0.25 oz');
+  assert.equal(shown('maximum'), '5 oz');
+  await change('maximum', '6');
   await press('Save schedule');
   const { volume_ml, step_volume_ml, maximum_volume_ml } = server.kept.feeding_schedules[0] ?? {};
   assert.deepEqual([volume_ml, step_volume_ml, maximum_volume_ml], [104, 7, 177]);
 });
 
 test('a paused schedule stays paused when something else about it is changed', async () => {
-  const { type, press, server } = await open(
+  const { press, server, change } = await open(
     FeedingScheduleScreen,
     withSchedule({ is_paused: true }),
   );
-  await type('Goes up by, in ml', '5');
+  await change('step', '5');
   await press('Save schedule');
   const { step_volume_ml, is_paused } = server.kept.feeding_schedules[0] ?? {};
   assert.deepEqual([step_volume_ml, is_paused], [5, true]);

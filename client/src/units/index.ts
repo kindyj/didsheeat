@@ -1,5 +1,6 @@
 export { readNumber } from './numbers';
 export {
+  aboutVolumeText,
   readDisplayUnits,
   readVolume,
   readVolumeOrZero,

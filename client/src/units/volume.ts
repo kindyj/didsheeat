@@ -49,6 +49,17 @@ export function totalVolumeText(volume_ml: number, units: DisplayUnits): string 
   return `${totalVolumeNumber(volume_ml, units)} ${UNIT_NAMES[units]}`;
 }
 
+/**
+ * For one amount given several times over. A bottle in ounces is stored to the millilitre, so eight
+ * of 3 oz come to 24.08 oz: such a total is given to the nearest half ounce, and says so.
+ */
+export function aboutVolumeText(volume_ml: number, times: number, units: DisplayUnits): string {
+  const total_ml = volume_ml * times;
+  const is_exact = units === 'metric' || times === 1 || total_ml < ML_PER_OZ;
+  if (is_exact) return volumeText(total_ml, units);
+  return `about ${Math.round((total_ml / ML_PER_OZ) * 2) / 2} ${UNIT_NAMES[units]}`;
+}
+
 /** What amounts add up to. When only one is more than nothing, it is written as it was typed. */
 export function sumNumber(volumes_ml: number[], units: DisplayUnits): string {
   const measured = volumes_ml.filter((volume_ml) => volume_ml > 0);
