@@ -8,3 +8,8 @@ export function memoryStorage(texts = new Map<string, string>()): TextStorage {
     remove: async (key) => void texts.delete(key),
   };
 }
+
+/** Of a caregiver who chose ounces and pounds on this device. */
+export function ouncesStorage(): TextStorage {
+  return memoryStorage(new Map([['display_units', 'us']]));
+}

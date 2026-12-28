@@ -6,6 +6,7 @@ import { createElement } from 'react';
 import {
   BABY,
   memoryStorage,
+  ouncesStorage,
   offline,
   OPENED_AT_MS,
   openScreen,
@@ -16,7 +17,7 @@ import { LogBottleScreen, LogBreastFeedingScreen } from './index.ts';
 
 const MINUTE_MS = 60_000;
 
-async function openForm(screen: typeof LogBottleScreen, storage = memoryStorage()) {
+async function openForm(screen: typeof LogBottleScreen, storage = ouncesStorage()) {
   const server = smallServer();
   return {
     server,

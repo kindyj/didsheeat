@@ -74,7 +74,7 @@ export function createServices({
     display_units: createKeptChoice<DisplayUnits>({
       storage,
       key: 'display_units',
-      first_value: 'us',
+      first_value: 'metric',
       read: readDisplayUnits,
     }),
     chosen_baby_id,

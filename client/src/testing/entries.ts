@@ -77,6 +77,7 @@ export function feedingSchedule(changed: Partial<FeedingSchedule>): FeedingSched
     step_weekdays: ['monday', 'thursday'],
     maximum_volume_ml: null,
     is_paused: false,
+    feedings_per_day: 8,
     set_at_ms: OPENED_AT_MS,
     utc_offset_mins: 0,
     updated_at_ms: OPENED_AT_MS,

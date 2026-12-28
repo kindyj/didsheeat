@@ -6,6 +6,7 @@ import { createElement } from 'react';
 import {
   BABY,
   memoryStorage,
+  ouncesStorage,
   offline,
   OPENED_AT_MS,
   openScreen,
@@ -20,7 +21,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const open = async (
   screen: typeof DayScreen,
   server = smallServer(),
-  storage = memoryStorage(),
+  storage = ouncesStorage(),
 ) => ({
   server,
   ...(await openScreen(createElement(screen), { token: 'token-1', server, storage })),

@@ -87,3 +87,11 @@ test('an account is deleted only after a second press, and then the device is si
   assert.deepEqual([method, url], ['DELETE', 'https://example.test/api/account']);
   assert.equal(session.getStatus(), 'signed_out');
 });
+
+test('amounts and weights are metric until a caregiver chooses, and ounces are kept', async () => {
+  const { press, button, services, texts } = await openSettings();
+  assert.equal(services.display_units.get(), 'metric');
+  assert.equal(button('Millilitres and kilograms')['aria-checked'], true);
+  await press('Ounces and pounds');
+  assert.equal(texts.get('display_units'), 'us');
+});

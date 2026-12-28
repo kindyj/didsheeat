@@ -27,7 +27,7 @@ const BOB = {
 const EARLIER: Household = { ...HOUSEHOLD, caregivers: [...HOUSEHOLD.caregivers, BOB] };
 const JOINED: Household = { ...HOUSEHOLD, id: '5a1e9c1d-2b7f-4f63-8a4e-9d0b7c3e1f88' };
 const JOINED_BABY = { ...BABY, id: '9e4c1b7a-3d2f-4a86-b5c0-7f1e2d3c4b5a', name: 'Robin' };
-const EARLIER_WORDS = [BABY.name, BOB.email, '4 oz'];
+const EARLIER_WORDS = [BABY.name, BOB.email, '118 ml'];
 
 /** Three screens read at once, and one turn of the event loop does not always answer them all. */
 async function catchUpUntil({ catchUp }: { catchUp: () => Promise<void> }, isDone: () => boolean) {

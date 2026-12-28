@@ -53,10 +53,10 @@ async function open(household: Household, screen = settings) {
 
 const times = (words: string, part: string) => words.split(part).length - 1;
 const assertAllOfTheOld = (words: string) => {
-  for (const old of [BABY.name, BOB.email, '4 oz']) assert.ok(words.includes(old), old);
+  for (const old of [BABY.name, BOB.email, '118 ml']) assert.ok(words.includes(old), old);
 };
 const assertNothingOfTheOld = (words: string, texts: Map<string, string>) => {
-  for (const old of [BABY.name, BOB.email, '4 oz']) assert.ok(!words.includes(old), old);
+  for (const old of [BABY.name, BOB.email, '118 ml']) assert.ok(!words.includes(old), old);
   for (const kept of texts.values()) assert.ok(!kept.includes(BABY.id), 'the old baby is kept');
 };
 
@@ -132,7 +132,7 @@ test('an owner who tries to leave is told to hand over first, and can', async ()
 
 test('leaving is confirmed first, and then nothing of the old household is left', async () => {
   const { text, press, server, texts } = await open(BOBS, both);
-  assert.ok(text().includes(BABY.name) && text().includes('4 oz'));
+  assert.ok(text().includes(BABY.name) && text().includes('118 ml'));
   await press('Leave this household');
   assert.ok(text().includes('a fresh, empty household of your own'));
   assert.ok(text().includes('stay with the household you leave'));

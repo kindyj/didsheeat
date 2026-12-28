@@ -15,6 +15,9 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **feeding amount**   | How much a baby is given in a bottle at present: what its feeding schedule has come to today.              | target, goal, dose                |
 | **feeding schedule** | How a baby's feeding amount goes up: a step, the weekdays, an optional maximum, and paused or not.         | plan, ramp, program               |
 | **step**             | How much the feeding amount goes up on each of the chosen weekdays: `step_volume_ml`.                      | increment, raise, increase        |
+| **feedings per day** | How many feedings a day a caregiver plans for a baby in its feeding schedule: `feedings_per_day`.          | frequency, interval, rhythm       |
+| **daily amount**     | What a baby is given in a day at present: the feeding amount in each of the feedings per day.              | daily goal, quota, intake         |
+| **next bottle**      | How much to give now: the share of the daily amount for the time since the last feeding.                   | recommendation, suggestion, dose  |
 | **breast timer**     | A breast feeding under way: the side in use and when it started. Stopping it writes the feeding.           | nursing session, stopwatch        |
 | **pumping**          | A caregiver expressing milk: `volume_ml` for each side and a duration. It belongs to no baby.              | expression, pump session          |
 | **frozen**           | How much of a pumping was put in the freezer: `frozen_volume_ml`.                                          | stashed, stored, saved            |

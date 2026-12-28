@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  dailyVolumeMlOn,
   feedingAmountOn,
   feedingScheduleWriteSchema,
+  nextBottleVolumeMl,
   WEEKDAYS,
   type FeedingScheduleWrite,
 } from './index.ts';
@@ -18,6 +20,7 @@ const SCHEDULE: FeedingScheduleWrite = {
   step_weekdays: ['monday', 'thursday'],
   maximum_volume_ml: null,
   is_paused: false,
+  feedings_per_day: 8,
   set_at_ms: Date.parse('2026-01-02T17:00:00Z'),
   utc_offset_mins: -300,
   updated_at_ms: Date.parse('2026-01-02T17:00:00Z'),
@@ -131,4 +134,44 @@ test('every field is named, and the instants and the offset are ones there can b
   assert.equal(isTaken({ updated_at_ms: before_2000_ms }), false);
   assert.equal(isTaken({ utc_offset_mins: 14 * 60 + 1 }), false);
   assert.equal(isTaken({ is_paused: 0 }), false);
+});
+
+test('a baby has a whole number of feedings a day, from 1 to 24', () => {
+  for (const feedings_per_day of [1, 8, 24]) assert.ok(isTaken({ feedings_per_day }));
+  for (const feedings_per_day of [0, -8, 7.5, 25, '8', null]) {
+    assert.equal(isTaken({ feedings_per_day }), false, String(feedings_per_day));
+  }
+});
+
+test('the daily amount is the feeding amount of the day in every feeding', () => {
+  const day = dayNumber('2026-01-02');
+  assert.equal(dailyVolumeMlOn({ ...SCHEDULE, volume_ml: 60 }, day), 480);
+  // Two steps of 4 ml later, each feeding of the eight has 8 ml more.
+  assert.equal(dailyVolumeMlOn({ ...SCHEDULE, volume_ml: 60 }, day + 6), 544);
+  assert.equal(dailyVolumeMlOn({ ...SCHEDULE, volume_ml: 60, feedings_per_day: 10 }, day), 600);
+});
+
+test('the next bottle is the share of the daily amount for the time since the last feeding', () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  const schedule = { ...SCHEDULE, volume_ml: 60 };
+  const day = dayNumber('2026-01-02');
+  const after = (hours: number) => nextBottleVolumeMl(schedule, day, hours * HOUR_MS);
+  assert.equal(after(3), 60);
+  assert.equal(after(4), 80);
+  assert.equal(after(1.5), 30);
+  // No limit but the most a bottle can be logged with.
+  assert.equal(after(8), 160);
+  assert.equal(after(24 * 7), 2000);
+  // To the nearest millilitre.
+  assert.equal(after(0.99), 20);
+  assert.equal(after(0), 0);
+  // Another device's clock may be ahead.
+  assert.equal(after(-1), 0);
+  assert.equal(nextBottleVolumeMl(schedule, day + 6, 3 * HOUR_MS), 68);
+});
+
+test('with no feeding to count from, the next bottle is the feeding amount', () => {
+  const day = dayNumber('2026-01-02');
+  assert.equal(nextBottleVolumeMl(SCHEDULE, day, undefined), 100);
+  assert.equal(nextBottleVolumeMl(SCHEDULE, day + 6, undefined), 108);
 });
