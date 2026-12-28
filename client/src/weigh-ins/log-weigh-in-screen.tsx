@@ -6,10 +6,11 @@ import { View } from 'react-native';
 import { BabyGate } from '@/babies';
 import { dayName, dayOf } from '@/days';
 import { EntryRow } from '@/entries';
-import { useChoice, useServices } from '@/services';
+import { useServices } from '@/services';
 import { Heading, LoadProblem, Page, Paragraph, useLoaded } from '@/ui';
 import { EditWeighIn } from './edit-weigh-in';
 import { WeighInForm } from './weigh-in-form';
+import { useWeighInUnits } from './weigh-in-units';
 import { describeWeighIn } from './weigh-in-words';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -24,8 +25,8 @@ export function LogWeighInScreen() {
 
 /** A new weigh-in, above those it is compared with. */
 function WeighIns({ baby, switcher }: { baby: Baby; switcher: ReactNode }) {
-  const { api, device, display_units } = useServices();
-  const units = useChoice(display_units);
+  const { api, device } = useServices();
+  const units = useWeighInUnits();
   const router = useRouter();
   const [editing, setEditing] = useState<WeighIn>();
 

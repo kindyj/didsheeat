@@ -23,6 +23,8 @@ export interface Services {
   /** What the caregiver chose on this device. */
   theme_name: KeptChoice<ThemeName>;
   display_units: KeptChoice<DisplayUnits>;
+  /** Empty until chosen on the weigh-in page: weigh-ins are then in `display_units`. */
+  weigh_in_units: KeptChoice<DisplayUnits | ''>;
   /** The id of the baby last switched to, or nothing. */
   chosen_baby_id: KeptChoice<string>;
   /** Told when the household changes or a baby is deleted, so that nothing of the old one stays. */
@@ -77,6 +79,12 @@ export function createServices({
       first_value: 'metric',
       read: readDisplayUnits,
     }),
+    weigh_in_units: createKeptChoice<DisplayUnits | ''>({
+      storage,
+      key: 'weigh_in_units',
+      first_value: '',
+      read: readDisplayUnits,
+    }),
     chosen_baby_id,
     shown_household: createShownHousehold({
       forgetKept: () => void chosen_baby_id.forget(),
@@ -89,8 +97,9 @@ export function createServices({
 
 /** Reads what this device kept: the choices first, since the session decides when to show a screen. */
 export async function loadKept(services: Services): Promise<void> {
-  const { theme_name, display_units, chosen_baby_id, session } = services;
-  await Promise.all([theme_name.load(), display_units.load(), chosen_baby_id.load()]);
+  const { theme_name, display_units, weigh_in_units, chosen_baby_id, session } = services;
+  const choices = [theme_name, display_units, weigh_in_units, chosen_baby_id];
+  await Promise.all(choices.map((choice) => choice.load()));
   await session.load();
 }
 
