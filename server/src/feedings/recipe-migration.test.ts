@@ -8,7 +8,7 @@ import { openSqliteDatabase } from '../ports/sqlite-database.ts';
 const MIGRATIONS_BEFORE_RECIPES = 11;
 const RECIPE_COLUMNS = { recipe_milk_volume_ml: null, recipe_formula_scoops: null };
 
-/** A row in every table that holds an entry or belongs to one. */
+/** Rows in households, caregivers, babies, feedings and pumpings, and in no other table. */
 const ROWS_BEFORE_RECIPES = `
   INSERT INTO households VALUES ('h', 'us', 1);
   INSERT INTO caregivers VALUES ('c', 'h', 'ada@example.com', 'hash', 1, 1);
