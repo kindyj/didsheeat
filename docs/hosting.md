@@ -133,22 +133,10 @@ A package the running server imports belongs in `dependencies` in `server/packag
   - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.azurewebsites.net/` prints 403.
 - **No deployment is running, and the last one succeeded.** `az webapp log deployment list -g didsheeat -n didsheeat --query "[0].[status,complete]" -o tsv` prints `4` and `true`, each on its own line. The only exceptions are the two deploys under [After a failed deploy](#after-a-failed-deploy), which may find `3` in place of `4`. `complete` must be `true` for every deploy.
 - **Node on the PC is 22.18 or later in the 22 line:** `node --version`.
-- **The hold list holds nothing.**
+- **A change to the database waits for a recent backup.** When `git diff --no-renames --name-only <live commit> <checked commit>` lists `server/src/migrations.ts` or `server/src/ports/sqlite-database.ts`, `bash scripts/check-backup.sh` prints `BACKUP IS RECENT` and exits 0, as under [Is there a recent backup?](#is-there-a-recent-backup). These hold the schema and the opening of the database, and a migration runs against the live database as the new version starts. A pull request that moves the schema or the opening of the database into another file adds that file to this line in the same pull request.
+- **No changed file makes a deploy wait for the owner.** There is no hold list ([`0018-no-hold-list.md`](decisions/0018-no-hold-list.md)). A deploy sends all of `main`.
 
 **The script sends the commit that was checked.** Its first step prints `Commit <id>`, the commit it will build and send. Run the script where its output can be read as it comes. If that id is not `<checked commit>`, stop the script at once, before it prints `== Upload`, and do not deploy in this run.
-
-### Hold list
-
-**A held change makes the deploy wait for the owner.** The list is checked against `git diff --no-renames --name-only <live commit> <checked commit>`. Without `--no-renames` a moved file is listed under its new path only, and a file moved out of a held path would pass. A deploy sends all of `main`, so one held change holds every merge behind it.
-
-The deploy waits when that list of files has any of these:
-
-- **`scripts/deploy*`, `server/tsconfig.build.json`, `server/tsconfig.json`, `tsconfig.base.json` or `.npmrc` at the root of the repository:** the deploy itself, what is sent and how.
-- **Anything under `azure/`, or `scripts/set-*`:** a host resource, or a script that changes one.
-- **`server/src/settings.ts`:** a new or changed app setting, which the owner sets on the host before the code that reads it goes live.
-- **`docs/hosting.md` with a change inside this section; `scripts/check-backup.sh`; anything under `server/src/backups/` or `server/src/health/`; `server/src/ports/azure-blob-storage.ts`; `server/src/index.ts`:** these are the list itself and the code that answers "is there a recent backup?", so a change to them goes live by the owner's hand. For the first, `git diff <live commit> <checked commit> -- docs/hosting.md` shows a changed line under the heading "Unattended deploys". If it cannot be told whether a change falls inside the section, it does.
-- **The root `package.json` with a change to the `"node"` line of `engines` or inside `scripts`, or `client/package.json`, `server/package.json` or `shared/package.json` with a change inside `scripts`:** `git diff <live commit> <checked commit> -- package.json client/package.json server/package.json shared/package.json` shows it. The host's runtime is the owner's to change, and those scripts are the checks and the build that the deploy runs.
-- **`server/src/migrations.ts` or `server/src/ports/sqlite-database.ts`, while there is no recent backup:** these hold the schema and the opening of the database, and a migration runs against the live database as the new version starts. The deploy waits unless `bash scripts/check-backup.sh` prints `BACKUP IS RECENT` and exits 0, as under [Is there a recent backup?](#is-there-a-recent-backup). A pull request that moves the schema or the opening of the database into another file adds that file to this line in the same pull request.
 
 ### After the deploy
 
