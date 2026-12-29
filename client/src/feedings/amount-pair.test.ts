@@ -32,8 +32,8 @@ async function openPair(row_width: number, widest: number) {
 test('amounts that fit are side by side at their full sizes', async () => {
   const { row, sizeOf } = await openPair(350, 100);
   assert.equal(row()?.style.flexDirection, 'row');
-  assert.ok(sizeOf('150 ml').includes(42));
-  assert.ok(sizeOf('100 ml').includes(28));
+  assert.deepEqual(sizeOf('150 ml'), [42, 42]);
+  assert.deepEqual(sizeOf('100 ml'), [28, 28]);
 });
 
 test('amounts too wide for half the row are both set smaller', async () => {
@@ -47,7 +47,7 @@ test('amounts too wide for half the row are both set smaller', async () => {
 test('amounts that would be set too small side by side go one above the other', async () => {
   const { row, sizeOf, areas } = await openPair(350, 299);
   assert.equal(row()?.style.flexDirection, 'column');
-  assert.ok(sizeOf('150 ml').includes(42));
+  assert.deepEqual(sizeOf('150 ml'), [42, 42]);
   // Each box has the row to itself, and takes its height from what it holds.
   const boxes = areas().filter(({ style }) => style.borderRadius);
   assert.equal(boxes.length, 2);
