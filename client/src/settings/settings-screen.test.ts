@@ -122,6 +122,8 @@ test('the menu says so when only the household cannot be read', async () => {
   await catchUp();
   assert.ok(text().includes('cannot be reached') && text().includes('Testling'));
   assert.ok(!text().includes('Loading…'));
+  // Nothing is promised about leaving or deleting before the household is known.
+  assert.ok(text().includes('Sign out, and more about your account'));
 });
 
 test('the four lines stand closer on a low screen', async () => {
