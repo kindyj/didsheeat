@@ -1,3 +1,5 @@
+import type { Baby } from '@didsheeat/shared';
+
 export type ShownHousehold = ReturnType<typeof createShownHousehold>;
 
 interface ForgetOptions {
@@ -16,6 +18,8 @@ export function createShownHousehold({ forgetKept, forgetBaby }: ForgetOptions) 
   let generation = 0;
   let seen_household_id: string | undefined;
   let seen_baby_ids: string[] = [];
+  let reads_sent = 0;
+  let newest: { read_number: number; babies: Baby[] } | undefined;
   const listeners = new Set<() => void>();
 
   function dropWhatWasRead() {
@@ -53,6 +57,19 @@ export function createShownHousehold({ forgetKept, forgetBaby }: ForgetOptions) 
     seeHousehold(household_id: string) {
       if (seen_household_id !== undefined && seen_household_id !== household_id) hasChanged();
       seen_household_id = household_id;
+    },
+    /**
+     * Sends a read of the babies. Screens read them each on their own, so answers can come out of
+     * turn: a read that is answered after one sent later than it gives what that one was answered,
+     * and so is never compared with what has been seen since.
+     */
+    async readBabies(read: () => Promise<Baby[]>): Promise<Baby[]> {
+      reads_sent += 1;
+      const read_number = reads_sent;
+      const babies = await read();
+      if (newest && newest.read_number > read_number) return newest.babies;
+      newest = { read_number, babies };
+      return babies;
     },
     /**
      * A baby that has gone was deleted by another caregiver if one seen beside it is still there. If

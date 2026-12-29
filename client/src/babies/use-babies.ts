@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { useServices } from '@/services';
 import { useLoaded } from '@/ui';
@@ -9,7 +9,8 @@ import { useLoaded } from '@/ui';
  */
 export function useBabies() {
   const { api, chosen_baby_id, shown_household } = useServices();
-  const loading = useLoaded(api.getBabies);
+  const read = useCallback(() => shown_household.readBabies(api.getBabies), [api, shown_household]);
+  const loading = useLoaded(read);
   const babies = loading.loaded;
 
   useEffect(() => {
