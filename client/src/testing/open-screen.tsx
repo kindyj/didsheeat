@@ -42,6 +42,8 @@ interface Opening {
   browser?: Browser & { address: string };
   /** The height of the phone, in points. */
   phone_height?: number;
+  /** How much larger than usual the phone's text is set. */
+  font_scale?: number;
   /** Leaves loading the session to the screen, as when the app has just been opened. */
   is_app_start?: boolean;
   /** Shows the screen as the router does when a sign-in opens the guard in front of it. */
@@ -63,6 +65,7 @@ export async function openScreen(
     new_build,
     browser,
     phone_height = 844,
+    font_scale = 1,
     is_app_start = false,
     is_brought_by_guard = false,
   }: Opening = {},
@@ -90,6 +93,7 @@ export async function openScreen(
   router_stub.setFocused(true, is_brought_by_guard);
 
   phone.height = phone_height;
+  phone.fontScale = font_scale;
   const container = smallContainer();
   const root = createRoot(container);
   closeLastScreen = () => root.unmount();
@@ -108,6 +112,8 @@ export async function openScreen(
     /** What each plain area on the page was given, with its styles made one. */
     areas: () =>
       [...shown_views].map((props) => ({ ...props, style: StyleSheet.flatten(props.style) ?? {} })),
+    /** Does what a finger or the phone would to something on the page, such as telling its width. */
+    happen: settle,
     /** The links on the page now, and where they lead. */
     links: () => container.links,
     requests,
