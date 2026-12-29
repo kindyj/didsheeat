@@ -7,6 +7,7 @@ import type {
   DiaperWrite,
   FeedingScheduleWrite,
   FeedingWrite,
+  FortifiedRecipeWrite,
   PumpingTimerWrite,
   PumpingWrite,
   WeighInWrite,
@@ -81,6 +82,10 @@ export function feedingSchedule(updated_at_ms = TEST_NOW_MS): FeedingScheduleWri
     utc_offset_mins: -300,
     updated_at_ms,
   };
+}
+
+export function fortifiedRecipe(updated_at_ms = TEST_NOW_MS): FortifiedRecipeWrite {
+  return { milk_volume_ml: 120, formula_scoops: 3, updated_at_ms };
 }
 
 export function wetDiaper(baby_id: string, updated_at_ms = TEST_NOW_MS): DiaperWrite {

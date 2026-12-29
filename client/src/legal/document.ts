@@ -1,5 +1,5 @@
 export const CONTACT_EMAIL = 'joshkindy@gmail.com';
-export const EFFECTIVE_DATE = 'December 27, 2026';
+export const EFFECTIVE_DATE = 'December 28, 2026';
 
 /** What both pages say first: where the service can be used today. */
 export const AVAILABILITY_NOTICE =

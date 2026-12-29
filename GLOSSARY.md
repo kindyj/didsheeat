@@ -25,6 +25,10 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **breast timer**     | A breast feeding under way: the side in use and when it started. Stopping it writes the feeding.           | nursing session, stopwatch           |
 | **pumping**          | A caregiver expressing milk: `volume_ml` for each side and a duration. It belongs to no baby.              | expression, pump session             |
 | **frozen**           | How much of a pumping was put in the freezer: `frozen_volume_ml`.                                          | stashed, stored, saved               |
+| **stash**            | The household's frozen breast milk now: what was frozen less what bottles took from the freezer.           | freezer supply, inventory            |
+| **days left**        | How long the stash lasts at the average use of the last 7 days.                                            | runway, forecast                     |
+| **recipe**           | How much breast milk the household fortifies with how many scoops: `milk_volume_ml`, `formula_scoops`.     | ratio, mix                           |
+| **scoop**            | A measure of formula powder. It is counted and has no volume.                                              | spoon, serving                       |
 | **pumping timer**    | A pumping under way: when it started. Stopping it writes the pumping.                                      | pump session, stopwatch              |
 | **diaper**           | A diaper change: wet, dirty or both.                                                                       | nappy, change, potty                 |
 | **wet flag**         | What home shows in place of the last wet diaper once that was more than 6 hours ago.                       | alert, warning, alarm                |

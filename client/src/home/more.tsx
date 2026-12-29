@@ -53,6 +53,9 @@ export function More({ is_open, entries, pumping_start, onClose }: MoreProps) {
         <SheetLink href="/log-weigh-in" label="Weigh-ins" onPress={onClose} />
       </View>
       <View style={row}>
+        <SheetLink href="/stash" label="Frozen milk" onPress={onClose} />
+      </View>
+      <View style={row}>
         <ScheduleLink
           schedule={entries?.schedule}
           feedings={entries?.feedings ?? []}

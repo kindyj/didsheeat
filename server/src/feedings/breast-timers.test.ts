@@ -73,6 +73,8 @@ test('stopping writes the feeding, and stopping again answers with the same one'
     method: 'breast',
     side: 'left',
     duration_secs: 90,
+    recipe_milk_volume_ml: null,
+    recipe_formula_scoops: null,
   });
   assert.deepEqual(await listTimers(ada), []);
   const again = await ada.api('PUT', `${path}/stop`, { stopped_at_ms: TEST_NOW_MS + 95_000 });

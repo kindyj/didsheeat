@@ -8,6 +8,7 @@ import {
   breastFeeding,
   breastTimer,
   feedingSchedule,
+  fortifiedRecipe,
   partlyFrozenPumping,
   pumpingTimer,
   TEST_BABY,
@@ -58,6 +59,7 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
     ada.api('PUT', `/breast-timers/${SEEDED_IDS.breast_timer_id}`, breastTimer(SEEDED_IDS.baby_id)),
   feeding_schedules: ({ ada }) =>
     ada.api('PUT', `/feeding-schedules/${SEEDED_IDS.baby_id}`, feedingSchedule()),
+  fortified_recipes: ({ ada }) => ada.api('PUT', '/fortified-recipe', fortifiedRecipe()),
   diapers: ({ ada }) =>
     ada.api('PUT', `/diapers/${SEEDED_IDS.diaper_id}`, wetDiaper(SEEDED_IDS.baby_id)),
   pumpings: ({ ada }) =>
@@ -162,6 +164,15 @@ const ROUTES: RouteCase[] = [
     body: () => ({ ...feedingSchedule(LATER_MS), volume_ml: 60 }),
     status: 404,
   },
+  { method: 'GET', path: '/fortified-recipe', status: 200 },
+  {
+    // Eve sets that of her own household.
+    method: 'PUT',
+    path: '/fortified-recipe',
+    body: ({ ada }) => ({ ...fortifiedRecipe(LATER_MS), household_id: ada.household_id }),
+    status: 200,
+  },
+  { method: 'GET', path: '/stash', status: 200 },
   {
     method: 'GET',
     path: '/diapers?baby_id=:baby_id&from_ms=0&until_ms=9000000000000',

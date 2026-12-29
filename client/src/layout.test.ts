@@ -12,6 +12,7 @@ import CaregiverRoute from './app/caregiver.tsx';
 import FeedingScheduleRoute from './app/feeding-schedule.tsx';
 import HouseholdRoute from './app/household.tsx';
 import SettingsRoute from './app/settings.tsx';
+import StashRoute from './app/stash.tsx';
 import DeviceRoute from './app/this-device.tsx';
 import { createSignOuts } from './auth/index.ts';
 import { NO_NEW_BUILD } from './install/index.ts';
@@ -36,7 +37,7 @@ test('a signed-in caregiver opens the app at home, not at the screens for signin
   const { text } = await openScreen(layout, { token: 'token-1', is_app_start: true });
   assert.equal(
     text(),
-    'index day log-bottle log-breast-feeding log-pumping log-weigh-in feeding-schedule settings this-device babies baby household caregiver account blocked, go to  index',
+    'index day log-bottle log-breast-feeding log-pumping log-weigh-in feeding-schedule stash settings this-device babies baby household caregiver account blocked, go to  index',
   );
 });
 
@@ -44,6 +45,12 @@ test('the address of the feeding schedule opens its screen', async () => {
   const opening = { token: 'token-1', server: smallServer() };
   const { text } = await openScreen(createElement(FeedingScheduleRoute), opening);
   assert.ok(text().includes('Feeding schedule for Testling'));
+});
+
+test('the address of the frozen milk opens its screen', async () => {
+  const opening = { token: 'token-1', server: smallServer() };
+  const { text } = await openScreen(createElement(StashRoute), opening);
+  assert.ok(text().includes('Frozen milk'));
 });
 
 test('each address that settings lead to opens its screen', async () => {

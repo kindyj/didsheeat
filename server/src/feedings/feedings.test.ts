@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 
-import { feedingListSchema, type FeedingWrite } from '@didsheeat/shared';
+import { DEFAULT_FORTIFIED_RECIPE, feedingListSchema, type FeedingWrite } from '@didsheeat/shared';
 
 import { addCaregiver, handOver, type TestCaregiver } from '../testing/caregivers.ts';
 import {
@@ -45,7 +45,12 @@ const KINDS: Record<string, (baby_id: string) => FeedingWrite> = {
   }),
 };
 for (const [name, write] of Object.entries(KINDS)) {
-  test(`${name} is kept as sent, with who logged it`, async (t) => {
+  const is_fortified = name.includes('fortified');
+  const recipe = {
+    recipe_milk_volume_ml: is_fortified ? DEFAULT_FORTIFIED_RECIPE.milk_volume_ml : null,
+    recipe_formula_scoops: is_fortified ? DEFAULT_FORTIFIED_RECIPE.formula_scoops : null,
+  };
+  test(`${name} is kept as sent, with who logged it and any recipe`, async (t) => {
     const { ada, bob, baby_id } = await serverWithBaby(t);
     const id = randomUUID();
 
@@ -56,7 +61,7 @@ for (const [name, write] of Object.entries(KINDS)) {
     const [listed] = await listFeedings(bob, baby_id);
     assert.deepEqual(listed, reply);
     const [sent] = feedingListSchema.parse({
-      feedings: [{ ...write(baby_id), id, caregiver_id: ada.id, is_deleted: false }],
+      feedings: [{ ...write(baby_id), ...recipe, id, caregiver_id: ada.id, is_deleted: false }],
     }).feedings;
     assert.deepEqual(listed, sent);
   });

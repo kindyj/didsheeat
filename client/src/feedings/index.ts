@@ -5,5 +5,6 @@ export { dayTotalsText, describeFeeding } from './feeding-words';
 export { LastFeeding } from './last-feeding';
 export { feedingAmountText } from './next-bottle';
 export { LogBottleScreen, LogBreastFeedingScreen } from './log-screens';
+export { readAmount } from './read-amount';
 export { ScheduleLink } from './schedule-link';
 export { FeedingScheduleScreen } from './schedule-screen';

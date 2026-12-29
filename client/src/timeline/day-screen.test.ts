@@ -91,7 +91,9 @@ test('an edit changes what was changed, and leaves the rest as it was', async ()
   await press('2:10 am');
   await type('Amount in oz', '2');
   await press('Save changes');
-  const { id, is_deleted, caregiver_id, ...unchanged } = BOTTLE;
+  const { recipe_milk_volume_ml, recipe_formula_scoops, ...made } = BOTTLE;
+  assert.deepEqual([recipe_milk_volume_ml, recipe_formula_scoops], [null, null]);
+  const { id, is_deleted, caregiver_id, ...unchanged } = made;
   assert.deepEqual([is_deleted, caregiver_id], [false, null]);
   assert.ok(server.writes()[0]?.url.endsWith(`/feedings/${id}`));
   assert.deepEqual(server.writes()[0]?.body, {

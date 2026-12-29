@@ -6,6 +6,7 @@ import {
   entryRangeQuerySchema,
   feedingScheduleWriteSchema,
   feedingWriteSchema,
+  fortifiedRecipeWriteSchema,
   idPathSchema,
   type BreastTimerList,
   type FeedingList,
@@ -18,6 +19,7 @@ import { checkInstants } from '../instants.ts';
 import type { Ports } from '../ports/index.ts';
 import { parseAddress, parseBody, ReplyError } from '../reply-error.ts';
 import { listBreastTimers, saveBreastTimer, stopBreastTimer } from './breast-timers.ts';
+import { readFortifiedRecipe, saveFortifiedRecipe } from './fortified-recipes.ts';
 import { listFeedingSchedules, saveFeedingSchedule } from './feeding-schedules.ts';
 import { deleteFeeding, listFeedingChanges, listFeedings, saveFeeding } from './feedings.ts';
 
@@ -110,6 +112,22 @@ export function feedingRoutes(ports: Pick<Ports, 'database' | 'clock'>): Router 
       const schedule = parseBody(feedingScheduleWriteSchema, request.body);
       checkInstants(clock, schedule.set_at_ms, schedule.updated_at_ms);
       response.json(saveFeedingSchedule(database, household_id, baby_id, schedule));
+    }),
+  );
+
+  router.get(
+    '/fortified-recipe',
+    signedIn(ports, ({ household_id }, _request, response) => {
+      response.json(readFortifiedRecipe(database, household_id));
+    }),
+  );
+
+  router.put(
+    '/fortified-recipe',
+    signedIn(ports, ({ household_id }, request, response) => {
+      const recipe = parseBody(fortifiedRecipeWriteSchema, request.body);
+      checkInstants(clock, recipe.updated_at_ms);
+      response.json(saveFortifiedRecipe(database, household_id, recipe));
     }),
   );
 

@@ -56,6 +56,7 @@ export default function RootLayout() {
           <Stack.Screen name="log-pumping" />
           <Stack.Screen name="log-weigh-in" />
           <Stack.Screen name="feeding-schedule" />
+          <Stack.Screen name="stash" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="this-device" />
           <Stack.Screen name="babies" />
