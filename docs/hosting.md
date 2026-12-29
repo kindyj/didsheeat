@@ -36,6 +36,8 @@ az rest --method patch --output none \
 
 Configuration lives in the app's settings on Azure, not in the repository. `server/src/settings.ts` defines what the server reads; a setting it does not read yet does no harm.
 
+**The owner sets a new or changed setting on the host before the code that reads it merges.** A merge is deployed unattended, and the manager never changes a setting.
+
 `scripts/deploy.sh` refuses to run while one of these is wrong:
 
 | Setting                          | Value                     | Why                                                                                                                                 |
@@ -133,8 +135,9 @@ A package the running server imports belongs in `dependencies` in `server/packag
   - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.azurewebsites.net/` prints 403.
 - **No deployment is running, and the last one succeeded.** `az webapp log deployment list -g didsheeat -n didsheeat --query "[0].[status,complete]" -o tsv` prints `4` and `true`, each on its own line. The only exceptions are the two deploys under [After a failed deploy](#after-a-failed-deploy), which may find `3` in place of `4`. `complete` must be `true` for every deploy.
 - **Node on the PC is 22.18 or later in the 22 line:** `node --version`.
-- **A change to the database waits for a recent backup.** When `git diff --no-renames --name-only <live commit> <checked commit>` lists `server/src/migrations.ts` or `server/src/ports/sqlite-database.ts`, `bash scripts/check-backup.sh` prints `BACKUP IS RECENT` and exits 0, as under [Is there a recent backup?](#is-there-a-recent-backup). These hold the schema and the opening of the database, and a migration runs against the live database as the new version starts. A pull request that moves the schema or the opening of the database into another file adds that file to this line in the same pull request.
-- **No changed file makes a deploy wait for the owner.** There is no hold list ([`0018-no-hold-list.md`](decisions/0018-no-hold-list.md)). A deploy sends all of `main`.
+- **A change to the database waits for a recent backup.** When `git diff --no-renames --name-only <live commit> <checked commit>` lists `server/src/migrations.ts` or `server/src/ports/sqlite-database.ts`, `git show <live commit>:scripts/check-backup.sh | bash` prints `BACKUP IS RECENT` and exits 0. That is the script of [Is there a recent backup?](#is-there-a-recent-backup) as it is at the live commit, so that a change still waiting cannot alter the check that judges it. These hold the schema and the opening of the database, and a migration runs against the live database as the new version starts. A pull request that moves the schema or the opening of the database into another file adds that file to this line in the same pull request.
+
+**No changed file makes a deploy wait for the owner.** There is no hold list ([`0018-no-hold-list.md`](decisions/0018-no-hold-list.md)): when every condition above is met, the deploy sends all of `main`, whatever files changed.
 
 **The script sends the commit that was checked.** Its first step prints `Commit <id>`, the commit it will build and send. Run the script where its output can be read as it comes. If that id is not `<checked commit>`, stop the script at once, before it prints `== Upload`, and do not deploy in this run.
 
