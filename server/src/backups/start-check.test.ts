@@ -3,13 +3,20 @@ import { test, type TestContext } from 'node:test';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import { azureBlobStorage } from '../ports/azure-blob-storage.ts';
+import { fixedClock } from '../ports/fixed-clock.ts';
 import type { SendRequest } from '../ports/send-request.ts';
+import { openSqliteDatabase } from '../ports/sqlite-database.ts';
 import { TEST_CONTAINER } from '../testing/blob-storage.ts';
 import { serverWithEntries } from '../testing/backups.ts';
 import { startTestServer } from '../testing/test-server.ts';
 import { startBackups } from './index.ts';
 
 const SECOND_MS = 1000;
+
+/** Lets a check that is under way end. It waits for no timer. */
+const settle = async () => {
+  for (let turn = 0; turn < 20; turn += 1) await nextTurn();
+};
 
 /** A server whose storage already holds today's backup, started with mocked timers. */
 async function startedServer(t: TestContext, failed_token_answers: number) {
@@ -37,10 +44,6 @@ async function startedServer(t: TestContext, failed_token_answers: number) {
   t.after(backups.stop);
   isRecent = backups.isRecent;
 
-  /** Lets a check that is under way end. It waits for no timer. */
-  const settle = async () => {
-    for (let turn = 0; turn < 20; turn += 1) await nextTurn();
-  };
   await settle();
   return {
     logged,
@@ -85,4 +88,68 @@ test('while it goes on failing the waits grow, and then only the 15-minute check
   assert.equal(server.tokenRequests(), tries);
   await server.pass(1);
   assert.equal(server.tokenRequests(), tries + 1);
+});
+
+/**
+ * Backups whose token answer can never be read, with a count of the requests sent and of the waits
+ * that ran out. A request is answered once `answered` resolves.
+ */
+async function startedFailing(t: TestContext, answered: Promise<void>) {
+  // No server: the timers of its HTTP requests would be counted among the waits.
+  const database = openSqliteDatabase(':memory:');
+  t.after(() => database.close());
+  const clock = fixedClock('2026-01-02T03:04:05.000Z');
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const counts = { requests: 0, ended_waits: 0 };
+  const mockedTimeout = globalThis.setTimeout;
+  /** Counts only waits as long as those after a start, not the short ones of other code. */
+  const counted = (run: () => void, wait_ms: number) =>
+    mockedTimeout(() => {
+      if (wait_ms >= 10 * SECOND_MS) counts.ended_waits += 1;
+      run();
+    }, wait_ms);
+  globalThis.setTimeout = counted as typeof setTimeout;
+  const backups = startBackups({
+    ...{ database, clock, log_error: () => {} },
+    storage: azureBlobStorage({
+      ...{ ...TEST_CONTAINER, clock, log_error: () => {} },
+      sendRequest: async () => {
+        counts.requests += 1;
+        await answered;
+        return new Response('');
+      },
+    }),
+  });
+  await settle();
+  return {
+    backups,
+    counts,
+    /** Lets every wait after a start, and the 15 minutes, run out. */
+    async passEveryWait() {
+      for (const secs of [10, 30, 60, 120, 240, 15 * 60]) {
+        t.mock.timers.tick(secs * SECOND_MS);
+        await settle();
+      }
+      globalThis.setTimeout = mockedTimeout;
+    },
+  };
+}
+
+test('told to stop during a first check that fails, it asks the storage nothing more', async (t) => {
+  const answer = Promise.withResolvers<void>();
+  const { backups, counts, passEveryWait } = await startedFailing(t, answer.promise);
+  const stopped = backups.stop();
+  answer.resolve();
+  await stopped;
+
+  await passEveryWait();
+  assert.deepEqual(counts, { requests: 1, ended_waits: 0 });
+});
+
+test('told to stop between two checks, it asks the storage nothing more', async (t) => {
+  const { backups, counts, passEveryWait } = await startedFailing(t, Promise.resolve());
+  await backups.stop();
+
+  await passEveryWait();
+  assert.deepEqual(counts, { requests: 1, ended_waits: 0 });
 });

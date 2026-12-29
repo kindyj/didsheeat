@@ -37,16 +37,20 @@ export function startBackups({ storage, ...options }: BackupsOptions): Backups {
     };
   }
   const { isRecent, check, stop } = backupKeeper({ storage, ...options });
+  let is_stopped = false;
+  let next_check: NodeJS.Timeout | undefined;
   async function checkAfterStart([wait_ms, ...later_ms]: number[]): Promise<void> {
     await check();
-    if (wait_ms === undefined || isRecent()) return;
-    setTimeout(() => void checkAfterStart(later_ms), wait_ms).unref();
+    if (is_stopped || wait_ms === undefined || isRecent()) return;
+    next_check = setTimeout(() => void checkAfterStart(later_ms), wait_ms).unref();
   }
   void checkAfterStart(AFTER_START_MS);
   const timer = setInterval(check, CHECK_EVERY_MS).unref();
   return {
     isRecent,
     stop: () => {
+      is_stopped = true;
+      clearTimeout(next_check);
       clearInterval(timer);
       return stop();
     },
