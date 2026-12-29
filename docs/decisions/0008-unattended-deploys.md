@@ -13,5 +13,6 @@ Issue #91.
 
 - **It replaces the sentence "Ask the owner before every deploy. No deploy runs unattended." in `CLAUDE.md`.**
 - **For a package an issue cannot be done without, it replaces "dependency adds need your approval" in D3 of [`0001-architecture.md`](0001-architecture.md).**
-- **The conditions and the hold list are in [`hosting.md`](../hosting.md#unattended-deploys),** under "Unattended deploys".
+- **The conditions are in [`hosting.md`](../hosting.md#unattended-deploys),** under "Unattended deploys".
+- **The hold list is gone since 2026-12-28:** [`0018-no-hold-list.md`](0018-no-hold-list.md).
 - **Every other deploy still needs the owner's approval.**
