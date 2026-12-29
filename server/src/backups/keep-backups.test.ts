@@ -47,8 +47,15 @@ test('takes one backup a day, however often it checks', async (t) => {
 });
 
 test('a second check does not start while one is under way', async (t) => {
-  const { keeper, blobs, newErrors } = await keeperWithEntries(t);
+  const { keeper, storage, blobs, newErrors } = await keeperWithEntries(t);
+  let listings = 0;
+  const { list } = storage;
+  storage.list = (signal) => {
+    listings += 1;
+    return list(signal);
+  };
   await Promise.all([keeper.check(), keeper.check()]);
+  assert.equal(listings, 1);
   assert.deepEqual(blobs.names(), [TODAY]);
   assert.deepEqual(newErrors(), []);
 });

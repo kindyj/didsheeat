@@ -34,6 +34,18 @@ interface Limits {
 const tokenSchema = z.object({ access_token: z.string().min(1) });
 
 /**
+ * The content types the log names. Any other is called `another`, so that no text of the answer,
+ * which can hold a secret, reaches the log.
+ */
+const NAMED_CONTENT_TYPES = [
+  'application/json',
+  'application/xml',
+  'text/html',
+  'text/plain',
+  'text/xml',
+];
+
+/**
  * Keeps backups in an Azure Blob Storage container, as the web app's managed identity, so there is
  * no key to keep.
  * https://learn.microsoft.com/en-us/azure/app-service/overview-managed-identity#rest-endpoint-reference
@@ -77,9 +89,7 @@ export function azureBlobStorage({
       { stop },
     );
     if (!response.ok) throw failure(`asking for a token was answered ${response.status}`);
-    const answer = tokenSchema.safeParse(await response.json().catch(() => undefined));
-    if (!answer.success) throw failure('the answer holding its token could not be read');
-    return answer.data.access_token;
+    return readToken(response);
   }
 
   /** `path` is what follows the container's address. */
@@ -132,6 +142,34 @@ export function azureBlobStorage({
       if (response.status !== 201) throw refusal(response);
     },
   };
+}
+
+/** What it throws says how the answer was wrong, and quotes nothing from it. */
+async function readToken(response: Response): Promise<string> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    throw unreadableToken(response, `reading its body failed with ${failureName(error)}`);
+  }
+  const answer = tokenSchema.safeParse(body);
+  if (answer.success) return answer.data.access_token;
+  const [issue] = answer.error.issues;
+  const field = issue?.path.join('.') || 'the body';
+  throw unreadableToken(response, `${field} failed as ${issue?.code}`);
+}
+
+function unreadableToken(response: Response, fault: string): Error {
+  const sent_type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  const content_type =
+    sent_type === undefined
+      ? 'none'
+      : NAMED_CONTENT_TYPES.includes(sent_type)
+        ? sent_type
+        : 'another';
+  return failure(
+    `the answer holding its token could not be read (status ${response.status}, content type ${content_type}, ${fault})`,
+  );
 }
 
 /**

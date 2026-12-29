@@ -194,9 +194,9 @@ bash scripts/check-backup.sh
 | `NO RECENT BACKUP: https://didsheeat.com does not say that it has had a backup within two days.` | 1         | It is older, there is none, backups are not set up, or no answer could be read. |
 
 - **Treat anything but the first line with exit code 0 as no backup.** A deploy that changes the database waits until there is one.
-- It reads `is_backup_recent` in the answer of `https://didsheeat.com/api/health`. Until the first check after a start of the server has ended, it is `false` although there may be a backup: ask again after a minute.
+- It reads `is_backup_recent` in the answer of `https://didsheeat.com/api/health`. Just after a start of the server it can be `false` although there is a backup, because the first check has not ended or has failed. While no backup is known to be recent, the server checks again 10 seconds, 30 seconds, 1, 2 and 4 minutes after one another: ask again every minute, and take `false` as the answer only 10 minutes after the start.
 - **The check can go on saying that a backup is recent for up to two days after the daily backup starts to fail.** The reason of each failure is in the server's log at once.
-- The server also writes `NO RECENT BACKUP` to its log every 15 minutes while that is so, with the reason above it. After a backup that failed it waits an hour before it tries again.
+- The server also writes `NO RECENT BACKUP` to its log at each check while that is so, which is every 15 minutes and more often just after a start, with the reason above it. After a backup that failed it waits an hour before it tries again.
 
 ### Setting them up
 
