@@ -9,7 +9,7 @@ Issue #11. How to set them up, check them and restore one is in [`hosting.md`](.
 
 ## How it works
 
-- **The server takes the backup itself.** Every 15 minutes it lists the backups in the storage, and takes one if there is none of today, such as `2026-01-02.db` (UTC). So a restart forgets nothing. After one that failed it waits an hour before the next, because each copies the whole database.
+- **The server takes the backup itself.** As it starts and every 15 minutes it lists the backups in the storage, and takes one if there is none of today, such as `2026-01-02.db` (UTC). After a start it also checks sooner, five times in the first eight minutes or so, while no backup is known to be recent. So a restart forgets nothing. After one that failed it waits an hour before the next, because each copies the whole database.
 - **What counts as a backup:** a file with such a name, saved on the day in it and big enough to be a database. When today's name is taken by a file that does not count, the backup is saved as `2026-01-02-2.db`, because nothing in the storage is ever replaced.
 - **The copy is made with SQLite's backup API, from the server's own connection,** 100 pages at a time on another thread. A copy from a second connection would either hold a lock that writes wait for, or start again at each write.
 - **The copy is finished in a thread of its own.** There it is written again with `VACUUM`, so that it holds the rows there are and nothing else, and gets the check that a restore makes: whole, with exactly the schema that this server's migrations make, and no row that refers to nothing. A copy that fails is not sent.

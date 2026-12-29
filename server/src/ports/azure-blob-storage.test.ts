@@ -133,6 +133,8 @@ const storageAnswers =
       ? Response.json({ access_token: TOKEN })
       : answer();
 
+const UNREADABLE = 'the answer holding its token could not be read (status 200, content type';
+
 const FAILURES: { name: string; answer: SendRequest; reason: string }[] = [
   {
     name: 'a token service that refuses',
@@ -142,7 +144,43 @@ const FAILURES: { name: string; answer: SendRequest; reason: string }[] = [
   {
     name: 'a token service that sends no token',
     answer: async () => Response.json({ [LEAK]: LEAK }),
-    reason: 'the answer holding its token could not be read',
+    reason: `${UNREADABLE} application/json, access_token failed as invalid_type)`,
+  },
+  {
+    name: 'a token service whose token is empty',
+    answer: async () => Response.json({ access_token: '', [LEAK]: LEAK }),
+    reason: `${UNREADABLE} application/json, access_token failed as too_small)`,
+  },
+  {
+    name: 'a token service that sends no object',
+    answer: async () => Response.json(LEAK),
+    reason: `${UNREADABLE} application/json, the body failed as invalid_type)`,
+  },
+  {
+    name: 'a token service that sends a web page',
+    answer: async () =>
+      new Response(LEAK, { headers: { 'content-type': 'text/html; charset=utf-8' } }),
+    reason: `${UNREADABLE} text/html, reading its body failed with SyntaxError)`,
+  },
+  {
+    name: 'a token service that names an odd content type',
+    answer: async () =>
+      new Response(LEAK, { status: 203, headers: { 'content-type': `text/${TOKEN}` } }),
+    reason:
+      'the answer holding its token could not be read (status 203, content type another, reading its body failed with SyntaxError)',
+  },
+  {
+    name: 'a token service whose answer breaks off',
+    answer: async () =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            const cause = Object.assign(new Error(LEAK), { code: 'UND_ERR_SOCKET' });
+            controller.error(new TypeError(LEAK, { cause }));
+          },
+        }),
+      ),
+    reason: `${UNREADABLE} none, reading its body failed with UND_ERR_SOCKET)`,
   },
   {
     name: 'a network error',
