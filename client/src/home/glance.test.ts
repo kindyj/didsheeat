@@ -26,12 +26,17 @@ const TWIN = { ...BABY, id: '55555555-5555-4555-8555-555555555555', name: 'Mockl
 const ago = (duration_ms: number) => ({ occurred_at_ms: OPENED_AT_MS - duration_ms });
 
 /** It is 3:10 am on Friday 2 January. */
-async function openHome(kept: Parameters<typeof smallServer>[0] = {}, phone_height?: number) {
+async function openHome(
+  kept: Parameters<typeof smallServer>[0] = {},
+  phone_height?: number,
+  font_scale?: number,
+) {
   const server = smallServer(kept);
   const opened = await openScreen(createElement(HomeScreen), {
     token: 'token-1',
     server,
     phone_height,
+    font_scale,
   });
   await opened.catchUp();
   return { server, ...opened };
@@ -151,6 +156,12 @@ test('on a low phone the wet flag comes before the amounts, and nothing else mov
   assert.match(calm.text(), /Next feeding .* Last wet 1 h ago/);
 });
 
+test('a phone whose text is set larger counts as a lower one', async () => {
+  const flagged = { ...FED, diapers: [diaper(ago(7 * HOUR_MS))] };
+  const { text } = await openHome(flagged, 844, 1.3);
+  assert.ok(text().indexOf('No wet diaper') < text().indexOf('Next feeding'));
+});
+
 test('the diapers of today leave out those of yesterday', async () => {
   const { text } = await openHome({
     diapers: [diaper(ago(5 * HOUR_MS)), diaper({ id: TWIN.id, ...ago(HOUR_MS) })],
@@ -209,13 +220,18 @@ test('a diaper that did not get through for one baby is not offered for the othe
 });
 
 test('what is around More closes it and takes no focus', async () => {
-  const { press, areas, links, button } = await openHome();
+  const { press, areas, links, button, happen } = await openHome();
   await press('More');
   assert.equal(button('Close').tabIndex, undefined);
   const around = areas().find(({ onResponderRelease }) => onResponderRelease);
   assert.ok(around?.onStartShouldSetResponder && around['aria-hidden']);
   assert.equal(around.tabIndex, undefined);
   assert.notEqual(links().length, 0);
+  // The stand-in's areas take no event, and the sheet reads none.
+  const release = around.onResponderRelease as (() => void) | undefined;
+  assert.ok(release);
+  await happen(release);
+  assert.deepEqual(links(), []);
 });
 
 test('More leads to everything that left the screen, and closes', async () => {
