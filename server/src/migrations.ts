@@ -319,6 +319,24 @@ const BABY_DUE_DATE = `
   ALTER TABLE babies ADD COLUMN due_date TEXT CHECK (due_date IS NULL OR is_deleted = 0);
 `;
 
+/**
+ * A household has one recipe for fortified breast milk at most, and the default in `shared/` until it
+ * sets one. A bottle keeps the recipe it was made by. One saved before has none, and neither has a
+ * marker.
+ */
+const FORTIFIED_RECIPES = `
+  CREATE TABLE fortified_recipes (
+    household_id TEXT PRIMARY KEY NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    milk_volume_ml INTEGER NOT NULL CHECK (milk_volume_ml > 0),
+    formula_scoops INTEGER NOT NULL CHECK (formula_scoops > 0),
+    updated_at_ms INTEGER NOT NULL
+  ) STRICT;
+  ALTER TABLE feedings ADD COLUMN recipe_milk_volume_ml INTEGER
+    CHECK (recipe_milk_volume_ml IS NULL OR is_deleted = 0);
+  ALTER TABLE feedings ADD COLUMN recipe_formula_scoops INTEGER
+    CHECK (recipe_formula_scoops IS NULL OR is_deleted = 0);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -332,6 +350,7 @@ export const MIGRATIONS = [
   CLOTHED_WEIGH_INS,
   BABY_SEX,
   BABY_DUE_DATE,
+  FORTIFIED_RECIPES,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

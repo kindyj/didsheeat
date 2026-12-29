@@ -23,6 +23,22 @@ test('a feeding is described by its side, or by what was in the bottle', () => {
   );
 });
 
+test('a fortified bottle says its scoops by the recipe it was made by, when it has one', () => {
+  const describe = (volume_ml: number, recipe = {}) =>
+    describeFeeding(
+      bottleFeeding({ contents: 'fortified_breast_milk', volume_ml, ...recipe }),
+      'metric',
+    );
+  const recipe = { recipe_milk_volume_ml: 90, recipe_formula_scoops: 2 };
+  assert.equal(describe(90), '90 ml of fortified breast milk');
+  assert.equal(describe(90, recipe), '90 ml of fortified breast milk with 2 scoops of formula');
+  assert.equal(describe(45, recipe), '45 ml of fortified breast milk with 1 scoop of formula');
+  assert.equal(
+    describe(60, { ...recipe, is_from_freezer: true }),
+    '60 ml of fortified breast milk with 1.3 scoops of formula, from the freezer',
+  );
+});
+
 test('a day adds up its feedings and what the bottles held', () => {
   const feedings = [
     breastFeeding({}),

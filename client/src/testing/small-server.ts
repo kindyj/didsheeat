@@ -1,13 +1,16 @@
-import type {
-  Baby,
-  BreastTimer,
-  Diaper,
-  Feeding,
-  FeedingSchedule,
-  Household,
-  Pumping,
-  PumpingTimer,
-  WeighIn,
+import {
+  DEFAULT_FORTIFIED_RECIPE,
+  type Baby,
+  type BreastTimer,
+  type Diaper,
+  type Feeding,
+  type FeedingSchedule,
+  type FortifiedRecipe,
+  type Household,
+  type Pumping,
+  type PumpingTimer,
+  type Stash,
+  type WeighIn,
 } from '@didsheeat/shared';
 
 import { BABY, breastFeeding, pumping } from './entries';
@@ -23,6 +26,9 @@ interface Kept {
   pumpings: Pumping[];
   pumping_timers: PumpingTimer[];
   weigh_ins: WeighIn[];
+  /** Answered as it stands here: nothing recorded changes it. */
+  stash: Stash;
+  fortified_recipe: FortifiedRecipe;
 }
 
 export const CAREGIVER_ID = '7d3f0c52-6a0e-4a53-9a55-0f6a4a0f7b11';
@@ -46,6 +52,8 @@ const EMPTY: Kept = {
   pumpings: [],
   pumping_timers: [],
   weigh_ins: [],
+  stash: { volume_ml: 0, used_volume_ml: 0, has_enough_history: false },
+  fortified_recipe: DEFAULT_FORTIFIED_RECIPE,
 };
 
 /**
@@ -102,6 +110,12 @@ function deleteBaby(kept: Kept, id: string): void {
 
 export const offline = () => new TypeError('Failed to fetch');
 
+/** What the server's answer says of an entry besides what was sent, by the name of its list. */
+const ADDED_BY_SERVER: Record<string, object> = {
+  feedings: { recipe_milk_volume_ml: null, recipe_formula_scoops: null },
+  weigh_ins: { weight_percentile: null, is_age_corrected: false },
+};
+
 function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
   const { pathname, searchParams } = new URL(url);
   const [, , kind, id = '', action] = pathname.split('/');
@@ -154,6 +168,13 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
       kept.feeding_schedules = [...others, schedule];
       return Response.json(schedule);
     }
+    case 'GET stash':
+      return Response.json(kept.stash);
+    case 'GET fortified-recipe':
+      return Response.json(kept.fortified_recipe);
+    case 'PUT fortified-recipe':
+      kept.fortified_recipe = body as FortifiedRecipe;
+      return Response.json(kept.fortified_recipe);
     case 'GET pumping-timers':
       return Response.json({ pumping_timers: kept.pumping_timers });
     case 'PUT pumping-timers':
@@ -186,9 +207,7 @@ function answer(kept: Kept, { method, url, body }: RecordedRequest): Response {
       return Response.json({ [list_name]: entries.filter(isInRange(searchParams)).sort(byTime) });
     }
     if (method === 'PUT') {
-      const worked_out =
-        list_name === 'weigh_ins' ? { weight_percentile: null, is_age_corrected: false } : {};
-      const added = { is_deleted: false, caregiver_id: null, ...worked_out };
+      const added = { is_deleted: false, caregiver_id: null, ...ADDED_BY_SERVER[list_name] };
       const saved = { ...sent, ...added } as unknown as Entry;
       return Response.json(replace(entries, saved));
     }

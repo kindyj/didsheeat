@@ -227,6 +227,7 @@ test('More leads to everything that left the screen, and closes', async () => {
     '/log-pumping',
     '/log-breast-feeding',
     '/log-weigh-in',
+    '/stash',
     '/feeding-schedule',
     '/day',
     '/settings',

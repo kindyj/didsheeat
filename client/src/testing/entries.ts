@@ -33,11 +33,13 @@ const MADE = {
   caregiver_id: null,
 } as const;
 const ABOUT_THE_BABY = { ...MADE, baby_id: BABY.id };
+const NO_RECIPE = { recipe_milk_volume_ml: null, recipe_formula_scoops: null };
 
 export function breastFeeding(changed: Partial<BreastFeeding>): BreastFeeding {
   return {
     ...ABOUT_THE_BABY,
     id: '22222222-2222-4222-8222-222222222222',
+    ...NO_RECIPE,
     method: 'breast',
     side: 'left',
     duration_secs: 600,
@@ -49,6 +51,7 @@ export function bottleFeeding(changed: Partial<BottleFeeding>): BottleFeeding {
   return {
     ...ABOUT_THE_BABY,
     id: '33333333-3333-4333-8333-333333333333',
+    ...NO_RECIPE,
     method: 'bottle',
     contents: 'formula',
     volume_ml: 118,

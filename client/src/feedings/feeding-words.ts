@@ -1,4 +1,4 @@
-import type { Feeding } from '@didsheeat/shared';
+import { formulaScoopsIn, type Feeding } from '@didsheeat/shared';
 
 import { durationText } from '@/entries';
 import { sumText, volumeText, type DisplayUnits } from '@/units';
@@ -17,7 +17,16 @@ export function describeFeeding(feeding: Feeding, units: DisplayUnits): string {
   }
   const from_freezer = feeding.is_from_freezer ? ', from the freezer' : '';
   const amount = volumeText(feeding.volume_ml, units);
-  return `${amount} of ${CONTENTS_NAMES[feeding.contents]}${from_freezer}`;
+  return `${amount} of ${CONTENTS_NAMES[feeding.contents]}${scoopsWords(feeding)}${from_freezer}`;
+}
+
+/** Such as ` with 2 scoops of formula`, or nothing for a bottle without a recipe. */
+function scoopsWords(feeding: Extract<Feeding, { method: 'bottle' }>): string {
+  const { volume_ml, recipe_milk_volume_ml, recipe_formula_scoops } = feeding;
+  if (recipe_milk_volume_ml === null || recipe_formula_scoops === null) return '';
+  const recipe = { milk_volume_ml: recipe_milk_volume_ml, formula_scoops: recipe_formula_scoops };
+  const scoops = formulaScoopsIn(volume_ml, recipe);
+  return ` with ${scoops} ${scoops === 1 ? 'scoop' : 'scoops'} of formula`;
 }
 
 export function dayTotals(feedings: Feeding[]) {

@@ -186,6 +186,8 @@ const CONTENTS: Record<string, Record<string, string>> = {
     contents: "'formula'",
     volume_ml: '1',
     is_from_freezer: '0',
+    recipe_milk_volume_ml: '89',
+    recipe_formula_scoops: '2',
   },
   diapers: { ...EVERY_ENTRYS_CONTENTS, is_wet: '0', is_dirty: '0' },
   pumpings: {

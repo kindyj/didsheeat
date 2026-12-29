@@ -6,6 +6,7 @@ export {
   readVolumeOrZero,
   sumNumber,
   sumText,
+  totalVolumeText,
   UNIT_NAMES,
   volumeNumber,
   volumeText,

@@ -9,10 +9,12 @@ import {
   feedingOrMarkerSchema,
   feedingScheduleListSchema,
   feedingScheduleSchema,
+  fortifiedRecipeSchema,
   pumpingListSchema,
   pumpingOrMarkerSchema,
   pumpingTimerListSchema,
   pumpingTimerSchema,
+  stashSchema,
   weighInListSchema,
   weighInOrMarkerSchema,
   type Baby,
@@ -28,11 +30,14 @@ import {
   type FeedingSchedule,
   type FeedingScheduleWrite,
   type FeedingWrite,
+  type FortifiedRecipe,
+  type FortifiedRecipeWrite,
   type Pumping,
   type PumpingOrMarker,
   type PumpingTimer,
   type PumpingTimerWrite,
   type PumpingWrite,
+  type Stash,
   type WeighIn,
   type WeighInOrMarker,
   type WeighInWrite,
@@ -69,6 +74,9 @@ export interface EntryCalls {
   /** Those of every baby in the household. */
   getFeedingSchedules(): Promise<FeedingSchedule[]>;
   saveFeedingSchedule(baby_id: string, schedule: FeedingScheduleWrite): Promise<FeedingSchedule>;
+  /** The household's, or the default until it sets one. */
+  getFortifiedRecipe(): Promise<FortifiedRecipe>;
+  saveFortifiedRecipe(recipe: FortifiedRecipeWrite): Promise<FortifiedRecipe>;
 
   getDiapers(range: BabyRange): Promise<Diaper[]>;
   saveDiaper(id: string, diaper: DiaperWrite): Promise<DiaperOrMarker>;
@@ -85,6 +93,8 @@ export interface EntryCalls {
    * saving them: a stop replaces what was saved under the timer's id.
    */
   stopPumpingTimer(id: string, stopped_at_ms: number): Promise<PumpingOrMarker>;
+  /** The household's frozen milk, as pumpings and bottles add up to now. */
+  getStash(): Promise<Stash>;
 
   getWeighIns(range: BabyRange): Promise<WeighIn[]>;
   saveWeighIn(id: string, weigh_in: WeighInWrite): Promise<WeighInOrMarker>;
@@ -127,6 +137,9 @@ export function createEntryCalls(call: Call): EntryCalls {
       feedingScheduleListSchema.parse(await get('/feeding-schedules')).feeding_schedules,
     saveFeedingSchedule: async (baby_id, schedule) =>
       feedingScheduleSchema.parse(await put(`/feeding-schedules/${baby_id}`, schedule)),
+    getFortifiedRecipe: async () => fortifiedRecipeSchema.parse(await get('/fortified-recipe')),
+    saveFortifiedRecipe: async (recipe) =>
+      fortifiedRecipeSchema.parse(await put('/fortified-recipe', recipe)),
 
     getDiapers: async (range) =>
       diaperListSchema.parse(await get(`/diapers?${ofBaby(range)}`)).diapers,
@@ -147,6 +160,7 @@ export function createEntryCalls(call: Call): EntryCalls {
       pumpingTimerSchema.parse(await put(`/pumping-timers/${id}`, timer)),
     stopPumpingTimer: async (id, stopped_at_ms) =>
       pumpingOrMarkerSchema.parse(await put(`/pumping-timers/${id}/stop`, { stopped_at_ms })),
+    getStash: async () => stashSchema.parse(await get('/stash')),
 
     getWeighIns: async (range) =>
       weighInListSchema.parse(await get(`/weigh-ins?${ofBaby(range)}`)).weigh_ins,

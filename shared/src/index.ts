@@ -85,6 +85,15 @@ export {
   type FeedingOrMarker,
   type FeedingWrite,
 } from './feedings.ts';
+export {
+  DEFAULT_FORTIFIED_RECIPE,
+  formulaScoopsIn,
+  fortifiedRecipeSchema,
+  fortifiedRecipeWriteSchema,
+  MOST_FORMULA_SCOOPS,
+  type FortifiedRecipe,
+  type FortifiedRecipeWrite,
+} from './fortified-recipes.ts';
 export { healthReplySchema, type HealthReply } from './health.ts';
 export {
   acceptInvitationRequestSchema,
@@ -117,6 +126,7 @@ export {
   type PumpingOrMarker,
   type PumpingWrite,
 } from './pumpings.ts';
+export { STASH_USE_DAYS, stashDaysLeft, stashSchema, type Stash } from './stash.ts';
 export {
   weighInChangesSchema,
   weighInListSchema,

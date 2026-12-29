@@ -12,6 +12,7 @@ import { householdRoutes } from './households/routes.ts';
 import type { Ports } from './ports/index.ts';
 import { pumpingRoutes } from './pumpings/routes.ts';
 import { ReplyError } from './reply-error.ts';
+import { stashRoutes } from './stash/routes.ts';
 import { webExportRoutes } from './web-export.ts';
 import { weighInRoutes } from './weigh-ins/routes.ts';
 
@@ -57,6 +58,7 @@ export function createApp({
   app.use('/api', diaperRoutes(ports));
   app.use('/api', pumpingRoutes(ports));
   app.use('/api', weighInRoutes(ports));
+  app.use('/api', stashRoutes(ports));
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found.' });
   });

@@ -36,7 +36,18 @@ export const feedingWriteSchema = z.discriminatedUnion('method', [
   bottleFeedingSchema,
 ]);
 
-export const feedingSchema = z.intersection(feedingWriteSchema, savedEntrySchema);
+/**
+ * The server adds the household's recipe at the time to a bottle of fortified breast milk, so that a
+ * later change of the recipe does not change the bottle. Null for any other feeding, and for a
+ * bottle saved before there was a recipe.
+ */
+export const feedingSchema = z.intersection(
+  feedingWriteSchema,
+  savedEntrySchema.extend({
+    recipe_milk_volume_ml: volumeMlSchema.nullable(),
+    recipe_formula_scoops: z.int().positive().nullable(),
+  }),
+);
 
 const deletedFeedingSchema = entryMarkerSchema.extend({ baby_id: deviceMadeIdSchema });
 

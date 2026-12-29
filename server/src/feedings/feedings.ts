@@ -11,6 +11,7 @@ import { z } from 'zod';
 import type { SignedInCaregiver } from '../auth/index.ts';
 import { checkBabyIsInHousehold, eraseEntriesOfBaby, type BabyDeletion } from '../babies/index.ts';
 import type { Database, Row } from '../ports/index.ts';
+import { readFortifiedRecipe } from './fortified-recipes.ts';
 
 export const CHANGES_PER_REPLY = 500;
 
@@ -30,7 +31,9 @@ const ERASURE = `
   duration_secs = NULL,
   contents = NULL,
   volume_ml = NULL,
-  is_from_freezer = NULL`;
+  is_from_freezer = NULL,
+  recipe_milk_volume_ml = NULL,
+  recipe_formula_scoops = NULL`;
 
 /** SQLite has no booleans. The schema drops the columns that the kind of feeding does not have. */
 function feedingFromRow(row: Row): FeedingOrMarker {
@@ -71,11 +74,13 @@ export function saveFeeding(
   const { baby_id, occurred_at_ms, utc_offset_mins, note, updated_at_ms, method } = feeding;
   const breast = method === 'breast' ? feeding : undefined;
   const bottle = method === 'bottle' ? feeding : undefined;
+  const recipe = recipeOf(database, household_id, { feeding, kept });
   database.run(
     `INSERT INTO feedings
        (household_id, id, baby_id, updated_at_ms, caregiver_id, occurred_at_ms, utc_offset_mins,
-        note, method, side, duration_secs, contents, volume_ml, is_from_freezer, change_number)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${NEXT_CHANGE_NUMBER})
+        note, method, side, duration_secs, contents, volume_ml, is_from_freezer,
+        recipe_milk_volume_ml, recipe_formula_scoops, change_number)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${NEXT_CHANGE_NUMBER})
      ON CONFLICT (household_id, id) DO UPDATE SET
        baby_id = excluded.baby_id,
        updated_at_ms = excluded.updated_at_ms,
@@ -88,15 +93,36 @@ export function saveFeeding(
        contents = excluded.contents,
        volume_ml = excluded.volume_ml,
        is_from_freezer = excluded.is_from_freezer,
+       recipe_milk_volume_ml = excluded.recipe_milk_volume_ml,
+       recipe_formula_scoops = excluded.recipe_formula_scoops,
        change_number = excluded.change_number
      WHERE feedings.is_deleted = 0 AND excluded.updated_at_ms > feedings.updated_at_ms`,
     ...[household_id, id, baby_id, updated_at_ms, caregiver_id, occurred_at_ms, utc_offset_mins],
     ...[note, method, breast?.side ?? null, breast?.duration_secs ?? null],
     ...[bottle?.contents ?? null, bottle?.volume_ml ?? null],
     bottle ? Number(bottle.is_from_freezer) : null,
+    ...[recipe?.recipe_milk_volume_ml ?? null, recipe?.recipe_formula_scoops ?? null],
     household_id,
   );
   return findFeeding(database, household_id, id);
+}
+
+const isFortified = (feeding: FeedingWrite) =>
+  feeding.method === 'bottle' && feeding.contents === 'fortified_breast_milk';
+
+/**
+ * The recipe a feeding is saved with, if it is a bottle of fortified breast milk. One that already
+ * was keeps what it has, which is none if it was saved before there were recipes.
+ */
+function recipeOf(
+  database: Database,
+  household_id: string,
+  { feeding, kept }: { feeding: FeedingWrite; kept: Feeding | undefined },
+): Pick<Feeding, 'recipe_milk_volume_ml' | 'recipe_formula_scoops'> | undefined {
+  if (!isFortified(feeding)) return undefined;
+  if (kept && isFortified(kept)) return kept;
+  const { milk_volume_ml, formula_scoops } = readFortifiedRecipe(database, household_id);
+  return { recipe_milk_volume_ml: milk_volume_ml, recipe_formula_scoops: formula_scoops };
 }
 
 /**
