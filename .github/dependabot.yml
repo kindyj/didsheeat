@@ -1,0 +1,7 @@
+# Moves the commit SHAs that the workflows pin their actions to.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
