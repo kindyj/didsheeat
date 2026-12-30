@@ -9,9 +9,11 @@ import type { Database } from '../ports/index.ts';
 import { openSqliteDatabase } from '../ports/sqlite-database.ts';
 import { BACKUP, backedUpServer, failOnError } from '../testing/backed-up-server.ts';
 import {
+  alterTables,
   everythingIn,
   everythingInFile,
-  rewriteSchema,
+  inDatabaseFile,
+  rewriteDatabaseFile,
   TOKEN_TABLES,
   withoutTokens,
 } from '../testing/backups.ts';
@@ -106,25 +108,27 @@ test('a backup with a table this server does not know is refused, whatever its n
   assert.deepEqual(everythingInFile(backup_path), before);
 });
 
+const execute = (sql: string) => (path: string) =>
+  inDatabaseFile(path, (backup) => backup.exec(sql));
+
 for (const { name, change } of [
-  { name: 'an extra column', change: 'ALTER TABLE babies ADD COLUMN more TEXT' },
-  { name: 'an extra index', change: 'CREATE INDEX more ON babies (household_id)' },
-  { name: 'a missing index', change: 'DROP INDEX feedings_by_baby' },
-  {
-    name: 'an altered table',
-    change: rewriteSchema("sql = replace(sql, 'ON DELETE SET NULL', 'ON DELETE CASCADE')"),
-  },
+  { name: 'an extra column', change: execute('ALTER TABLE babies ADD COLUMN more TEXT') },
+  { name: 'an extra index', change: execute('CREATE INDEX more ON babies (household_id)') },
+  { name: 'a missing index', change: execute('DROP INDEX feedings_by_baby') },
+  { name: 'an altered table', change: alterTables },
   {
     name: 'a trigger under a name of SQLite',
-    change: `CREATE TRIGGER more AFTER DELETE ON sessions BEGIN DELETE FROM babies; END;
-      ${rewriteSchema("name = 'sqlite_more', sql = replace(sql, 'more', 'sqlite_more') WHERE name = 'more'")}`,
+    change: (path: string) => {
+      execute('CREATE TRIGGER sqliteXmore AFTER DELETE ON sessions BEGIN DELETE FROM babies; END')(
+        path,
+      );
+      rewriteDatabaseFile(path, 'sqliteXmore', 'sqlite_more');
+    },
   },
 ]) {
   test(`a backup with ${name} is refused`, async (t) => {
     const { backup_path, folder, restore } = await backedUpServer(t);
-    const backup = openSqliteDatabase(backup_path);
-    backup.exec(change);
-    backup.close();
+    change(backup_path);
     await assert.rejects(restore(), /does not have the schema of this server/);
     assert.equal(existsSync(join(folder, 'restored', 'new.db')), false);
   });

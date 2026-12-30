@@ -6,7 +6,7 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 
 ## Stack
 
-- One npm workspace repo, TypeScript `strict` everywhere, Node 22.
+- One npm workspace repo, TypeScript `strict` everywhere, Node 26. The host still runs Node 22, so the code runs on 22.18 too.
 - `client/`: Expo (React Native) with Expo Router. Its web export is the website. One codebase for both: never add a web-only front end or a separate native app. iPhone only for now; Android is left for later.
 - `server/`: Express on Node's built-in SQLite (`node:sqlite`). It serves the API and the client's web export.
 - `shared/`: zod schemas and the types inferred from them. Client and server both import from here; neither declares an API shape of its own.

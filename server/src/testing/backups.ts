@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
@@ -102,15 +103,33 @@ export function everythingIn(database: Database) {
   };
 }
 
-export function everythingInFile(path: string) {
+/** Opens a database file for `work`, and closes it however `work` ends: Windows deletes no open file. */
+export function inDatabaseFile<T>(path: string, work: (database: Database) => T): T {
   const database = openSqliteDatabase(path);
   try {
-    return everythingIn(database);
+    return work(database);
   } finally {
     database.close();
   }
 }
 
-/** Rewrites rows of the schema, as no statement of SQL would. */
-export const rewriteSchema = (change: string) =>
-  `PRAGMA writable_schema = ON; UPDATE sqlite_schema SET ${change}; PRAGMA writable_schema = OFF`;
+export const everythingInFile = (path: string) => inDatabaseFile(path, everythingIn);
+
+/**
+ * Puts one text in another's place throughout a database file that nothing has open. It can change
+ * the schema as no statement of SQL may: SQLite can be set to refuse a write to its own tables, and
+ * newer versions of Node set it so. The file stays whole, so only what the text says is wrong with it.
+ */
+export function rewriteDatabaseFile(path: string, old_text: string, new_text: string): void {
+  assert.equal(new_text.length, old_text.length, 'Another length would damage the file.');
+  const before = readFileSync(path, 'latin1');
+  const after = before.replaceAll(old_text, new_text);
+  assert.notEqual(after, before, `"${old_text}" is not in the file.`);
+  writeFileSync(path, after, 'latin1');
+  const checked = inDatabaseFile(path, (database) => database.get('PRAGMA integrity_check'));
+  assert.equal(checked?.integrity_check, 'ok');
+}
+
+/** Makes the tables delete a row where this server's own would only empty the column. */
+export const alterTables = (path: string) =>
+  rewriteDatabaseFile(path, 'ON DELETE SET NULL', 'ON DELETE CASCADE ');
