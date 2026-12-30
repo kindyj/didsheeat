@@ -54,3 +54,11 @@ AGPL-3.0. See [`LICENSE`](LICENSE).
 The growth tables in `server/src/weigh-ins/weight-for-age/` are copyright the World Health Organization and licensed under GPL-3: see [`LICENSE`](server/src/weigh-ins/weight-for-age/LICENSE) beside them.
 
 The Google logo in `client/public/google-g.png` belongs to Google and is not covered by that licence. Google's terms for using it: https://developers.google.com/identity/branding-guidelines
+
+## Contributions and issues
+
+Pull requests from outside are not taken. To report a bug, open an [issue](https://github.com/kindyj/didsheeat/issues) in this repository. Issues are public, so leave out anything personal about you or a baby.
+
+## Reporting a security problem
+
+Report it privately, by email to the address on the site's privacy page (https://didsheeat.com/privacy). Please do not open a public issue for it.
