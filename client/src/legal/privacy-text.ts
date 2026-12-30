@@ -5,7 +5,6 @@ import {
   COVERAGE,
   MINIMUM_AGE,
   OPERATOR,
-  SERVICE_END,
   WAYS_TO_SIGN_IN,
   type LegalDocument,
 } from './document.ts';
@@ -21,7 +20,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'What we keep: your email address, your baby’s name, their birth date, due date and sex if you add them, and what you log.',
         'Who can see it: the people in your household. The one person who runs Did She Eat can technically read it too, and so can the companies that carry it for us (see below).',
         'Do we sell it? No. There are no ads and no tracking.',
-        'How to delete it: go to Settings and choose “Delete my account”, or write to us. If someone else is in your household, the baby’s records stay with them.',
+        'How to delete it: go to Settings and choose “Delete my account”. If someone else is in your household, the baby’s records stay with them.',
         `Who we are: Joshua Kindy, one person, not a company. Write to ${CONTACT_EMAIL}.`,
       ],
     },
@@ -37,7 +36,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       paragraphs: ['We store what you give us so that the tracker can work:'],
       bullets: [
         'Your email address.',
-        'Your password, if you have one, scrambled so that nobody, including us, can read it back.',
+        'Your password, if you have one, scrambled.',
         'If you sign in with Google: the number Google uses to identify your Google account.',
         'A baby’s name, their date of birth, the date they were due and their sex, if you choose to give them, when the baby was added and when these details were last changed.',
         'Feeding entries: breast (side and duration) or bottle (breast milk, formula or fortified breast milk, the amount, whether the milk came from the freezer and, for fortified breast milk, the recipe it was made by).',
@@ -54,7 +53,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'A scrambled code that keeps you signed in, and scrambled codes for confirmation, password-reset and invitation links.',
       ],
       closing: [
-        'Some of this is health information: about the baby and, for breastfeeding and pumping, about the person feeding or pumping. We treat all of it with the same care.',
+        'Some of this is health information: about the baby and, for breastfeeding and pumping, about the person feeding or pumping.',
         'If you start signing up but do not confirm, or someone invites you, we hold your email address (and, for a sign-up, the scrambled password) until the link expires and is cleared.',
       ],
     },
@@ -65,15 +64,15 @@ export const PRIVACY_POLICY: LegalDocument = {
         'If you choose Google, your browser goes to Google’s own page, where Google’s privacy policy and cookies apply. Google learns that you are signing in to Did She Eat, even if you do not finish. We do not send Google anything you record.',
         'We ask Google only for your email address and the number that identifies your Google account, and we store both. We do not ask for your name, your photo, your contacts or anything else in your Google account.',
         'Google also tells us whether it has verified that address and whether it belongs to a work or school account. We use that to sign you in and do not keep it.',
-        'If you already have an account with a password and sign in with a Google account at the same address, the two are joined: your old password stops working, every device that was signed in is signed out, and we email you to say so. You can set a new password with “Forgot your password?”; doing that removes the Google link until you next sign in with Google, which ends that password again.',
+        'If you already have an account with a password and sign in with a Google account at the same address, the two are joined: your old password stops working and every device that was signed in is signed out. You can set a new password with “Forgot your password?”; doing that removes the Google link until you next sign in with Google, which ends that password again.',
         'We join accounts this way only for Gmail addresses and for Google work or school addresses. If your account has a password and any other kind of address, you cannot open it with Google: sign in with your password.',
       ],
     },
     {
       heading: 'People you invite',
       paragraphs: [
-        'Everyone in your household sees everything recorded there, each other’s email addresses, when each person joined and who the owner is. If you invite someone, the invitation shows them your email address. If you leave or are removed, you can no longer see the household’s records, and what you logged stays there. Other households cannot see any of it.',
-        'Each household has one owner: at first, the person who started it. Only the owner can invite people or remove them. The owner can make another caregiver in the household the owner, and must do so before leaving, joining another household or deleting their account while other people are in it. If you do not see a way to do that in Settings, write to us.',
+        'Everyone in your household sees everything recorded there, each other’s email addresses, when each person joined and who the owner is. If you invite someone, the invitation shows them your email address. If you leave or are removed, you can no longer see the household’s records, and what you logged stays there.',
+        'Each household has one owner: at first, the person who started it. Only the owner can invite people or remove them. The owner can make another caregiver in the household the owner, and must do so before leaving, joining another household or deleting their account while other people are in it.',
         'Only invite people who should see that baby’s records.',
       ],
     },
@@ -101,7 +100,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'What the person running it can read',
       paragraphs: [
-        'Did She Eat is run by one person. He is technically able to read what you record, because it is not locked with a key only you hold. He looks only when it is needed to fix a problem, keep the service safe, answer a request from you, or obey the law.',
+        'Did She Eat is run by one person. He is technically able to read what you record, because it is not locked with a key only you hold. He may look to fix a problem, keep the service safe, answer a request from you, or obey the law.',
       ],
     },
     {
@@ -130,7 +129,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         ACCOUNT_DELETION,
         'Deleting your account removes your email address, scrambled password, Google account number and sign-ins. If you are the owner of a household with other caregivers in it, you must first make one of them the owner. If other caregivers remain, the household and everything recorded in it, including entries you made, stay with them. Entries you logged that stay with the household no longer show who logged them. If you were the only caregiver, the household and everything recorded in it are deleted. The same happens if you are the only caregiver and you accept an invitation to join another household; the app asks you to confirm first.',
         'When you delete an entry, its contents are erased. We keep only a marker saying it was deleted, so your other devices remove it too.',
-        'Deleted information can remain in our backups for up to 30 days, and is then gone.',
+        'Deleted information can remain in our backups, which are kept for about 30 days.',
         'Deleting your account does not erase copies other people have made for themselves, such as a screenshot.',
       ],
     },
@@ -142,14 +141,9 @@ export const PRIVACY_POLICY: LegalDocument = {
       ],
     },
     {
-      heading: 'If the service ends',
-      paragraphs: [SERVICE_END],
-    },
-    {
-      heading: 'Legal demands and security',
+      heading: 'Legal demands',
       paragraphs: [
         'If a court order or law requires us to hand over information, we have to comply.',
-        'If someone gets unauthorised access to your information, we will tell you as the law requires.',
       ],
     },
     {
@@ -168,7 +162,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'Changes to this policy',
       paragraphs: [
-        'When this policy changes, the new version is posted on this page with a new date.',
+        'We may change this policy at any time. The date at the top shows the latest version.',
       ],
     },
     {
