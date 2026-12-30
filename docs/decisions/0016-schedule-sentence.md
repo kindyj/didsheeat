@@ -34,6 +34,6 @@ These are choices made while building it, not Josh's.
 - **A sheet, and the page it uncovers, take no press for half a second.** Otherwise the second of two quick presses lands on what has come under the finger: a day or "No, paused" in the sheet on a small phone, or Save below the button that closed it. This holds for every sheet as it opens, home's More too.
 - **Nothing can be changed from the press on Save until it fails or home opens,** as a change made then would not be in what was sent.
 - **An amount typed again after midnight is that day's amount,** the same number too. A sheet nobody typed in changes nothing.
-- **A save that fails or is refused is said above Save, and every change stays.** A schedule does not go through the outbox, as before. Leaving the screen or choosing another baby without saving drops the changes, as before.
+- **A save that fails or is refused is said above Save, and every change stays.** A schedule does not go through the outbox, as before. The outbox is planned (#43) and not built. Leaving the screen or choosing another baby without saving drops the changes, as before.
 - **Each part is heard with the words around it,** such as "with 90 ml in each bottle", and the loose words are not read out. One after another the buttons say the sentence. The words are laid out one by one, because a button inside a `Text` does not stand on the line on an iPhone.
 - **A sheet moves up whole when the keyboard opens.** It stands at the bottom, where the keyboard would cover it. This holds for every sheet.
