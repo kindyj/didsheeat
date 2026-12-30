@@ -248,6 +248,7 @@ const COMMITMENTS = [
   /\bwrite to us\b|\bask us to delete\b/i,
   /\bif we end the service\b|\bhe looks only\b/i,
   /\bother households cannot\b|\bincluding us, can\b/i,
+  /\bnew version is posted\b/i,
 ];
 
 test('neither page commits the person running the site to act or to a time', () => {
@@ -282,12 +283,15 @@ test('the terms keep what protects the person who runs the site', () => {
   ]);
   assertSays(TERMS_OF_USE, 'Ending your use', [
     'We may suspend or close an account that breaks these terms or puts the service or other people at risk.',
+    'To delete your account, go to Settings and choose “Delete my account”.',
   ]);
   assertSays(TERMS_OF_USE, 'No warranty', [
     '“as is” and “as available”, without warranties of any kind, express or implied',
+    'including fitness for a particular purpose, accuracy and non-infringement',
   ]);
   assertSays(TERMS_OF_USE, 'Limit of liability', [
     'our total liability to you for anything to do with the service is limited to the amount you paid us',
+    'The service is free, so that amount is zero.',
     'None of this limits liability for gross negligence',
   ]);
   assertSays(TERMS_OF_USE, 'Governing law', [
@@ -311,16 +315,27 @@ test('the privacy policy keeps how to delete, how to ask, how long and what may 
     `To ask for a copy of your information, a correction or deletion, write to ${CONTACT_EMAIL}.`,
   ]);
   assertSays(PRIVACY_POLICY, 'Companies that help run the service', [
-    'Microsoft Azure',
-    'Cloudflare',
+    'Microsoft Azure hosts the server and database in the United States.',
+    'Cloudflare sits between your device and our server',
+    'Cloudflare can technically read it as it passes through',
     'Resend sends our email using Amazon Web Services.',
     'handled by Google, which provides our mailbox',
-    'your IP address',
+    'Microsoft Azure and Cloudflare also see your IP address',
+    'Our server also uses your IP address',
+  ]);
+  assertSays(PRIVACY_POLICY, 'What is stored', ['Some of this is health information']);
+  assertSays(PRIVACY_POLICY, 'Cookies, ads and tracking', ['We do not sell your information.']);
+  assertSays(PRIVACY_POLICY, 'What the person running it can read', [
+    'He may look to fix a problem',
   ]);
   assertSays(PRIVACY_POLICY, 'Legal demands', [
     'If a court order or law requires us to hand over information, we have to comply.',
   ]);
-  assertSays(PRIVACY_POLICY, 'Children', ['is not directed at children', 'at least 13']);
+  assertSays(PRIVACY_POLICY, 'Children', [
+    'is not directed at children',
+    'at least 13',
+    'We may delete an account that a child under 13 has created.',
+  ]);
   assertSays(PRIVACY_POLICY, 'Changes to this policy', [
     'We may change this policy at any time. The date at the top shows the latest version.',
   ]);
