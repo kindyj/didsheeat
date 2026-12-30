@@ -2,7 +2,7 @@
 
 A tracker for a baby's feedings, breast pumping, wet and dirty diapers, and weigh-ins. One codebase for the website at [didsheeat.com](https://didsheeat.com) and an iPhone app.
 
-Under construction: the site only reports whether its server is working.
+Anyone can sign up on the website to log feedings, pumping, diapers and weigh-ins, and invite other caregivers to share them. The iPhone app is not in the App Store yet.
 
 ## Run it
 
