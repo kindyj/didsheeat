@@ -17,7 +17,7 @@ Checked before writing: `didsheeat.com` already uses Cloudflare nameservers; the
 - Stored metric as integers with the unit in the name; shown as oz and lb/oz by a household setting.
 - Every entry stores a UTC instant plus the device's offset, so "today" is the caregiver's day.
 - A running timer (nursing, pumping) is a server row with `started_at`, so it survives closing the app and both parents see it.
-- Every entry gets its id on the device, and writes are idempotent. The client keeps an outbox, so a 3 a.m. entry on bad Wi-Fi is kept and sent later, never doubled.
+- Every entry gets its id on the device, and writes are idempotent. The client is to keep an outbox, so a 3 a.m. entry on bad Wi-Fi is kept and sent later, never doubled. That outbox is planned (#43) and not built.
 
 ## Accounts and privacy
 
@@ -60,5 +60,5 @@ Checked before writing: `didsheeat.com` already uses Cloudflare nameservers; the
 
 - License: AGPL-3.0.
 - Sign-up is open to anyone from day one.
-- The offline outbox is in the first version.
+- The offline outbox is in the first version. As of today it is planned (#43) and not built: decision `0003-client-screens.md` has the first version ship online-only.
 - Android is left for later.
