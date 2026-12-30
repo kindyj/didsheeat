@@ -5,7 +5,6 @@ import {
   COVERAGE,
   MINIMUM_AGE,
   OPERATOR,
-  SERVICE_END,
   WAYS_TO_SIGN_IN,
   type LegalDocument,
 } from './document.ts';
@@ -21,7 +20,8 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       heading: 'The service',
       paragraphs: [
-        'Did She Eat is a free tracker for a baby’s feedings, pumping, diapers and weigh-ins. It may change or be shut down.',
+        'Did She Eat is a free tracker for a baby’s feedings, pumping, diapers and weigh-ins.',
+        'We may change, limit, suspend or end the service, or any part of it, at any time and without notice.',
         'It can have faults or be unavailable, and we cannot promise records will never be lost. If something matters, such as a weight from the clinic, keep a copy somewhere else too.',
       ],
     },
@@ -64,8 +64,7 @@ export const TERMS_OF_USE: LegalDocument = {
       heading: 'Ending your use',
       paragraphs: [
         `You can stop at any time. ${ACCOUNT_DELETION}`,
-        'Each household has one owner: at first, the person who started it. Only the owner can invite people or remove them. The owner can make another caregiver in the household the owner, and must do so before leaving, joining another household or deleting their account while other people are in it. We may suspend or close an account that breaks these terms or puts the service or other people at risk, and we may end the service.',
-        SERVICE_END,
+        'Each household has one owner: at first, the person who started it. Only the owner can invite people or remove them. The owner can make another caregiver in the household the owner, and must do so before leaving, joining another household or deleting their account while other people are in it. We may suspend or close an account that breaks these terms or puts the service or other people at risk.',
       ],
     },
     {
@@ -77,7 +76,6 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       heading: 'No warranty',
       paragraphs: [
-        'We work to keep it running and correct, but we cannot promise it always will be.',
         'The service is provided free, “as is” and “as available”, without warranties of any kind, express or implied, including fitness for a particular purpose, accuracy and non-infringement.',
       ],
     },
@@ -97,7 +95,7 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       heading: 'Changes to these terms',
       paragraphs: [
-        'If these terms change, the new version is posted on this page with a new date. If you do not agree, you can delete your account. If you keep using the service after the change takes effect, the new terms apply.',
+        'We may change these terms at any time. The date at the top shows the latest version. If you do not agree, you can delete your account. If you keep using the service after the change takes effect, the new terms apply.',
       ],
     },
     {

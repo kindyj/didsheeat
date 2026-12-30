@@ -1,5 +1,5 @@
 export const CONTACT_EMAIL = 'joshkindy@gmail.com';
-export const EFFECTIVE_DATE = 'December 28, 2026';
+export const EFFECTIVE_DATE = 'December 29, 2026';
 
 /** What both pages say first: where the service can be used today. */
 export const AVAILABILITY_NOTICE =
@@ -9,16 +9,14 @@ export const OPERATOR =
   'Did She Eat is run by Joshua Kindy, an individual in Michigan, United States, not a company. “We” means him.';
 
 export const MINIMUM_AGE =
-  'You must be at least 13 to have an account. We do not ask your age. If we learn that a child under 13 has created an account, we will delete it. The baby does not have an account; you keep records about them.';
+  'You must be at least 13 to have an account. We do not ask your age. We may delete an account that a child under 13 has created. The baby does not have an account; you keep records about them.';
 
 /** Said on both pages. It is true whether or not the server has the button switched on. */
 export const WAYS_TO_SIGN_IN =
   'You sign in with your email address and a password. Where the website shows a Google button, you may be able to use your Google account instead. If your email address already has an account here, we may ask for its password.';
 
-export const ACCOUNT_DELETION = `To delete your account, go to Settings and choose “Delete my account”. If you do not see that button, write to ${CONTACT_EMAIL} and ask us to delete it.`;
-
-export const SERVICE_END =
-  'If we end the service, we will email you at least 30 days before, so you can copy what you need, and then delete everything.';
+export const ACCOUNT_DELETION =
+  'To delete your account, go to Settings and choose “Delete my account”.';
 
 /** What each page covers, said once on each. */
 export const COVERAGE =

@@ -24,8 +24,7 @@ const PRIVACY_HEADINGS = [
   'If you are outside the United States',
   'Deleting your account',
   'Copies, corrections and deletion',
-  'If the service ends',
-  'Legal demands and security',
+  'Legal demands',
   'Children',
   'Not medical advice',
   'Changes to this policy',
@@ -186,7 +185,7 @@ test('the privacy policy says what Google is asked for and what it learns', () =
     'we store both',
     'google learns that you are signing in to did she eat, even if you do not finish',
     'whether it has verified that address and whether it belongs to a work or school account. we use that to sign you in and do not keep it',
-    'the two are joined: your old password stops working, every device that was signed in is signed out, and we email you',
+    'the two are joined: your old password stops working and every device that was signed in is signed out',
     'doing that removes the google link until you next sign in with google, which ends that password again',
     'only for gmail addresses and for google work or school addresses',
     'if your account has a password and any other kind of address, you cannot open it with google: sign in with your password',
@@ -234,4 +233,95 @@ test('both pages say that the owner invites, removes, and must hand the househol
 test('the privacy policy says once where to ask for a copy', () => {
   const words = privacySection('Copies, corrections and deletion');
   assert.equal(words.split(CONTACT_EMAIL).length - 1, 1);
+});
+
+/** What a reader of a page sees, without the markup. */
+function shownWords(screen: typeof PrivacyScreen): string {
+  return renderToStaticMarkup(createElement(screen)).replace(/<[^>]*>/g, ' ');
+}
+
+/** The ways these pages have committed the person running the site to act, or set him a time. */
+const COMMITMENTS = [
+  /\bwe will\b|\bwe’ll\b|\bwe shall\b/i,
+  /\bwe (email|treat|work to)\b/i,
+  /\bat least \d+ days\b|\bup to \d+ days\b|\bwithin\b|\bdays before\b|\bis then gone\b/i,
+  /\bwrite to us\b|\bask us to delete\b/i,
+  /\bif we end the service\b|\bhe looks only\b/i,
+  /\bother households cannot\b|\bincluding us, can\b/i,
+];
+
+test('neither page commits the person running the site to act or to a time', () => {
+  for (const { route, screen } of PAGES) {
+    const shown = shownWords(screen);
+    for (const commitment of COMMITMENTS) {
+      assert.doesNotMatch(shown, commitment, `/${route}`);
+    }
+  }
+});
+
+test('both pages are in effect from the day their wording last changed', () => {
+  for (const { screen } of PAGES) {
+    assert.match(shownWords(screen), /In effect from\s+December 29, 2026/);
+  }
+});
+
+/** Fails unless each sentence stands in the named section of a page. */
+function assertSays(words: typeof PRIVACY_POLICY, heading: string, sentences: string[]): void {
+  const section = words.sections.find((candidate) => candidate.heading === heading);
+  const said = [...(section?.paragraphs ?? []), ...(section?.bullets ?? [])];
+  const all = [...said, ...(section?.closing ?? [])].join('\n');
+  for (const sentence of sentences) {
+    assert.ok(all.includes(sentence), `not said under “${heading}”: ${sentence}`);
+  }
+}
+
+test('the terms keep what protects the person who runs the site', () => {
+  assertSays(TERMS_OF_USE, 'The service', [
+    'We may change, limit, suspend or end the service, or any part of it, at any time and without notice.',
+    'we cannot promise records will never be lost',
+  ]);
+  assertSays(TERMS_OF_USE, 'Ending your use', [
+    'We may suspend or close an account that breaks these terms or puts the service or other people at risk.',
+  ]);
+  assertSays(TERMS_OF_USE, 'No warranty', [
+    '“as is” and “as available”, without warranties of any kind, express or implied',
+  ]);
+  assertSays(TERMS_OF_USE, 'Limit of liability', [
+    'our total liability to you for anything to do with the service is limited to the amount you paid us',
+    'None of this limits liability for gross negligence',
+  ]);
+  assertSays(TERMS_OF_USE, 'Governing law', [
+    'The law of the State of Michigan, United States, governs these terms.',
+  ]);
+  assertSays(TERMS_OF_USE, 'Changes to these terms', [
+    'We may change these terms at any time. The date at the top shows the latest version.',
+    'the new terms apply',
+  ]);
+});
+
+test('the privacy policy keeps how to delete, how to ask, how long and what may change', () => {
+  const deletion = 'go to Settings and choose “Delete my account”.';
+  assertSays(PRIVACY_POLICY, 'The short version', [deletion]);
+  assertSays(PRIVACY_POLICY, 'Deleting your account', [
+    deletion,
+    'When you delete an entry, its contents are erased.',
+    'Deleted information can remain in our backups, which are kept for about 30 days.',
+  ]);
+  assertSays(PRIVACY_POLICY, 'Copies, corrections and deletion', [
+    `To ask for a copy of your information, a correction or deletion, write to ${CONTACT_EMAIL}.`,
+  ]);
+  assertSays(PRIVACY_POLICY, 'Companies that help run the service', [
+    'Microsoft Azure',
+    'Cloudflare',
+    'Resend sends our email using Amazon Web Services.',
+    'handled by Google, which provides our mailbox',
+    'your IP address',
+  ]);
+  assertSays(PRIVACY_POLICY, 'Legal demands', [
+    'If a court order or law requires us to hand over information, we have to comply.',
+  ]);
+  assertSays(PRIVACY_POLICY, 'Children', ['is not directed at children', 'at least 13']);
+  assertSays(PRIVACY_POLICY, 'Changes to this policy', [
+    'We may change this policy at any time. The date at the top shows the latest version.',
+  ]);
 });
