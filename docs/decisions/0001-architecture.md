@@ -60,5 +60,5 @@ Checked before writing: `didsheeat.com` already uses Cloudflare nameservers; the
 
 - License: AGPL-3.0.
 - Sign-up is open to anyone from day one.
-- The offline outbox is in the first version. As of today it is planned (#43) and not built: decision `0003-client-screens.md` has the first version ship online-only.
+- The offline outbox is in the first version. As of 2026-12-29 it is planned (#43) and not built: decision `0003-client-screens.md` has the first version ship online-only.
 - Android is left for later.
