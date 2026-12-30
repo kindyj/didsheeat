@@ -19,7 +19,7 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 - **One word per concept,** the same in the schema, the API and the screens. The words are in `GLOSSARY.md`.
 - **A number carries its unit in its name:** `volume_ml`, `weight_grams`, `duration_secs`. Storage is metric integers; ounces and pounds exist only at the screen.
 - **A boolean is an unnegated predicate:** `is_wet`, `has_ended`.
-- **An entry's id is made on the device** (UUID), and every write is idempotent: sending the same entry twice leaves one row. The client's outbox depends on it.
+- **An entry's id is made on the device** (UUID), and every write is idempotent: sending the same entry twice leaves one row. The client's planned outbox (#43), which is not built yet, depends on it.
 - **An entry stores a UTC instant and the device's offset in minutes.** The server never decides what day it is for a caregiver.
 - **Every query on a household's data filters by the signed-in household.** `server/src/households/isolation.test.ts` proves one household cannot read or change another's: add a row to `SEEDS` for each new table and to `ROUTES` for each new route.
 - **A table of entries cascades on delete from `households`, never from `caregivers`.** The column saying who logged an entry is nullable with `ON DELETE SET NULL`. Deleting an account (Apple requires it in the app) deletes the account's own rows, such as sessions, which cascade from `caregivers`; the household's entries stay, with no author, unless the household itself is deleted with its last caregiver.
