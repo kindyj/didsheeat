@@ -81,7 +81,7 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` once the
 
 ## Deploying
 
-**Node 22.18 or later in the 22 line is needed on the PC and on the host.** Before 22.16 the server does not start, and before 22.18 the tests of the backups fail. Before the first deploy of a version with backups, read both: `node --version` in Git Bash, and [in a shell in the app](#a-shell-in-the-app).
+**The PC needs a Node that `engines` in `package.json` allows: 22.18 or later in the 22 line, or 26. The host runs the 22 line and needs 22.18 or later in it.** Before 22.16 the server does not start, and before 22.18 the tests of the backups fail. Before the first deploy of a version with backups, read both: `node --version` in Git Bash, and [in a shell in the app](#a-shell-in-the-app).
 
 `bash scripts/deploy.sh` from Git Bash on Windows, signed in to `az`. Add `--dry-run` for everything except the upload; it lists every reason a real deploy would be refused and exits non-zero if there is one. `--dry-run <branch>` does the same for another branch on GitHub, such as a pull request's, and always ends in a refusal because the branch is not `main`.
 
@@ -134,7 +134,7 @@ A package the running server imports belongs in `dependencies` in `server/packag
   - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.com/api/babies` prints 401.
   - `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.azurewebsites.net/` prints 403.
 - **No deployment is running, and the last one succeeded.** `az webapp log deployment list -g didsheeat -n didsheeat --query "[0].[status,complete]" -o tsv` prints `4` and `true`, each on its own line. The only exceptions are the two deploys under [After a failed deploy](#after-a-failed-deploy), which may find `3` in place of `4`. `complete` must be `true` for every deploy.
-- **Node on the PC is 22.18 or later in the 22 line:** `node --version`.
+- **Node on the PC is 22.18 or later in the 22 line, or 26,** as `engines` in `package.json` allows: `node --version`.
 - **A change to the database waits for a recent backup.** When `git diff --no-renames --name-only <live commit> <checked commit>` lists `server/src/migrations.ts` or `server/src/ports/sqlite-database.ts`, `git show <live commit>:scripts/check-backup.sh | bash` prints `BACKUP IS RECENT` and exits 0. That is the script of [Is there a recent backup?](#is-there-a-recent-backup) as it is at the live commit, so that a change still waiting cannot alter the check that judges it. These hold the schema and the opening of the database, and a migration runs against the live database as the new version starts. A pull request that moves the schema or the opening of the database into another file adds that file to this line in the same pull request.
 
 **No changed file makes a deploy wait for the owner.** There is no hold list ([`0018-no-hold-list.md`](decisions/0018-no-hold-list.md)): when every condition above is met, the deploy sends all of `main`, whatever files changed.
@@ -268,7 +268,7 @@ The file holds everybody's entries. Delete it when the restore is done.
 
 ### Proving a restore
 
-Download the newest backup, and restore it to a new file on the PC, which touches nothing else. Use Node 22.18 or later:
+Download the newest backup, and restore it to a new file on the PC, which touches nothing else. Use Node 26, or 22.18 or later in the 22 line:
 
 ```sh
 npx tsx server/src/restore-backup.ts <backup file> <new file>
@@ -412,6 +412,6 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
 - The first deploy. Until then the site shows Azure's default page.
 - `scripts/deploy.sh` has only been run with `--dry-run` and against stand-ins: the real upload and the steps after it are untested.
 - The server reading `SQLITE_JOURNAL`: #21.
-- Node 24 LTS (#20). The web app runs `NODE|22-lts` until that lands.
+- Node 26 on the host. The code runs on it, and the web app runs `NODE|22-lts` until that setting is changed.
 - Database backups: built, but [not set up](#setting-them-up), and no real backup or restore has been run (#11).
 - Real email: #12, and its key on the host: #17.

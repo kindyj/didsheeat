@@ -7,8 +7,12 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 
 import type { Database } from '../ports/index.ts';
-import { openSqliteDatabase } from '../ports/sqlite-database.ts';
-import { everythingIn, rewriteSchema, serverWithEntries } from '../testing/backups.ts';
+import {
+  alterTables,
+  everythingIn,
+  inDatabaseFile,
+  serverWithEntries,
+} from '../testing/backups.ts';
 import { leftInTemporaryFolder } from '../testing/test-folder.ts';
 import { startBackups } from './index.ts';
 import { backupKeeper } from './keep-backups.ts';
@@ -202,29 +206,33 @@ test('after a failure it looks at every check, but copies again only after an ho
   assert.deepEqual(blobs.names(), [TODAY]);
 });
 
-const SPOILED: { name: string; spoil: (copy: Database) => void; reason: RegExp }[] = [
+const SPOILED: { name: string; spoil: (copy_path: string) => void; reason: RegExp }[] = [
   {
     name: 'holds nothing',
-    spoil: (copy) => dropEverything(copy),
+    spoil: (path) => inDatabaseFile(path, dropEverything),
     reason: /does not have the schema of this server/,
   },
   {
     name: 'has a table with another definition',
-    spoil: (copy) =>
-      copy.exec(rewriteSchema("sql = replace(sql, 'ON DELETE SET NULL', 'ON DELETE CASCADE')")),
+    spoil: alterTables,
     reason: /does not have the schema of this server/,
   },
   {
     name: 'breaks a rule of its own schema',
-    spoil: (copy) =>
-      copy.exec(
-        "PRAGMA ignore_check_constraints = ON; UPDATE households SET display_units = 'stone'",
+    spoil: (path) =>
+      inDatabaseFile(path, (copy) =>
+        copy.exec(
+          "PRAGMA ignore_check_constraints = ON; UPDATE households SET display_units = 'stone'",
+        ),
       ),
     reason: /The database file is damaged/,
   },
   {
     name: 'has rows that refer to nothing',
-    spoil: (copy) => copy.exec('PRAGMA foreign_keys = OFF; DELETE FROM households'),
+    spoil: (path) =>
+      inDatabaseFile(path, (copy) =>
+        copy.exec('PRAGMA foreign_keys = OFF; DELETE FROM households'),
+      ),
     reason: /rows that refer to nothing/,
   },
 ];
@@ -234,9 +242,7 @@ for (const { name, spoil, reason } of SPOILED) {
     const { copyTo } = database;
     database.copyTo = async (path, signal) => {
       await copyTo(path, signal);
-      const copy = openSqliteDatabase(path);
-      spoil(copy);
-      copy.close();
+      spoil(path);
     };
     await keeper.check();
     assert.deepEqual(blobs.names(), []);
