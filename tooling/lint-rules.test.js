@@ -46,6 +46,8 @@ const FORBIDDEN = [
   ["export { connect } from 'node:tls';", IMPORT],
   ["export { createSocket } from 'node:dgram';", IMPORT],
   ["export { request } from 'undici';", IMPORT],
+  ["export { Pool } from 'pg';", IMPORT],
+  ["export const pg = import('pg');", SYNTAX],
   ["export const http = import('node:http');", SYNTAX],
 
   ['export const now = Date.now();', PROPERTY],
@@ -160,9 +162,19 @@ test('an eslint-disable comment does not silence a rule', async () => {
   assert.equal(reported.length, 2);
 });
 
-const NETWORK_CODE = [
+const FETCH_CODE = [
   "export const reply = fetch('/');",
   "export const reply = globalThis.fetch('/');",
+];
+const SOCKET_CODE = [
+  "export { createServer } from 'node:net';",
+  "export { TLSSocket } from 'node:tls';",
+];
+const PG_CODE = ["export { Pool } from 'pg';", "export const pg = import('pg');"];
+const NETWORK_CODE = [
+  ...FETCH_CODE,
+  ...SOCKET_CODE,
+  ...PG_CODE,
   "export { fetch } from 'expo/fetch';",
   "export const http = import('node:http');",
 ];
@@ -185,12 +197,20 @@ const ALLOWED_CODE = [
   ['server/src/ports/sqlite-database.ts', SQLITE_CODE],
   ['server/src/ports/resend-mail.ts', NETWORK_CODE],
   ['server/src/ports/google-http.ts', NETWORK_CODE],
+  ['server/src/ports/postgres/sign-in.ts', FETCH_CODE],
+  ['server/src/testing/postgres-stub.ts', SOCKET_CODE],
+  ['server/src/ports/postgres/column-types.ts', PG_CODE],
+  ['server/src/ports/postgres/migrate.ts', PG_CODE],
+  ['server/src/ports/postgres/postgres-database.ts', PG_CODE],
+  ['server/src/testing/test-database.ts', PG_CODE],
   // Neighbours of those files, which are let off nothing.
   ['client/src/device/device.ts', []],
   ['client/src/app/index.tsx', []],
   ['client/src/session.ts', []],
   ['server/src/api/routes.ts', []],
   ['server/src/testing/seed.ts', []],
+  ['server/src/testing/self-signed-certificate.ts', []],
+  ['server/src/ports/postgres/start-database.ts', []],
   ['server/src/ports/memory-mail.ts', []],
   ['server/src/ports/google.ts', []],
   ['server/src/auth/google-sign-in.ts', []],
@@ -210,6 +230,7 @@ const BODY_PATHS = [
   FEATURE_FILE,
   'client/src/api/request.ts',
   'server/src/ports/resend-mail.ts',
+  'server/src/ports/postgres/sign-in.ts',
   'server/src/testing/test-server.ts',
 ];
 const UNPARSED_BODY_CODE = [
@@ -354,6 +375,11 @@ test('reports an error thrown without its cause, everywhere but the mail sender'
     assert.deepEqual(await reportedRules(code, path), ['preserve-caught-error'], path);
   }
   assert.deepEqual(await reportedRules(code, 'server/src/ports/resend-mail.ts'), []);
+});
+
+test('allows the global Buffer in a JavaScript file', async () => {
+  const code = "export const bytes = Buffer.from('a');";
+  assert.deepEqual(await reportedRules(code, 'tooling/a.js'), []);
 });
 
 test('reports an undeclared name in a JavaScript file', async () => {
