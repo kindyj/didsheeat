@@ -190,12 +190,12 @@ bash scripts/check-backup.sh
 
 - **Treat anything but the first line with exit code 0 as no backup.** A deploy that changes the database waits until there is one.
 - It reads `is_backup_recent` in the answer of `https://didsheeat.com/api/health`. Just after a start of the server it can be `false` although there is a backup, because the first check has not ended or has failed. While no backup is known to be recent, the server checks again 10 seconds, 30 seconds, 1, 2 and 4 minutes after one another: ask again every minute, and take `false` as the answer only 10 minutes after the start.
-- **The check can go on saying that a backup is recent for up to two days after the daily backup starts to fail.** The server writes the reason of each failure to its log at once. The refused requests of 2026-12-27 were read in Azure, from the storage account's `Transactions` metric, split by `ApiName`, `ResponseType` and `Authentication`.
-- The server also writes `NO RECENT BACKUP` to its log at each check while that is so, which is every 15 minutes and more often just after a start, with the reason above it. After a backup that failed it waits an hour before it tries again.
+- **The check can go on saying that a backup is recent for up to two days after the daily backup starts to fail.** The server writes the reason of each failure to its output, which is its log, at once. On 2026-12-27 the host kept none of that output, because the web app's application logging was off, and the refused requests of that day were read in Azure instead, from the storage account's `Transactions` metric, split by `ApiName`, `ResponseType` and `Authentication`.
+- The server also writes `NO RECENT BACKUP` to its output at each check while that is so, which is every 15 minutes and more often just after a start, with the reason above it. After a backup that failed it waits an hour before it tries again. Where the failures of 2026-12-27 were read is in the point above.
 
 ### Setting them up
 
-Done: steps 2 to 5 on 2026-12-27, and steps 6 and 7 on 2026-12-30. The steps stay here as the record of how. Each step needs the owner's approval. Run them from Git Bash at the repository's root, signed in to `az`, in this order:
+Done: steps 2 to 5 on 2026-12-27, and steps 6 and 7 on 2026-12-30. Step 1, reading the host's Node version, is not recorded as done. The steps stay here as the record of how. Each step needs the owner's approval. Run them from Git Bash at the repository's root, signed in to `az`, in this order:
 
 1. Read the host's Node version, as under [Deploying](#deploying).
 2. See what would be created, then create it. Creating a role needs Owner or User Access Administrator on the resource group.
