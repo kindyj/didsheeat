@@ -1,5 +1,5 @@
-export const CONTACT_EMAIL = 'joshkindy@gmail.com';
-export const EFFECTIVE_DATE = 'December 29, 2026';
+export { CONTACT_EMAIL } from '@didsheeat/shared';
+export const EFFECTIVE_DATE = 'December 30, 2026';
 
 /** What both pages say first: where the service can be used today. */
 export const AVAILABILITY_NOTICE =

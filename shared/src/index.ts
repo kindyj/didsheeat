@@ -38,6 +38,7 @@ export {
   type BreastTimerList,
   type BreastTimerWrite,
 } from './breast-timers.ts';
+export { CONTACT_EMAIL } from './contact.ts';
 export {
   diaperChangesSchema,
   diaperListSchema,
