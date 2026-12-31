@@ -110,7 +110,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Microsoft Azure hosts the server and database in the United States.',
         'Cloudflare sits between your device and our server and protects the site. What you send is encrypted on the way, but Cloudflare can technically read it as it passes through, including entries and your password as you sign in. Some of its servers are outside the United States.',
         'Resend sends our email using Amazon Web Services. It receives the address and the message and keeps a copy for a limited time (30 days when this was written).',
-        'If you email us, your message is handled by Google, which provides our mailbox.',
+        'If you email us, your message is received and forwarded by Cloudflare, and then handled by Google, which provides our mailbox.',
         'If you sign in with Google, Google tells us your email address and the number that identifies your Google account (see “Signing in with Google”).',
       ],
       closing: [

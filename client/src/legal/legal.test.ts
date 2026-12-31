@@ -230,6 +230,13 @@ test('both pages say that the owner invites, removes, and must hand the househol
   }
 });
 
+// Every shown copy is compared, so a second one, shown or hidden, cannot stand in for a wrong one.
+test('the privacy policy names each company that handles a message sent to us', () => {
+  assert.deepEqual(shownWords(PrivacyScreen).match(/If you email us[^.]*\./g), [
+    'If you email us, your message is received and forwarded by Cloudflare, and then handled by Google, which provides our mailbox.',
+  ]);
+});
+
 test('the privacy policy says once where to ask for a copy', () => {
   const words = privacySection('Copies, corrections and deletion');
   assert.equal(words.split(CONTACT_EMAIL).length - 1, 1);
@@ -335,7 +342,7 @@ test('the privacy policy keeps how to delete, how to ask, how long and what may 
     'Cloudflare sits between your device and our server',
     'Cloudflare can technically read it as it passes through',
     'Resend sends our email using Amazon Web Services.',
-    'handled by Google, which provides our mailbox',
+    'If you email us, your message is received and forwarded by Cloudflare, and then handled by Google, which provides our mailbox.',
     'Microsoft Azure and Cloudflare also see your IP address',
     'Our server also uses your IP address',
   ]);
