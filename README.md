@@ -61,4 +61,4 @@ Pull requests from outside are not taken. To report a bug, open an [issue](https
 
 ## Reporting a security problem
 
-Report it privately, by email to the address on the site's privacy page (https://didsheeat.com/privacy). Please do not open a public issue for it.
+Report it privately, by email to contact@didsheeat.com. Please do not open a public issue for it.

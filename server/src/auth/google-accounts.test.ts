@@ -263,7 +263,8 @@ test('joining an account mails its address a notice, with no link in it', async 
   assert.match(notice.text, /old password no longer works/);
   assert.match(notice.text, /other devices were signed out/);
   assert.match(notice.text, /set a new password with “Forgot your password\?” on the sign-in page/);
-  assert.match(notice.text, /If this was not you, write to \S+@\S+\./);
+  assert.match(notice.text, /^If this was not you, write to contact@didsheeat\.com\.$/m);
+  assert.deepEqual(notice.text.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g), ['contact@didsheeat.com']);
   assert.doesNotMatch(notice.text, /https?:|token/);
 });
 

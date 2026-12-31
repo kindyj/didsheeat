@@ -104,7 +104,7 @@ for (const { route, screen, component, words, headings } of PAGES) {
     for (const heading of headings) {
       assert.ok(page.includes(`>${heading}<`), `section not shown: ${heading}`);
     }
-    assert.equal(CONTACT_EMAIL, 'joshkindy@gmail.com');
+    assert.equal(CONTACT_EMAIL, 'contact@didsheeat.com');
     assert.ok(page.includes(`mailto:${CONTACT_EMAIL}`));
   });
 }
@@ -230,6 +230,13 @@ test('both pages say that the owner invites, removes, and must hand the househol
   }
 });
 
+// Every shown copy is compared, so a second one, shown or hidden, cannot stand in for a wrong one.
+test('the privacy policy names each company that handles a message sent to us', () => {
+  assert.deepEqual(shownWords(PrivacyScreen).match(/If you email us[^.]*\./g), [
+    'If you email us, your message is received and forwarded by Cloudflare, and then handled by Google, which provides our mailbox.',
+  ]);
+});
+
 test('the privacy policy says once where to ask for a copy', () => {
   const words = privacySection('Copies, corrections and deletion');
   assert.equal(words.split(CONTACT_EMAIL).length - 1, 1);
@@ -260,9 +267,25 @@ test('neither page commits the person running the site to act or to a time', () 
   }
 });
 
+// Every match is compared, so a second copy, shown or hidden, cannot stand in for a wrong one.
 test('both pages are in effect from the day their wording last changed', () => {
-  for (const { screen } of PAGES) {
-    assert.match(shownWords(screen), /In effect from\s+December 29, 2026/);
+  for (const { route, screen } of PAGES) {
+    const dates = shownWords(screen).match(/In effect from\s+\w+ \d+, \d{4}/g) ?? [];
+    assert.deepEqual(
+      dates.map((words) => words.replace(/\s+/g, ' ')),
+      ['In effect from December 30, 2026'],
+      `/${route}`,
+    );
+  }
+});
+
+test('the pages give contact@didsheeat.com wherever they say where to write', () => {
+  for (const [screen, times] of [
+    [PrivacyScreen, 3],
+    [TermsScreen, 2],
+  ] as const) {
+    const shown = shownWords(screen).match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g);
+    assert.deepEqual(shown, Array(times).fill('contact@didsheeat.com'));
   }
 });
 
@@ -319,7 +342,7 @@ test('the privacy policy keeps how to delete, how to ask, how long and what may 
     'Cloudflare sits between your device and our server',
     'Cloudflare can technically read it as it passes through',
     'Resend sends our email using Amazon Web Services.',
-    'handled by Google, which provides our mailbox',
+    'If you email us, your message is received and forwarded by Cloudflare, and then handled by Google, which provides our mailbox.',
     'Microsoft Azure and Cloudflare also see your IP address',
     'Our server also uses your IP address',
   ]);

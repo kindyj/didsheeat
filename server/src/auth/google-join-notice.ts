@@ -1,7 +1,6 @@
-import type { Mail } from '../ports/index.ts';
+import { CONTACT_EMAIL } from '@didsheeat/shared';
 
-/** Where the privacy and terms pages tell people to write (`client/src/legal/document.ts`). */
-const CONTACT_EMAIL = 'joshkindy@gmail.com';
+import type { Mail } from '../ports/index.ts';
 
 /** Tells a caregiver that their account was joined by a Google account, and what that ended. */
 export async function sendJoinNotice(mail: Mail, email: string): Promise<void> {
