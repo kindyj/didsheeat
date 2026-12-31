@@ -20,6 +20,7 @@ const NETWORK = {
   modules: [
     'expo/fetch',
     'undici',
+    'pg',
     ...bothSpellings('http', 'https', 'http2', 'net', 'tls', 'dgram'),
   ],
 };
@@ -158,6 +159,17 @@ function bothSpellings(...names) {
   return names.flatMap((name) => [name, `node:${name}`]);
 }
 
+/** The network rule for a file whose work needs the globals and modules named here, and no other. */
+function networkExcept(...names) {
+  const { globals, modules } = NETWORK;
+  const isForbidden = (name) => !names.includes(name);
+  return {
+    ...NETWORK,
+    globals: globals.filter(isForbidden),
+    modules: modules.filter(isForbidden),
+  };
+}
+
 function onGlobalObjects(property) {
   return ['globalThis', 'window', 'self', 'global'].map((object) => ({ object, property }));
 }
@@ -221,7 +233,12 @@ export default defineConfig(
     // For JavaScript, where no type checker says what exists: `no-undef` reports what is not here.
     // `process` also so that reading process.env is not taken for a variable of that name.
     languageOptions: {
-      globals: { console: 'readonly', fetch: 'readonly', ['process']: 'readonly' },
+      globals: {
+        Buffer: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        ['process']: 'readonly',
+      },
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
@@ -269,5 +286,23 @@ export default defineConfig(
       'server/src/ports/azure-blob-storage.ts',
     ],
     rules: forbid(CLOCK, SQLITE),
+  },
+  {
+    files: ['server/src/ports/postgres/sign-in.ts'],
+    rules: forbid(networkExcept('fetch'), CLOCK, SQLITE),
+  },
+  {
+    files: [
+      'server/src/ports/postgres/column-types.ts',
+      'server/src/ports/postgres/migrate.ts',
+      'server/src/ports/postgres/postgres-database.ts',
+      'server/src/testing/test-database.ts',
+    ],
+    rules: forbid(networkExcept('pg'), CLOCK, SQLITE),
+  },
+  // A stand-in for the PostgreSQL server.
+  {
+    files: ['server/src/testing/postgres-stub.ts'],
+    rules: forbid(networkExcept('node:net', 'node:tls'), CLOCK, SQLITE),
   },
 );
