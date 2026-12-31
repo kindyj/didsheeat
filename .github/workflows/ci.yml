@@ -17,6 +17,16 @@ jobs:
     name: test, typecheck, lint, web build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The tests of the PostgreSQL port refuse to run in CI without a server.
+    services:
+      postgres:
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,6 +49,16 @@ jobs:
     name: test on the oldest Node that package.json allows
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The tests of the PostgreSQL port refuse to run in CI without a server.
+    services:
+      postgres:
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
