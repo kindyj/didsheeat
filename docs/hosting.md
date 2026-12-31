@@ -9,15 +9,19 @@ The site runs on Azure App Service behind Cloudflare. Set up on 2026-12-22.
 - Web app **`didsheeat`** in resource group **`didsheeat`** (Central US), Linux, Node 22. It runs on the plan `asp-certdrill` in resource group `Database`, shared with the owner's other apps by the owner's decision, so it shares that plan's CPU and memory. HTTPS only, minimum TLS 1.2, HTTP/2, always on, FTPS disabled.
 - **https://didsheeat.com** reaches the app through Cloudflare's proxy. Visitors get Cloudflare's certificate.
 
-| Record  | Name                     | Points to                                                                       | Proxied |
-| ------- | ------------------------ | ------------------------------------------------------------------------------- | ------- |
-| TXT     | `asuid`                  | the app's domain verification id, which proves ownership to Azure               | no      |
-| CNAME   | `didsheeat.com`          | `didsheeat.azurewebsites.net`                                                   | yes     |
-| CNAME   | `www`                    | `didsheeat.com`; a redirect rule answers `https://www.*` with a 301 to the root | yes     |
-| TXT     | `resend._domainkey.mail` | DKIM for the sending domain `mail.didsheeat.com` at Resend                      | no      |
-| MX, TXT | `send.mail`              | Resend's bounce address and SPF                                                 | no      |
-| CNAME   | `rsend.mail`             | Resend                                                                          | no      |
+| Record  | Name                     | Points to                                                                                                                     | Proxied |
+| ------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------- |
+| TXT     | `asuid`                  | the app's domain verification id, which proves ownership to Azure                                                             | no      |
+| CNAME   | `didsheeat.com`          | `didsheeat.azurewebsites.net`                                                                                                 | yes     |
+| CNAME   | `www`                    | `didsheeat.com`; a redirect rule answers `http://www.*` and `https://www.*` with a 301 to the same path and query on the root | yes     |
+| TXT     | `resend._domainkey.mail` | DKIM for the sending domain `mail.didsheeat.com` at Resend                                                                    | no      |
+| MX, TXT | `send.mail`              | Resend's bounce address and SPF                                                                                               | no      |
+| CNAME   | `rsend.mail`             | Resend                                                                                                                        | no      |
+| MX      | `didsheeat.com`          | `route1.mx.cloudflare.net`, `route2.mx.cloudflare.net` and `route3.mx.cloudflare.net`, Cloudflare's Email Routing             | no      |
+| TXT     | `didsheeat.com`          | SPF for Cloudflare's Email Routing                                                                                            | no      |
+| TXT     | `cf2024-1._domainkey`    | DKIM for Cloudflare's Email Routing                                                                                           | no      |
 
+- **Mail to `contact@didsheeat.com` is forwarded to the owner's mailbox** by Cloudflare's Email Routing, turned on on 2026-12-30.
 - **`didheeat.com` is a second name that only redirects.** It is its own zone at Cloudflare, registered there on 2026-12-27. Proxied `A` records for the root and `www` hold the placeholder address `192.0.2.1`, and one redirect rule answers every request with a 301 to the same path and query on `https://didsheeat.com`. Nothing of it reaches Azure, and the app is not served under that name.
 - **Every answer under `/api` carries `Cache-Control: no-store`,** set in one place in `server/src/app.ts`. Of the website's own files only the service worker gets it (`server/src/web-export.ts`).
 - **Never give Cloudflare a rule that caches `/api`.**
@@ -55,7 +59,7 @@ Also set:
 | ---------------- | ---------------------------------------------------------- |
 | `SQLITE_JOURNAL` | The journal mode the database must use. Not read yet: #21. |
 
-Backups need this one. It is not set yet, and `scripts/deploy.sh` does not check it.
+Backups need this one. `scripts/set-up-backups.sh` set it on 2026-12-27. `scripts/deploy.sh` does not check it.
 
 | Setting                | What it is                                                                                                                                                         |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -186,12 +190,12 @@ bash scripts/check-backup.sh
 
 - **Treat anything but the first line with exit code 0 as no backup.** A deploy that changes the database waits until there is one.
 - It reads `is_backup_recent` in the answer of `https://didsheeat.com/api/health`. Just after a start of the server it can be `false` although there is a backup, because the first check has not ended or has failed. While no backup is known to be recent, the server checks again 10 seconds, 30 seconds, 1, 2 and 4 minutes after one another: ask again every minute, and take `false` as the answer only 10 minutes after the start.
-- **The check can go on saying that a backup is recent for up to two days after the daily backup starts to fail.** The reason of each failure is in the server's log at once.
+- **The check can go on saying that a backup is recent for up to two days after the daily backup starts to fail.** The server writes the reason of each failure to its log at once. The refused requests of 2026-12-27 were read in Azure, from the storage account's `Transactions` metric, split by `ApiName`, `ResponseType` and `Authentication`.
 - The server also writes `NO RECENT BACKUP` to its log at each check while that is so, which is every 15 minutes and more often just after a start, with the reason above it. After a backup that failed it waits an hour before it tries again.
 
 ### Setting them up
 
-Not done yet. Each step needs the owner's approval. Run them from Git Bash at the repository's root, signed in to `az`, in this order:
+Done: steps 2 to 5 on 2026-12-27, and steps 6 and 7 on 2026-12-30. The steps stay here as the record of how. Each step needs the owner's approval. Run them from Git Bash at the repository's root, signed in to `az`, in this order:
 
 1. Read the host's Node version, as under [Deploying](#deploying).
 2. See what would be created, then create it. Creating a role needs Owner or User Access Administrator on the resource group.
@@ -212,8 +216,8 @@ Not done yet. Each step needs the owner's approval. Run them from Git Bash at th
    ```
 
 4. Deploy a version that has backups, if the site does not run one.
-5. Run `bash scripts/check-backup.sh`. The first backup is taken as the server starts. A new role can take some minutes to work. The server asks for the list again every 15 minutes, and tries an upload again an hour after one that failed.
-6. Check that the web app can list backups and cannot read one. In [a shell in the app](#a-shell-in-the-app), with the day of a backup that is there:
+5. Run `bash scripts/check-backup.sh`. The first backup is taken as the server starts. A new role can take some minutes to work. On 2026-12-27 the web app's new role took between 64 and 79 minutes. The server asks for the list again every 15 minutes, and tries an upload again an hour after one that failed.
+6. Check that the web app can list backups and cannot read one. In [a shell in the app](#a-shell-in-the-app), with the day of a backup that is there. It has to be a shell in the app's own container: on 2026-12-27 the deploy service's container had `BACKUP_CONTAINER_URL` but no `IDENTITY_ENDPOINT`, so no token could be asked for there.
 
    ```sh
    token="$(printf 'x-identity-header: %s' "$IDENTITY_HEADER" | curl -s -H @- "$IDENTITY_ENDPOINT?resource=https://storage.azure.com/&api-version=2019-08-01" | node -p 'JSON.parse(require("fs").readFileSync(0)).access_token')"
@@ -222,7 +226,7 @@ Not done yet. Each step needs the owner's approval. Run them from Git Bash at th
    ask /2026-01-02.db
    ```
 
-   The first must print `200` and the second `403`. Not yet run on the host: if the shell there lacks these settings, both print something else, and that proves nothing.
+   The first must print `200` and the second `403`. Run on the host on 2026-12-30, in the app's own shell: the list answered `200` and a read of that day's backup `403`. If a shell lacks these settings, both print something else, and that proves nothing.
 
 7. Prove a restore, as below.
 
@@ -409,9 +413,6 @@ Run the `az` commands in Git Bash at the repository's root, after `export MSYS_N
 
 ## Not in place yet
 
-- The first deploy. Until then the site shows Azure's default page.
-- `scripts/deploy.sh` has only been run with `--dry-run` and against stand-ins: the real upload and the steps after it are untested.
 - The server reading `SQLITE_JOURNAL`: #21.
 - Node 26 on the host. The code runs on it, and the web app runs `NODE|22-lts` until that setting is changed.
-- Database backups: built, but [not set up](#setting-them-up), and no real backup or restore has been run (#11).
-- Real email: #12, and its key on the host: #17.
+- A restore of the live database. A restore has been proved on a PC, and [the steps for the live one](#restoring-the-live-database) have never been run.
