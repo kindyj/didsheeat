@@ -207,15 +207,17 @@ In report mode the first two are counted, when they reach the server: a few at e
 ### Turning it on
 
 1. Deploy a version that has the check, if the site does not run one.
-2. In the Azure portal, on the web app's page: under Monitoring, Health check is off or has the path `/api/health`; under Settings, Environment variables, there is no `WEBSITE_WARMUP_STATUSES`.
-3. Make the secret in Git Bash. This puts 64 letters and digits on the clipboard and prints nothing. Keep it in a password manager, and copy something else when all the steps are done.
+2. Check these first, and do not go on until all of them are so:
+   - In the Azure portal, on the web app's page: under Monitoring, Health check is off or has the path `/api/health`; under Settings, Environment variables, there is no `WEBSITE_WARMUP_STATUSES`.
+   - At Cloudflare, in the zone `didsheeat.com`, under SSL/TLS: on Overview the encryption mode is Full (strict), and on Edge Certificates Always Use HTTPS is on.
+3. Make the secret in Git Bash. This puts 64 letters and digits on the clipboard and prints nothing. Keep it in a password manager. Once it is stored there, in the rule of step 4 and in the setting of step 5, copy something else, and clear the clipboard history too, if Windows keeps one (Windows key and V).
 
    ```sh
    openssl rand -hex 32 | tr -d '\r\n' | clip.exe
    ```
 
 4. Make the rule at Cloudflare, in the zone `didsheeat.com`: Rules, Overview, Create rule, Request Header Transform Rule (https://developers.cloudflare.com/rules/transform/request-header-modification/create-dashboard/, read 2027-01-01).
-   - When incoming requests match: a custom filter expression, `(http.host eq "didsheeat.com")`.
+   - When incoming requests match: a custom filter expression, `(http.host eq "didsheeat.com" and ssl)`. `ssl` is true for a request that came over https (https://developers.cloudflare.com/ruleset-engine/rules-language/fields/reference/ssl/).
    - Modify request header: **Set static**, header name `X-Origin-Auth`, and the secret as the value. Setting a header ends by "overwriting its previous value or adding a new header to the request" (https://developers.cloudflare.com/rules/transform/request-header-modification/), so the server gets the rule's value whatever a request came with.
    - Deploy, not Save as Draft.
 5. Set `ORIGIN_SECRET` to the secret and `ORIGIN_CHECK` to `report`, in one change. The site restarts.
@@ -228,6 +230,7 @@ In report mode the first two are counted, when they reach the server: a few at e
    When `requests_origin_check_would_refuse` is in the answer, the new settings are in use. Open the site and the iPhone app, go through some screens, and read it again. Then read it once more a day later.
    - **The rule works** when the count rises by no more than the host's own requests, above.
    - **It does not** when the count rises with each screen opened. Check that the rule is deployed, and its expression, header name and value. Nobody is refused meanwhile.
+   - **When it rises in any other way,** leave `ORIGIN_CHECK` at `report`, and do not go on to step 7 until the cause is known.
 
 7. Once the rule works, remove `ORIGIN_CHECK` and leave `ORIGIN_SECRET`. The site restarts, and from then on the check refuses.
 8. When `requests_origin_check_would_refuse` is no longer in the answer of step 6, open the site and the iPhone app. If either is refused, go [back](#turning-it-off).
