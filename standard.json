@@ -1,12 +1,13 @@
 {
-  "version": "0.2.0",
-  "fingerprint": "a3981d63a24461bd0a47e4ba6d432e2e4d250b218dd9165cb9037c3b9100057b",
+  "version": "0.4.0",
+  "fingerprint": "63b3c0f78aeaa9c0936a00371fb82c62361733d56801e3d353ebec13c629299f",
   "files": {
     ".gitattributes": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c",
     ".githooks/pre-commit": "8ad81ab1aadaafc50fd2ed290bd2b11199368839ea2bd722544f28194032f490",
     ".prettierignore": "62d1b5e7751856dfa5d7d9fb28996e1e32b47223f0098ea6169c4984ad0d2645",
     ".prettierrc.json": "2b20a76fe1cb55296bbdfbe04c2ce7f640344b51a33217690ea00add6580ef2f",
     "client/tsconfig.json": "0933f938a7f4e0f063a225d57939a4252201a81b344fce68fc2b52f810eb1719",
+    "eslint.config.js": "1de67af9d4294cbfe94284b3e963bd7bb58e5cc7b46b1ba3aff689fc11a54cbd",
     "server/src/ports/postgres/column-types.ts": "d265e876960186e91030c271719459bc16760dac7e8f5708f5b17dd015a134d5",
     "server/src/ports/postgres/connection.test.ts": "11324949e7d2328443737a9da78321e82a8e152ca010b4792d48a8de746c687a",
     "server/src/ports/postgres/database.ts": "fa60b6795beb7da15f18b43c4ec66956b896580af05a71d44435c4d15ee95cb3",
@@ -32,7 +33,10 @@
     "shared/tsconfig.json": "0baa7dd48e8a2672ee9f96c7f611889bf0aa2f53dfe71a1f35020dd6ee786336",
     "tooling/check-standard.js": "34acdff43773da22b5b6095cdaf1d40be34b22bd7b3be36d50b9e8dd10e35c1b",
     "tooling/install-hooks.js": "e696f3bf27c7c9ea3bf37e75bc6a8007781f3e55166828c0e33cc18216134fcd",
-    "tooling/standard-files.js": "2432a4ac4e40a719e042c7ac4631c3f6f9282f857e2699fa0bdaba01dec6185d",
+    "tooling/lint-allowances.test.js": "0a2d6879fee2333d0e3197104a45c86925b6377e081db06208c49760f7cf391b",
+    "tooling/lint-rules.test.js": "da8b7a777ae93c308fb9239562d2f82d3c64d9537719f63f2173422001602b0c",
+    "tooling/lint-snippets.js": "36a5c9689dcce8e61d40432e2aa6a49f17075148b0888d7d4fe2d9ed70f3db07",
+    "tooling/standard-files.js": "4b6b4c02051b9f18040267caeeaf654a704abba96483ff4c69321cf8f6cbc09e",
     "tsconfig.base.json": "5569f602ba2d1d2cc26f39acb7aa3ee6d6a648c0d30b78f5af033088acb4371c"
   }
 }

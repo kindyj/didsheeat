@@ -1,25 +1,16 @@
-// Proves the lint rules fire, by linting snippets as if they were files in the repository.
+// Proves the lint rules fire. `lint-allowances.test.js` proves what each file is let off.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { ESLint } from 'eslint';
 
-const repository_root = join(import.meta.dirname, '..');
-const eslint = new ESLint({ cwd: repository_root });
+import { GLOBAL, IMPORT, PROPERTY, SYNTAX, linter } from './lint-snippets.js';
 
-async function reportedRules(code, path) {
-  const [report] = await eslint.lintText(code, { filePath: join(repository_root, path) });
-  return report.messages.map(({ ruleId, message }) => ruleId ?? message);
-}
+const reportedRules = linter();
 
-const FEATURE_FILE = 'server/src/feedings/routes.ts';
+const FEATURE_FILE = 'server/src/jars/routes.ts';
 
-const GLOBAL = 'no-restricted-globals';
-const IMPORT = '@typescript-eslint/no-restricted-imports';
-const PROPERTY = 'no-restricted-properties';
-const SYNTAX = 'no-restricted-syntax';
 const TS_COMMENT = '@typescript-eslint/ban-ts-comment';
 
 const FORBIDDEN = [
@@ -27,6 +18,9 @@ const FORBIDDEN = [
   ['// @ts-ignore\nexport {};', TS_COMMENT],
   ['// @ts-expect-error: a reason\nexport {};', TS_COMMENT],
   ['// @ts-nocheck\nexport {};', TS_COMMENT],
+
+  ["import fs = require('node:fs');\nexport { fs };", '@typescript-eslint/no-require-imports'],
+  ['const unused = 1;\nexport {};', '@typescript-eslint/no-unused-vars'],
 
   ["export const reply = fetch('/');", GLOBAL],
   ['export const request = new XMLHttpRequest();', GLOBAL],
@@ -37,18 +31,6 @@ const FORBIDDEN = [
   ["export const reply = self.fetch('/');", PROPERTY],
   ["export const reply = global.fetch('/');", PROPERTY],
   ["export const socket = new globalThis.WebSocket('/');", PROPERTY],
-  ["export { fetch } from 'expo/fetch';", IMPORT],
-  ["export { request } from 'node:http';", IMPORT],
-  ["export { request } from 'node:https';", IMPORT],
-  ["export { request } from 'https';", IMPORT],
-  ["export { connect } from 'node:http2';", IMPORT],
-  ["export { connect } from 'node:net';", IMPORT],
-  ["export { connect } from 'node:tls';", IMPORT],
-  ["export { createSocket } from 'node:dgram';", IMPORT],
-  ["export { request } from 'undici';", IMPORT],
-  ["export { Pool } from 'pg';", IMPORT],
-  ["export const pg = import('pg');", SYNTAX],
-  ["export const http = import('node:http');", SYNTAX],
 
   ['export const now = Date.now();', PROPERTY],
   ['export const now = new Date();', SYNTAX],
@@ -57,10 +39,6 @@ const FORBIDDEN = [
   ['export const now = new globalThis.Date();', PROPERTY],
   ['export const now = performance.now();', GLOBAL],
   ['export const now = globalThis.performance.now();', PROPERTY],
-  ["export { performance } from 'node:perf_hooks';", IMPORT],
-
-  ["export { DatabaseSync } from 'node:sqlite';", IMPORT],
-  ["export const sqlite = import('node:sqlite');", SYNTAX],
   ['export const sqlite = import(`node:sqlite`);', SYNTAX],
   ["export const sqlite = process.getBuiltinModule('node:sqlite');", SYNTAX],
   ["import module from 'node:module';\nexport const load = module.createRequire('/');", SYNTAX],
@@ -92,6 +70,34 @@ for (const [code, rule] of FORBIDDEN) {
   });
 }
 
+// Every module and package the rules name, and a path in each package.
+const KEPT_BEHIND_INTERFACES = [
+  ...['expo/fetch', 'undici', 'http', 'https', 'http2', 'net', 'tls', 'dgram', 'perf_hooks'],
+  ...['node:http', 'node:https', 'node:http2', 'node:net', 'node:tls', 'node:dgram'],
+  ...['node:perf_hooks', 'node:sqlite', 'pg', 'pg/lib/client.js'],
+  ...['@electric-sql/pglite', '@electric-sql/pglite/node-postgres'],
+];
+for (const name of KEPT_BEHIND_INTERFACES) {
+  test(`reports an import of ${name}, but not of its types`, async () => {
+    assert.deepEqual(await reportedRules(`export { a } from '${name}';`, FEATURE_FILE), [IMPORT]);
+    const loaded = `export const loaded = import('${name}');`;
+    assert.deepEqual(await reportedRules(loaded, FEATURE_FILE), [SYNTAX]);
+    const type_import = `import type { A } from '${name}';\nexport type B = A;`;
+    assert.deepEqual(await reportedRules(type_import, FEATURE_FILE), []);
+  });
+}
+
+for (const object of ['globalThis', 'window', 'self', 'global']) {
+  test(`reports what is kept behind an interface when taken from ${object}`, async () => {
+    for (const name of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'performance']) {
+      const code = `export const seen = ${object}.${name};`;
+      assert.deepEqual(await reportedRules(code, FEATURE_FILE), [PROPERTY], name);
+    }
+    const now = `export const now = ${object}.Date;`;
+    assert.deepEqual(await reportedRules(now, FEATURE_FILE), [PROPERTY]);
+  });
+}
+
 const CONSOLE_CODE = [
   ["console.log('words');", GLOBAL],
   ["const { log } = console;\nlog('words');", GLOBAL],
@@ -101,15 +107,16 @@ const CONSOLE_CODE = [
   ["global.console.log('words');", PROPERTY],
   ["const { console: written } = globalThis;\nwritten.log('words');", PROPERTY],
   ["export { log } from 'node:console';", IMPORT],
+  ["export { log } from 'console';", IMPORT],
+  ["export const log = import('node:console');", SYNTAX],
+  ["export const log = import('console');", SYNTAX],
 ];
 for (const [code, rule] of CONSOLE_CODE) {
   test(`the client may not write to the console by ${code.replaceAll('\n', ' ')}`, async () => {
-    for (const path of ['auth/sign-out.ts', 'api/request.ts', 'device/system-device.ts']) {
+    for (const path of ['home/home-screen.tsx', 'api/request.ts']) {
       assert.deepEqual(await reportedRules(code, `client/src/${path}`), [rule]);
     }
-    for (const path of ['client/src/testing/console-calls.ts', 'server/src/index.ts']) {
-      assert.deepEqual(await reportedRules(code, path), []);
-    }
+    assert.deepEqual(await reportedRules(code, FEATURE_FILE), []);
   });
 }
 
@@ -162,76 +169,12 @@ test('an eslint-disable comment does not silence a rule', async () => {
   assert.equal(reported.length, 2);
 });
 
-const FETCH_CODE = [
-  "export const reply = fetch('/');",
-  "export const reply = globalThis.fetch('/');",
-];
-const SOCKET_CODE = [
-  "export { createServer } from 'node:net';",
-  "export { TLSSocket } from 'node:tls';",
-];
-const PG_CODE = ["export { Pool } from 'pg';", "export const pg = import('pg');"];
-const NETWORK_CODE = [
-  ...FETCH_CODE,
-  ...SOCKET_CODE,
-  ...PG_CODE,
-  "export { fetch } from 'expo/fetch';",
-  "export const http = import('node:http');",
-];
-const CLOCK_CODE = [
-  'export const now = Date.now();',
-  'export const now = new Date();',
-  'export const now = performance.now();',
-];
-const SQLITE_CODE = [
-  "export { DatabaseSync } from 'node:sqlite';",
-  "export const sqlite = import('node:sqlite');",
-];
-
-// Each file with the only code it is let off for.
-const ALLOWED_CODE = [
-  ['client/src/api/request.ts', NETWORK_CODE],
-  ['server/src/testing/test-server.ts', NETWORK_CODE],
-  ['client/src/device/system-device.ts', CLOCK_CODE],
-  ['server/src/ports/system-clock.ts', CLOCK_CODE],
-  ['server/src/ports/sqlite-database.ts', SQLITE_CODE],
-  ['server/src/ports/resend-mail.ts', NETWORK_CODE],
-  ['server/src/ports/google-http.ts', NETWORK_CODE],
-  ['server/src/ports/postgres/sign-in.ts', FETCH_CODE],
-  ['server/src/testing/postgres-stub.ts', SOCKET_CODE],
-  ['server/src/ports/postgres/column-types.ts', PG_CODE],
-  ['server/src/ports/postgres/migrate.ts', PG_CODE],
-  ['server/src/ports/postgres/postgres-database.ts', PG_CODE],
-  ['server/src/testing/test-database.ts', PG_CODE],
-  // Neighbours of those files, which are let off nothing.
-  ['client/src/device/device.ts', []],
-  ['client/src/app/index.tsx', []],
-  ['client/src/session.ts', []],
-  ['server/src/api/routes.ts', []],
-  ['server/src/testing/seed.ts', []],
-  ['server/src/testing/self-signed-certificate.ts', []],
-  ['server/src/ports/postgres/start-database.ts', []],
-  ['server/src/ports/memory-mail.ts', []],
-  ['server/src/ports/google.ts', []],
-  ['server/src/auth/google-sign-in.ts', []],
-];
-
-for (const [path, allowed_code] of ALLOWED_CODE) {
-  test(`${path} may use ${allowed_code.length ? 'what it wraps, and nothing else' : 'none of it'}`, async () => {
-    for (const code of [...NETWORK_CODE, ...CLOCK_CODE, ...SQLITE_CODE]) {
-      const reported = await reportedRules(code, path);
-      assert.equal(reported.length === 0, allowed_code.includes(code), code);
-    }
-  });
-}
-
-// One file with no list of its own, and one of each kind that has.
+const SESSION_COOKIE_FILE = 'server/src/auth/session-cookie.ts';
+// One file with no allowance, and one of each kind that has.
 const BODY_PATHS = [
-  FEATURE_FILE,
-  'client/src/api/request.ts',
-  'server/src/ports/resend-mail.ts',
-  'server/src/ports/postgres/sign-in.ts',
-  'server/src/testing/test-server.ts',
+  ...[FEATURE_FILE, 'client/src/home/home-screen.tsx', 'client/src/api/request.ts'],
+  ...['shared/src/jars.ts', 'tooling/jars.ts'],
+  ...['server/src/ports/postgres/sign-in.ts', SESSION_COOKIE_FILE],
 ];
 const UNPARSED_BODY_CODE = [
   'export const read = (request) => request.body.email;',
@@ -240,8 +183,8 @@ const UNPARSED_BODY_CODE = [
   'export const read = (request) => {\n  const { body } = request;\n  return body;\n};',
   'export const read = (request, body) => {\n  ({ body } = request);\n  return body;\n};',
   'export const read = ({ body }, response) => response.json(body);',
-  'export const read = (caregiver, { body: sent }, response) => response.json(sent);',
-  'export const read = ({ body }: Request) => body;',
+  'export const read = (person, { body: sent }, response) => response.json(sent);',
+  'export const read = (_request, { body }, next) => next(body);',
 ];
 
 for (const code of UNPARSED_BODY_CODE) {
@@ -259,7 +202,6 @@ test('allows a request body given to parseBody', async () => {
   }
 });
 
-const VISITOR_ADDRESS_FILE = 'server/src/auth/visitor-address.ts';
 const REQUEST_READ_CODE = [
   'export const read = (request) => request.ip;',
   'export const read = (req) => req.ips;',
@@ -267,38 +209,40 @@ const REQUEST_READ_CODE = [
   'export const read = (request) => {\n  const { ip } = request;\n  return ip;\n};',
   'export const read = (request, ips) => {\n  ({ ips } = request);\n  return ips;\n};',
   'export const read = ({ headers }, response) => response.json(headers);',
-  'export const read = ({ ip }: Request) => ip;',
   'export const read = (request) => request.header(name);',
   'export const read = (request) => request.rawHeaders;',
   'export const read = (request) => request.socket.remoteAddress;',
   "export const read = (req) => req['connection']['remoteAddress'];",
   'export const read = (request) => {\n  const { remoteAddress } = request.socket;\n  return remoteAddress;\n};',
-  'export const read = (caregiver, { headers }, response) => response.json(headers);',
+  'export const read = (person, { headers }, response) => response.json(headers);',
 ];
+const SERVER_PATHS = BODY_PATHS.filter((path) => path.startsWith('server/'));
 const COOKIE_CODE = [
   "export const write = (response) => response.cookie('name', 'value');",
   "export const write = (res) => res['clearCookie']('name');",
   "export const write = (response) => response.status(201).cookie('name', 'value');",
   "export const write = (response) => response.status(201).type('text').clearCookie('name');",
-  "export const write = (response) => response.status(201).type('text').vary('a').location('/').links(more).cookie('name', 'value');",
+  "export const write = (response) => response.status(201).type('text').vary('a').cookie('a', 'b');",
+  "export const write = (res) => res.status(201).type('text').vary('a').links(b).cookie('a', 'b');",
+  "export const write = (res) => res.a().b().c().d().e().cookie('name', 'value');",
   'export const write = (response) => {\n  const { cookie } = response;\n  return cookie;\n};',
   'export const write = (response, clearCookie) => {\n  ({ clearCookie } = response);\n  return clearCookie;\n};',
   "export const write = (response) => response.append('Set-Cookie', 'a=b');",
+  "export const write = (response) => response.appendHeader('Set-Cookie', 'a=b');",
   "export const write = (res) => res.set('set-cookie', 'a=b');",
+  "export const write = (res) => res['set']('set-cookie', 'a=b');",
   "export const write = (response) => response.status(201).setHeader('Set-Cookie', 'a=b');",
   "export const write = (response) => response.header('SET-COOKIE', 'a=b');",
   "export const write = (response) => response.set({ 'Set-Cookie': 'a=b' });",
+  "export const write = (response) => response.writeHead(200, { 'Set-Cookie': 'a=b' });",
   "export const write = (request, { cookie }) => cookie('name', 'value');",
-  "export const write = ({ clearCookie }: Response) => clearCookie('name');",
-];
-const SERVER_PATHS = [
-  ...BODY_PATHS.filter((path) => path.startsWith('server/')),
-  VISITOR_ADDRESS_FILE,
+  "document.cookie = 'a=b';",
+  "window.document['cookie'] = 'a=b';",
 ];
 
 for (const [paths, rows] of [
   [SERVER_PATHS, REQUEST_READ_CODE],
-  [[...BODY_PATHS, VISITOR_ADDRESS_FILE], COOKIE_CODE],
+  [BODY_PATHS.filter((path) => path !== SESSION_COOKIE_FILE), COOKIE_CODE],
 ]) {
   for (const code of rows) {
     test(`reports ${code.replaceAll('\n', ' ')}`, async () => {
@@ -309,15 +253,25 @@ for (const [paths, rows] of [
   }
 }
 
-test('allows the client to read the headers of a browser request', async () => {
+test('the session code alone may set a cookie', async () => {
+  for (const code of COOKIE_CODE) {
+    assert.deepEqual(await reportedRules(code, SESSION_COOKIE_FILE), [], code);
+  }
+});
+
+test('reads the types of a request and a response in TypeScript', async () => {
+  for (const code of [
+    'export const read = ({ body }: Request) => body;',
+    'export const read = ({ ip }: Request) => ip;',
+    "export const write = ({ clearCookie }: Response) => clearCookie('name');",
+  ]) {
+    assert.deepEqual(await reportedRules(code, FEATURE_FILE), [SYNTAX], code);
+  }
+});
+
+test('allows code outside the server to read the headers of a request', async () => {
   const code = 'export const read = (request) => request.headers;';
-  const paths = [
-    'client/src/install/shell-worker.ts',
-    'client/src/api/request.ts',
-    'client/src/device/system-device.ts',
-    'client/src/testing/console-calls.ts',
-  ];
-  for (const path of paths) {
+  for (const path of BODY_PATHS.filter((path) => !path.startsWith('server/'))) {
     assert.deepEqual(await reportedRules(code, path), [], path);
   }
 });
@@ -326,8 +280,8 @@ test('allows the rest of a request and a response', async () => {
   const code = [
     'export const read = (request) => request.get(header);',
     'export const answer = (response) => response.status(200).json(response.headers);',
-    'export const address = (visitor) => visitor.socket.remoteAddress;',
     'export const jar = (store) => store.cookie;',
+    'export const address = (visitor) => visitor.socket.remoteAddress;',
   ].join('\n');
   for (const path of BODY_PATHS) {
     assert.deepEqual(await reportedRules(code, path), [], path);
@@ -335,10 +289,10 @@ test('allows the rest of a request and a response', async () => {
 });
 
 const PASSING_READS = [
-  'export const read = (store, response) => store.parse(response.headers).cookie;',
   'export const read = (response, { headers }) => response.json(headers);',
   "export const write = (response) => response.set('Cache-Control', 'no-store');",
   "export const write = (headers) => headers.append('Set-Cookie', 'a=b');",
+  'export const seen = document.cookie;',
 ];
 for (const code of PASSING_READS) {
   test(`allows ${code}`, async () => {
@@ -346,19 +300,7 @@ for (const code of PASSING_READS) {
   });
 }
 
-test('allows shared and tooling code to read the headers of a request', async () => {
-  const code = 'export const read = (request) => request.headers;';
-  for (const path of ['shared/src/a.ts', 'tooling/a.js']) {
-    assert.deepEqual(await reportedRules(code, path), [], path);
-  }
-});
-
-test(`${VISITOR_ADDRESS_FILE} reads what it reads today`, async () => {
-  const code = readFileSync(join(repository_root, VISITOR_ADDRESS_FILE), 'utf8');
-  assert.deepEqual(await reportedRules(code, VISITOR_ADDRESS_FILE), []);
-});
-
-test('reports an error thrown without its cause, everywhere but the mail sender', async () => {
+test('reports an error thrown without its cause', async () => {
   const code = `export function send(go) {
   try {
     go();
@@ -366,19 +308,11 @@ test('reports an error thrown without its cause, everywhere but the mail sender'
     throw new Error(String(error));
   }
 }`;
-  const paths = [
-    FEATURE_FILE,
-    'server/src/ports/google-http.ts',
-    'server/src/ports/memory-mail.ts',
-  ];
-  for (const path of paths) {
-    assert.deepEqual(await reportedRules(code, path), ['preserve-caught-error'], path);
-  }
-  assert.deepEqual(await reportedRules(code, 'server/src/ports/resend-mail.ts'), []);
+  assert.deepEqual(await reportedRules(code, FEATURE_FILE), ['preserve-caught-error']);
 });
 
-test('allows the global Buffer in a JavaScript file', async () => {
-  const code = "export const bytes = Buffer.from('a');";
+test('allows the globals of Node that are declared, in a JavaScript file', async () => {
+  const code = "console.log(Buffer.from('a'), process.env);";
   assert.deepEqual(await reportedRules(code, 'tooling/a.js'), []);
 });
 
@@ -388,8 +322,28 @@ test('reports an undeclared name in a JavaScript file', async () => {
   ]);
 });
 
-test('allows a date made from a given instant, and a type from a network module', async () => {
+test('allows a date made from a given instant, and an argument named as unused', async () => {
   assert.deepEqual(await reportedRules('export const day = new Date(0);', FEATURE_FILE), []);
-  const type_import = "import type { Server } from 'node:http';\nexport type Running = Server;";
-  assert.deepEqual(await reportedRules(type_import, FEATURE_FILE), []);
+  assert.deepEqual(await reportedRules('export const a = (_b) => 1;', FEATURE_FILE), []);
+});
+
+test('allows a package whose name only begins like one that is kept behind an interface', async () => {
+  for (const name of ['pg-other', '@electric-sql/pglite-other']) {
+    assert.deepEqual(await reportedRules(`export { a } from '${name}';`, FEATURE_FILE), []);
+  }
+});
+
+test('skips what is built, and code that is wrong on purpose, and nothing beside them', async () => {
+  const root = join(import.meta.dirname, '..');
+  const eslint = new ESLint({ cwd: root });
+  const isSkipped = (path) => eslint.isPathIgnored(join(root, path));
+  for (const path of [
+    ...['client/dist/a.js', 'client/.expo/a.js', 'client/expo-env.d.ts', '.claude/a.js'],
+    'tooling/fixtures/a.js',
+  ]) {
+    assert.equal(await isSkipped(path), true, path);
+  }
+  for (const path of ['eslint.config.js', 'tooling/a.js', 'server/src/fixtures/a.ts']) {
+    assert.equal(await isSkipped(path), false, path);
+  }
 });

@@ -332,7 +332,7 @@ The issue lets none of them start before both exist. The last two columns say wh
 
 ### Slice 12: PostgreSQL in CI
 
-- **Files:** `.github/workflows/ci.yml`, `server/package.json` and `package-lock.json`, the layer's files as they arrive, one test file for the port, `eslint.config.js` with `tooling/lint-rules.test.js`, `docs/hosting.md`.
+- **Files:** `.github/workflows/ci.yml`, `server/package.json` and `package-lock.json`, the layer's files as they arrive, one test file for the port, `docs/hosting.md`.
 - **Change:** A PostgreSQL 17 service, its image pinned by digest, in both jobs that run `npm test`: `checks` and `oldest-node`. The layer's PostgreSQL implementation sits behind the interface, used by tests only. Lint keeps its driver out of every file but the port. The file that opens it joins the condition "A change to the database waits for a recent backup" in `docs/hosting.md`.
 - **Tests:** The tests of slice 1 that are not about SQLite run on both implementations. A transaction takes the lock first, and two on two clients do not mix. A `bigint` comes back as a number, and one too large for a number is refused. An error carries no value of a row. Without a test database the run fails.
 - **Depends on:** Slice 11. A new package needs two independent reviews and its facts in the pull request, unless it comes with the standard. `scripts/deploy-package.sh` refuses a package with compiled files.
@@ -374,7 +374,7 @@ The issue lets none of them start before both exist. The last two columns say wh
 
 ### Slice 18: SQLite removed
 
-- **Files:** Removed: `server/src/ports/sqlite-database.ts`, `migrations.ts` as far as it is SQLite's, `server/src/backups/`, `restore-backup.ts`, `ports/azure-blob-storage.ts` and `ports/backup-storage.ts`, the copy command, their tests and helpers. Changed: `index.ts`, `settings.ts`, `shutdown.ts`, `reason-of.ts`, `eslint.config.js`, `scripts/`, `azure/backup-storage.json` and `tooling/` as [What else changes](#what-else-changes) says, and the docs.
+- **Files:** Removed: `server/src/ports/sqlite-database.ts`, `migrations.ts` as far as it is SQLite's, `server/src/backups/`, `restore-backup.ts`, `ports/azure-blob-storage.ts` and `ports/backup-storage.ts`, the copy command, their tests and helpers. Changed: `index.ts`, `settings.ts`, `shutdown.ts`, `reason-of.ts`, `eslint.app.json`, `scripts/`, `azure/backup-storage.json` and `tooling/` as [What else changes](#what-else-changes) says, and the docs.
 - **Change:** PostgreSQL is the only database, and its setting is required. The boolean schema of slice 11 takes booleans only. CI runs the suite once.
 - **Tests:** The whole suite on PostgreSQL. A search for `sqlite` finds only decisions and history. The server starts from the zip.
 - **Depends on:** Slice 17, and the owner saying that the switch has held. It touches `azure/` and `scripts/deploy*`, so it gets a second independent review.
