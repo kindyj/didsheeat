@@ -1,7 +1,5 @@
 /**
- * Run by npm after `build:web`, with the folder Expo has just written the website to. It is a
- * script of its own, `postbuild:web`, so that what is added to `build:web`, such as `--clear`,
- * reaches Expo.
+ * Run by `build-web.ts` after Expo's export, with the folder Expo has just written the website to.
  */
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
