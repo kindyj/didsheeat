@@ -14,8 +14,8 @@
     "shared"
   ],
   "scripts": {
-    "prepare": "node tooling/install-hooks.js",
-    "test": "node --test --test-timeout=300000 \"tooling/*.test.js\" && npm test --workspaces",
+    "hooks": "node tooling/install-hooks.js",
+    "test": "npm run hooks && node --test --test-timeout=300000 \"tooling/*.test.js\" && npm test --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "node tooling/check-standard.js && eslint --max-warnings 0 . && prettier --check . && depcruise client server shared",
     "format": "prettier --write .",

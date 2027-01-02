@@ -9,10 +9,13 @@ Anyone can sign up on the website to log feedings, pumping, diapers and weigh-in
 You need Node 26, or 22.18 or later in the 22 line, and [gitleaks](https://github.com/gitleaks/gitleaks#installing) on your PATH to commit.
 
 ```sh
-npm install
+npm ci
+npm run hooks
 npm run build:web
 npm start
 ```
+
+`.npmrc` keeps packages from running scripts as they are installed, so `npm run hooks` is what sets up the git hook (`npm test` runs it too). It also keeps npm from installing a version published in the last seven days, which only npm 11, the one with Node 26, does: add or upgrade packages with that.
 
 Then open http://127.0.0.1:3000. No settings are needed; see [Settings](#settings) for the ones there are.
 
