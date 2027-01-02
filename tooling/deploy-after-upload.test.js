@@ -1,11 +1,20 @@
 // Proves scripts/deploy.sh uploads the checked commit, and reports success only when
 // the new build is live and healthy.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
 import { scratchClone } from './deploy-scratch-clone.js';
 
 const GITHUB_MAIN = 'https://github.com/kindyj/didsheeat.git refs/heads/main';
+
+/** The start script of the package.json that scripts/deploy-package.sh puts in the zip. */
+function zipStartScript() {
+  const path = join(import.meta.dirname, '..', 'scripts', 'deploy-package.sh');
+  const [, json] = /"\$app\/package\.json" <<'JSON'\r?\n(.*)\r?\n/.exec(readFileSync(path, 'utf8'));
+  return JSON.parse(json).scripts.start;
+}
 
 describe('a deploy that succeeds', { concurrency: true }, () => {
   test('waits for the new build when that commit was already live', async (t) => {
@@ -17,6 +26,21 @@ describe('a deploy that succeeds', { concurrency: true }, () => {
     assert.equal(pageReads(), 3);
     assert.deepEqual(leftovers(), []);
   });
+
+  // Each row: the test's name, and the web app's startup command as az prints it.
+  for (const [command, printed] of [
+    ['no startup command', ''],
+    ['the startup command that runs node', 'node server/src/index.js'],
+    ['that command on a line az ends as on Windows', 'node server/src/index.js\r'],
+    ["the command of the zip's own start script", zipStartScript()],
+  ]) {
+    test(`goes on with ${command}`, async (t) => {
+      const { commit, deploy, uploaded } = await scratchClone(t);
+      const { status, output } = await deploy({ STARTUP_COMMAND: printed });
+      assert.equal(status, 0, output);
+      assert.equal(uploaded(), `${commit}-new reviewed`);
+    });
+  }
 
   // Each row: the test's name, and commands run in the checkout first.
   for (const [state, commands] of [

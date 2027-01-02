@@ -49,7 +49,22 @@ describe('uploads nothing when', { concurrency: true }, () => {
     ['PUBLIC_URL is missing', { PUBLIC_URL_SETTING: '' }, /REFUSED: PUBLIC_URL must be/],
     ['VISITOR_HEADER is missing', { VISITOR_HEADERS: '0' }, /REFUSED: VISITOR_HEADER must be set/],
     ['the startup command cannot be read', { CONFIG_SHOW_FAILS: 'yes' }, /could not read the web/],
-    ['a startup command is set', { STARTUP_COMMAND: 'npm start' }, /has a startup command/],
+    ['the startup command is npm start', { STARTUP_COMMAND: 'npm start' }, /has a startup command/],
+    [
+      'the startup command goes on after the allowed one',
+      { STARTUP_COMMAND: 'node server/src/index.js --inspect' },
+      /has a startup command/,
+    ],
+    [
+      'the startup command has something before the allowed one',
+      { STARTUP_COMMAND: 'env node server/src/index.js' },
+      /has a startup command/,
+    ],
+    [
+      'the startup command runs another file',
+      { STARTUP_COMMAND: 'node server/src/other.js' },
+      /has a startup command/,
+    ],
     ['the direct address answers', { DIRECT_BEFORE: '200' }, /REFUSED: .* did not answer 403/],
     [
       'the checks change a committed file',
