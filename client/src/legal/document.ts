@@ -1,5 +1,5 @@
 export { CONTACT_EMAIL } from '@didsheeat/shared';
-export const EFFECTIVE_DATE = 'December 30, 2026';
+export const EFFECTIVE_DATE = 'January 1, 2027';
 
 /** What both pages say first: where the service can be used today. */
 export const AVAILABILITY_NOTICE =

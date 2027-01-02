@@ -273,7 +273,7 @@ test('both pages are in effect from the day their wording last changed', () => {
     const dates = shownWords(screen).match(/In effect from\s+\w+ \d+, \d{4}/g) ?? [];
     assert.deepEqual(
       dates.map((words) => words.replace(/\s+/g, ' ')),
-      ['In effect from December 30, 2026'],
+      ['In effect from January 1, 2027'],
       `/${route}`,
     );
   }
