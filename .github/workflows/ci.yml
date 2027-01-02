@@ -40,6 +40,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build:web
+      - run: npm run test:browser
       - name: Package the server and start it from the zip
         run: |
           mkdir "$RUNNER_TEMP/package"

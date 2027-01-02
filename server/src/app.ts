@@ -1,4 +1,3 @@
-import { GOOGLE_RETURN_PATH } from '@didsheeat/shared';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 
 import type { AfterAnswer } from './after-answer.ts';
@@ -12,8 +11,9 @@ import { householdRoutes } from './households/routes.ts';
 import type { Ports } from './ports/index.ts';
 import { pumpingRoutes } from './pumpings/routes.ts';
 import { ReplyError } from './reply-error.ts';
+import { responseHeaders } from './response-headers.ts';
 import { stashRoutes } from './stash/routes.ts';
-import { webExportRoutes } from './web-export.ts';
+import { readPage, webExportRoutes } from './web-export.ts';
 import { weighInRoutes } from './weigh-ins/routes.ts';
 
 interface AppOptions {
@@ -43,8 +43,12 @@ export function createApp({
   const app = express();
   app.disable('x-powered-by');
 
+  const page = readPage(web_dir);
+  // First, so that whatever answers below, a refusal or an error too, carries them.
+  app.use(responseHeaders({ page, public_url }));
+
   const countAttempt = attemptCounter({ clock: ports.clock, visitor_header });
-  // First, so that a refusal or an error from anything below carries it too.
+  // Before the routes, so that a refusal or an error from any of them carries it too.
   app.use('/api', (_request, response, next) => {
     response.set('Cache-Control', 'no-store');
     next();
@@ -63,12 +67,11 @@ export function createApp({
     response.status(404).json({ error: 'Not found.' });
   });
 
-  // The address of this page arrives holding a sign-in, which is for no other request to name.
-  app.get(GOOGLE_RETURN_PATH, (_request, response, next) => {
-    response.set('Referrer-Policy', 'no-referrer');
-    next();
+  app.use(webExportRoutes({ web_dir, page }));
+  // Express's own answer to what nothing took would bring a policy of its own.
+  app.use(() => {
+    throw new ReplyError(404, 'Not found.');
   });
-  app.use(webExportRoutes(web_dir));
 
   app.use(replyToError(log_error));
   return app;

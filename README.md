@@ -18,7 +18,7 @@ Then open http://127.0.0.1:3000. No settings are needed; see [Settings](#setting
 
 To work on the screens with fast refresh on an iPhone or simulator, run `npm start --workspace client`. The app calls https://didsheeat.com unless `EXPO_PUBLIC_API_URL` says otherwise.
 
-Before a change is done, these must be clean: `npm test`, `npm run typecheck`, `npm run lint` and `npm run build:web`. `npm run format` fixes what the formatter reports.
+Before a change is done, these must be clean: `npm test`, `npm run typecheck`, `npm run lint` and `npm run build:web`. `npm run format` fixes what the formatter reports. After a change to the website, `npm run test:browser` must be clean too: it uses the built website in Google Chrome, which has to be installed.
 
 ## Settings
 
