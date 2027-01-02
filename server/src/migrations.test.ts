@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -20,6 +21,33 @@ test('migrating twice changes nothing and keeps the rows', () => {
   database.run("INSERT INTO households (id, display_units, created_at_ms) VALUES ('h', 'us', 1)");
   migrate(database);
   assert.equal(database.all('SELECT id FROM households').length, 1);
+});
+
+/**
+ * The SHA-256 of each migration the live database has had, in the order it had them. A digest is only
+ * ever added at the end: a database is taken past a migration by its place in the list.
+ */
+const PUBLISHED_DIGESTS = [
+  '224bc94bd402f2a8212269ced1dd7873081ed235f4262682978fc5261aae7aeb',
+  'ddb172fc9751d398310c625855aa3b0ea8158b51f25ac3574f85d3654528f4f2',
+  '01a3836557ddef5c893826fd329000501e5e8fd8f03fe594a1fab25bcb552baa',
+  '065966950b8368e8919c6e896f64dea892d6c6d6f96cbf27108a9e467b7015a0',
+  '1045649c68ce45d3c619362c0e3d9d45ee7416cd76e340db9d58a5146be2861d',
+  '45012d74168f7527e3543c76ceb7c978778d93cea242edda35550d9db9d152e9',
+  '3a48277b5f24bc79a78f234cada24be1d66727d320af1b9fc074b40a693a61c6',
+  'ab8d16199b6dc350e7bf1dfee2235b458855184477d892047f63c4f43556e201',
+  '3981b5fe904e60befc3c78357c24933c824bf54894398b5dcafb219c6bb529de',
+  '8fd8b6fa354d6e2d6e09510bf929f16ee38a3704274ef3119c00900441dd7d28',
+  'fe1cd58db1d239c77f7a4e8665c91da538c6549a31b3bf0b2162f48040bbf5ff',
+  '1a87b4f6af1e2ef7ee6032d8dda7f0e3565a2edfd6534ac7232401f5c33f18d3',
+];
+
+test('every published migration is in its place, with its text unchanged', () => {
+  const digests = MIGRATIONS.map((sql) => createHash('sha256').update(sql).digest('hex'));
+
+  for (const [index, published] of PUBLISHED_DIGESTS.entries()) {
+    assert.equal(digests[index], published, `migration ${index + 1} is not the published one`);
+  }
 });
 
 const REBUILD_HOUSEHOLDS = `

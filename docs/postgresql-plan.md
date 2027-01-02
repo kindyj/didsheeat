@@ -387,7 +387,7 @@ The issue lets none of them start before both exist. The last two columns say wh
 - **What they lead to:** a live database has run all 12, so none is rewritten in place, and the schema for PostgreSQL is made of new entries.
 - **What stands in the way:** the 12 entries are SQLite's SQL, and PostgreSQL cannot run them. The PostgreSQL database starts empty and has run none. How the new entries relate to the 12 is the first question under [Not settled by the issue](#not-settled-by-the-issue).
 - **An edit of the 12 would also stop the backups,** which accept a copy only when its schema is exactly what the migrations make (`server/src/backups/check-database.ts:41`).
-- **A new migration for a feature, before the switch,** has to be made for both databases once slice 13 is in. Issue [#154](https://github.com/kindyj/didsheeat/issues/154) says that `migrations.ts`, with 387 of its 400 lines used, has no room for one.
+- **A new migration for a feature, before the switch,** has to be made for both databases once slice 13 is in. Issue [#154](https://github.com/kindyj/didsheeat/issues/154) said that `migrations.ts`, with 387 of its 400 lines used, had no room for one.
 
 ## What else changes
 
