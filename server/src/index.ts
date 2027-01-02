@@ -25,6 +25,7 @@ const {
   web_dir,
   public_url,
   visitor_header,
+  origin_check,
   google,
   backup_container,
 } = settings;
@@ -54,6 +55,7 @@ const app = createApp({
   web_dir: resolve(repository_root, web_dir),
   public_url,
   visitor_header,
+  origin_check,
   log_error: console.error,
   after_answer,
   isBackupRecent: backups.isRecent,

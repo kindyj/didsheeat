@@ -8,6 +8,7 @@ import { diaperRoutes } from './diapers/routes.ts';
 import { feedingRoutes } from './feedings/routes.ts';
 import { healthRoutes } from './health/routes.ts';
 import { householdRoutes } from './households/routes.ts';
+import { originCheck, type OriginSettings } from './origin-check.ts';
 import type { Ports } from './ports/index.ts';
 import { pumpingRoutes } from './pumpings/routes.ts';
 import { ReplyError } from './reply-error.ts';
@@ -24,6 +25,8 @@ interface AppOptions {
   public_url: string;
   /** The header holding the visitor's address. Without one it is the connection's. */
   visitor_header?: string | undefined;
+  /** What a request must carry to be answered. Undefined leaves the check off. */
+  origin_check: OriginSettings | undefined;
   log_error: (error: unknown) => void;
   /** Given to the shutdown too, which waits for it. */
   after_answer: AfterAnswer;
@@ -36,6 +39,7 @@ export function createApp({
   web_dir,
   public_url,
   visitor_header,
+  origin_check,
   log_error,
   after_answer,
   isBackupRecent,
@@ -46,6 +50,9 @@ export function createApp({
   const page = readPage(web_dir);
   // First, so that whatever answers below, a refusal or an error too, carries them.
   app.use(responseHeaders({ page, public_url }));
+  // Before all the rest, so that for a refused request no body is read and no attempt counted.
+  const { checkOrigin, countWouldRefuse } = originCheck(origin_check);
+  app.use(checkOrigin);
 
   const countAttempt = attemptCounter({ clock: ports.clock, visitor_header });
   // Before the routes, so that a refusal or an error from any of them carries it too.
@@ -54,7 +61,7 @@ export function createApp({
     next();
   });
   app.use('/api', express.json());
-  app.use('/api', healthRoutes({ ...ports, isBackupRecent }));
+  app.use('/api', healthRoutes({ ...ports, isBackupRecent, countWouldRefuse }));
   app.use('/api', authRoutes({ ...ports, public_url, countAttempt, log_error, after_answer }));
   app.use('/api', householdRoutes({ ...ports, public_url, countAttempt }));
   app.use('/api', babyRoutes(ports));

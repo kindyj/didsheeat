@@ -32,8 +32,14 @@ function checkWhenAnswered(t, body, { status = 200, exit_code = 0 } = {}) {
   });
 }
 
-const health = (is_backup_recent) =>
-  JSON.stringify({ status: 'ok', checked_at: '2026-01-02T03:04:05.000Z', is_backup_recent });
+const health = (is_backup_recent, more = {}) =>
+  JSON.stringify({
+    status: 'ok',
+    checked_at: '2026-01-02T03:04:05.000Z',
+    is_backup_recent,
+    ...more,
+  });
+const reporting = { requests_origin_check_would_refuse: 12 };
 
 test('says so when the site has a recent backup', async (t) => {
   const { status, output } = await checkWhenAnswered(t, health(true));
@@ -41,9 +47,17 @@ test('says so when the site has a recent backup', async (t) => {
   assert.match(output, /^BACKUP IS RECENT/);
 });
 
+test('says so while the origin check reports too', async (t) => {
+  const { status, output } = await checkWhenAnswered(t, health(true, reporting));
+  assert.equal(status, 0, output);
+  assert.match(output, /^BACKUP IS RECENT/);
+});
+
 for (const [name, ...answer] of [
   ['the last backup is not recent', health(false)],
   ['the server says nothing of backups', health(undefined)],
+  ['the last backup is not recent, and the origin check reports', health(false, reporting)],
+  ['the answer says something else besides', health(true, { is_backup_recent_too: true })],
   ['the answer is not from the server', '<html>is_backup_recent</html>'],
   ['the answer is empty', ''],
   ['the site does not answer', '', { status: '000', exit_code: 7 }],

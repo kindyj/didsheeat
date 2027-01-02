@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAnswer } from '../after-answer.ts';
 import { createApp } from '../app.ts';
 import { migrate } from '../migrations.ts';
+import type { OriginSettings } from '../origin-check.ts';
 import { movableClock } from '../ports/fixed-clock.ts';
 import type { Ports } from '../ports/index.ts';
 import { memoryMail } from '../ports/memory-mail.ts';
@@ -24,6 +25,7 @@ interface TestSettings {
   web_dir?: string;
   public_url?: string;
   visitor_header?: string;
+  origin_check?: OriginSettings | undefined;
   isBackupRecent?: () => boolean;
 }
 
@@ -47,6 +49,7 @@ export async function startTestServer(ports: Partial<Ports> = {}, settings: Test
     log_error,
     after_answer,
     isBackupRecent: () => false,
+    origin_check: undefined,
     ...settings,
   });
   // This machine only. Port 0 asks the system for a free one.

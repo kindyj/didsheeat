@@ -73,6 +73,18 @@ test('the standard headers are on an answer that ends in an error', async (t) =>
   assert.deepEqual(standardHeadersOf(response), STANDARD_HEADERS);
 });
 
+test('the standard headers are on a request the origin check refuses', async (t) => {
+  const origin_check = { secrets: ['not-a-real-secret-'.repeat(2)], is_report_only: false };
+  const server = await startTestServer({}, { origin_check });
+  t.after(server.stop);
+
+  for (const path of ['/', '/file.txt', '/api/household']) {
+    const response = await server.request(path);
+    assert.equal(response.status, 403);
+    assert.deepEqual(standardHeadersOf(response), STANDARD_HEADERS);
+  }
+});
+
 test('the standard headers are on a file the browser already has', async (t) => {
   const server = await startTestServer();
   t.after(server.stop);

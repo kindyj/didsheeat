@@ -57,5 +57,6 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **backup**           | A copy of the whole database on one day (UTC), kept away from the server's disk for 30 days.                                            | dump, snapshot, archive              |
 | **build**            | One finished export of the website, known by when it was made. The screens say "version".                                               | release, bundle                      |
 | **app shell**        | The website's own page, scripts, fonts and icons, which the browser keeps so that the app opens.                                        | offline copy                         |
+| **origin check**     | Whether a request carries the secret that Cloudflare adds to each one. Off until its setting is there.                                  | gateway, firewall, proxy check       |
 
 In code a weigh-in is `weigh_in` in a column or field name and `weigh-ins/` as a folder.
