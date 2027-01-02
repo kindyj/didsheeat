@@ -9,7 +9,9 @@ site=https://didsheeat.com
 
 # -q leaves out this user's own curl settings, which could follow a redirect.
 answer="$(curl -q -sS --max-time 20 -w '\n%{http_code}' "$site/api/health")" || answer=""
-expected='^\{"status":"ok","checked_at":"[^"]+","is_backup_recent":true\}'$'\n''200$'
+# The last field is there only while the origin check reports (docs/hosting.md).
+reporting='(,"requests_origin_check_would_refuse":[0-9]+)?'
+expected='^\{"status":"ok","checked_at":"[^"]+","is_backup_recent":true'"$reporting"'\}'$'\n''200$'
 if [[ "$answer" =~ $expected ]]; then
   echo "BACKUP IS RECENT: $site has had a backup within two days."
 else

@@ -15,6 +15,7 @@ test('every setting has a default', () => {
     resend_api_key: undefined,
     mail_from: 'Did She Eat <no-reply@mail.didsheeat.com>',
     google: undefined,
+    origin_check: undefined,
     backup_container: undefined,
   });
 });
@@ -125,6 +126,63 @@ for (const secret of ['', 'too-short', 'two words that are long enough', GOOGLE.
     );
   });
 }
+
+const ORIGIN_SECRET = 'not-a-real-secret-'.repeat(2);
+const TWO_SECRETS = `${ORIGIN_SECRET},${'nor-is-the-next-one-'.repeat(2)}`;
+
+test('the origin check is on once its secret is set, and takes two while it is changed', () => {
+  assert.deepEqual(parseSettings({ ORIGIN_SECRET }).origin_check, {
+    secrets: [ORIGIN_SECRET],
+    is_report_only: false,
+  });
+  assert.deepEqual(parseSettings({ ORIGIN_SECRET: TWO_SECRETS }).origin_check, {
+    secrets: TWO_SECRETS.split(','),
+    is_report_only: false,
+  });
+});
+
+test('the origin check only reports when it is told to', () => {
+  assert.deepEqual(parseSettings({ ORIGIN_SECRET, ORIGIN_CHECK: 'report' }).origin_check, {
+    secrets: [ORIGIN_SECRET],
+    is_report_only: true,
+  });
+});
+
+for (const secret of [
+  '',
+  'x'.repeat(31),
+  ` ${ORIGIN_SECRET}`,
+  `${ORIGIN_SECRET}\n`,
+  `${ORIGIN_SECRET}$1`,
+  `${ORIGIN_SECRET},`,
+  `,${ORIGIN_SECRET}`,
+  `${ORIGIN_SECRET},too-short`,
+  TWO_SECRETS.replace(',', ', '),
+  `${TWO_SECRETS},${ORIGIN_SECRET}`,
+]) {
+  test(`refuses ${JSON.stringify(secret)} as the origin secret, without repeating it`, () => {
+    assert.throws(
+      () => parseSettings({ ORIGIN_SECRET: secret }),
+      ({ message }: Error) =>
+        message.includes('ORIGIN_SECRET must be') &&
+        secret.split(',').every((value) => !value.trim() || !message.includes(value.trim())),
+    );
+  });
+}
+
+for (const check of ['', 'Report', 'reports', 'on', 'off', 'true']) {
+  test(`refuses "${check}" as the way to check the origin, naming the setting`, () => {
+    assert.throws(
+      () => parseSettings({ ORIGIN_SECRET, ORIGIN_CHECK: check }),
+      ({ message }: Error) =>
+        message.includes('ORIGIN_CHECK must be report') && !message.includes(ORIGIN_SECRET),
+    );
+  });
+}
+
+test('refuses to report on an origin secret that is not there, naming the setting', () => {
+  assert.throws(() => parseSettings({ ORIGIN_CHECK: 'report' }), /ORIGIN_CHECK must not be set/);
+});
 
 const CONTAINER_URL = 'https://examplebackups.blob.core.windows.net/database';
 

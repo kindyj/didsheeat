@@ -77,6 +77,8 @@ Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.
 - **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Google`, which asks for it at a hidden prompt. How Google shows and replaces a secret: https://support.google.com/cloud/answer/15549257, read 2026-12-22.
 - **Before the id is set, the website's client at Google must have `https://didsheeat.com/google-sign-in` as an authorised redirect URI.** The server names that address from `PUBLIC_URL`, and it must match exactly.
 
+`ORIGIN_SECRET`, a secret, and `ORIGIN_CHECK` turn on [the origin check](#the-origin-check). Neither is set yet, and `scripts/deploy.sh` does not check them.
+
 Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` once the web app has a managed identity. `IDENTITY_HEADER` is a secret: never print it.
 
 - **Never turn on SQLite's WAL mode here.** `/home` is a network disk, and WAL needs shared memory that a network disk cannot give. The server sets no journal mode, so SQLite uses its default, a rollback journal. That has not been observed on this host yet.
@@ -173,6 +175,85 @@ While a failed deploy is open, it deploys only in these two ways, and every cond
 - **A failed deploy is closed when a deploy succeeds:** the script exits 0 and every check under [After the deploy](#after-the-deploy) passes. It is also closed when a later run finds that what is live is the failed commit or holds it, and that the site is healthy: `git merge-base --is-ancestor <failed commit> <live commit>` exits 0, the last deployment's status is `4` with `complete` `true`, and every health read under [Conditions](#conditions) passes. That covers a deploy by the owner since, and a deploy that did reach the site. Nothing else closes it.
 - **When the site is not healthy after a failed deploy, the conditions are not met, and the fix is the owner's to deploy.**
 - **It never restarts the app, never rolls back and never changes a setting.** Rolling back includes putting an older build back and restoring a backup.
+
+## The origin check
+
+**With the setting `ORIGIN_SECRET`, the server refuses every request that does not carry that value in the header `X-Origin-Auth`.** A rule at Cloudflare puts the header on each request, so neither the website nor the iPhone app sends it. Without the setting nothing is checked. The code is in `server/src/origin-check.ts`.
+
+**The check is off until the owner turns it on.** Every step below is the owner's. Neither setting has to be there before a merge or a deploy.
+
+- **A refusal** is a 403 with `{"error":"Refused."}`, the headers of every other answer and `Cache-Control: no-store`. It comes before everything but those headers: no body is read, no file is sent and no attempt is counted. It is not logged.
+- **`GET /api/health` is answered without the header,** that path and method only. It says nothing that it does not tell everybody already.
+
+| Setting         | What it is                                                                                                                                                 |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ORIGIN_SECRET` | Secret. 32 or more letters, digits, `-` and `_`. While it is being changed, two such values with only a comma between them: either is taken.               |
+| `ORIGIN_CHECK`  | `report`, or not set. With `report` nothing is refused, and `/api/health` says how many requests would have been, as `requests_origin_check_would_refuse`. |
+
+**The server does not start with any other value, or with `ORIGIN_CHECK` alone,** and names the setting without its value. So set or remove the two in one change: on the web app's page in the Azure portal, Settings, Environment variables, edit both, then Apply once. That also keeps the secret off every command line.
+
+**The count** starts at 0 each time the server starts. Requests for `/api/health` are not in it, with or without the header, so that reading it does not change it and the host's own do not hide the others.
+
+### What the host asks for itself
+
+These requests do not pass Cloudflare, so they come without the header. Microsoft's pages were read on 2027-01-01.
+
+- **At a start,** App Service asks for `/robots933456.txt` until the server answers. A 403 does no harm: it takes "any response from the container at this endpoint (even error codes such as 404 or 502) as an indication that the container is ready", unless `WEBSITE_WARMUP_STATUSES` is set (https://learn.microsoft.com/en-us/azure/app-service/reference-app-settings). Never set that one while the check is on.
+- **Always On** asks for `/` every five minutes, so that the app is not unloaded for want of requests (https://learn.microsoft.com/en-us/azure/app-service/configure-common). The page asks for no particular status. Whether these requests reach the server here is not known.
+- **Health check** is a feature of App Service that is off until it is given a path, and then needs an answer from 200 to 299 (https://learn.microsoft.com/en-us/azure/app-service/monitor-instances-health-check). Whether it has a path on this web app is not recorded here. With `/api/health` it goes on working. Any other path would be refused.
+
+In report mode the first two are counted, when they reach the server: a few at each start, and at most 12 an hour.
+
+### Turning it on
+
+1. Deploy a version that has the check, if the site does not run one.
+2. Check these first, and do not go on until all of them are so:
+   - In the Azure portal, on the web app's page: under Monitoring, Health check is off or has the path `/api/health`; under Settings, Environment variables, there is no `WEBSITE_WARMUP_STATUSES`.
+   - At Cloudflare, in the zone `didsheeat.com`, under SSL/TLS: on Overview the encryption mode is Full (strict), and on Edge Certificates Always Use HTTPS is on.
+3. Make the secret in Git Bash. This puts 64 letters and digits on the clipboard and prints nothing. Keep it in a password manager. Once it is stored there, in the rule of step 4 and in the setting of step 5, copy something else, and clear the clipboard history too, if Windows keeps one (Windows key and V).
+
+   ```sh
+   openssl rand -hex 32 | tr -d '\r\n' | clip.exe
+   ```
+
+4. Make the rule at Cloudflare, in the zone `didsheeat.com`: Rules, Overview, Create rule, Request Header Transform Rule (https://developers.cloudflare.com/rules/transform/request-header-modification/create-dashboard/, read 2027-01-01).
+   - When incoming requests match: a custom filter expression, `(http.host eq "didsheeat.com" and ssl)`. `ssl` is true for a request that came over https (https://developers.cloudflare.com/ruleset-engine/rules-language/fields/reference/ssl/).
+   - Modify request header: **Set static**, header name `X-Origin-Auth`, and the secret as the value. Setting a header ends by "overwriting its previous value or adding a new header to the request" (https://developers.cloudflare.com/rules/transform/request-header-modification/), so the server gets the rule's value whatever a request came with.
+   - Deploy, not Save as Draft.
+5. Set `ORIGIN_SECRET` to the secret and `ORIGIN_CHECK` to `report`, in one change. The site restarts.
+6. Read the count:
+
+   ```sh
+   curl -s https://didsheeat.com/api/health
+   ```
+
+   When `requests_origin_check_would_refuse` is in the answer, the new settings are in use. Open the site and the iPhone app, go through some screens, and read it again. Then read it once more a day later.
+   - **The rule works** when the count rises by no more than the host's own requests, above.
+   - **It does not** when the count rises with each screen opened. Check that the rule is deployed, and its expression, header name and value. Nobody is refused meanwhile.
+   - **When it rises in any other way,** leave `ORIGIN_CHECK` at `report`, and do not go on to step 7 until the cause is known.
+
+7. Once the rule works, remove `ORIGIN_CHECK` and leave `ORIGIN_SECRET`. The site restarts, and from then on the check refuses.
+8. When `requests_origin_check_would_refuse` is no longer in the answer of step 6, open the site and the iPhone app. If either is refused, go [back](#turning-it-off).
+
+Do not deploy within 5 minutes of a change to a setting, as under [Deploying](#deploying).
+
+### Changing the secret
+
+1. Make a new one, as in step 3 above.
+2. Set `ORIGIN_SECRET` to the old value, a comma and the new one, with no space. Wait 5 minutes for the restart. Both are taken now.
+3. Put the new value in Cloudflare's rule, and deploy the rule. Open the site. If it is refused, put the old value back in the rule, and start this step again.
+4. In one change, set `ORIGIN_SECRET` to the new value alone and `ORIGIN_CHECK` to `report`. Read the count as in step 6 above: it rises with each screen if the rule still sends the old value.
+5. Remove `ORIGIN_CHECK`, as in steps 7 and 8 above.
+
+### Turning it off
+
+Remove both settings in one change. The site restarts and refuses nobody. From Git Bash, signed in to `az`:
+
+```sh
+az webapp config appsettings delete -g didsheeat -n didsheeat --setting-names ORIGIN_SECRET ORIGIN_CHECK --output none
+```
+
+Leave Cloudflare's rule as it is: without the settings the server does not read the header. Never remove the rule first.
 
 ## Backups
 

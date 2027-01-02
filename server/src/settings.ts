@@ -13,6 +13,11 @@ const GOOGLE_CLIENT_ID_RULE =
 const GOOGLE_CLIENT_SECRET_RULE =
   'GOOGLE_CLIENT_SECRET must be a Google client secret: 20 or more letters, digits, - and _';
 const GOOGLE_PAIR_RULE = 'GOOGLE_CLIENT_SECRET must be set before GOOGLE_CLIENT_ID is';
+const ORIGIN_SECRET_RULE =
+  'ORIGIN_SECRET must be 32 or more letters, digits, - and _, or two such values with only a comma between them';
+const ORIGIN_CHECK_RULE = 'ORIGIN_CHECK must be report, or not be set';
+const ORIGIN_PAIR_RULE =
+  'ORIGIN_CHECK must not be set without ORIGIN_SECRET: set or remove both in one change';
 
 const BACKUP_CONTAINER_URL_RULE =
   'BACKUP_CONTAINER_URL must be https://<account>.blob.core.windows.net/<container>, with no slash at the end';
@@ -73,6 +78,14 @@ const settingsSchema = z.object({
       BACKUP_CONTAINER_URL_RULE,
     )
     .optional(),
+  /** Secret. What Cloudflare adds to each request. With it a request without it is refused. */
+  ORIGIN_SECRET: z
+    .string()
+    // Nothing that Azure changes in a setting, such as $, and no comma, which parts two values.
+    .regex(/^[\w-]{32,}(?:,[\w-]{32,})?$/, ORIGIN_SECRET_RULE)
+    .optional(),
+  /** `report` counts the requests that would be refused, and refuses none. */
+  ORIGIN_CHECK: z.literal('report', ORIGIN_CHECK_RULE).optional(),
   /** Azure sets these two itself once the web app has a managed identity. The header is a secret. */
   IDENTITY_ENDPOINT: z.string().optional(),
   IDENTITY_HEADER: z.string().optional(),
@@ -87,6 +100,9 @@ export function parseSettings(environment: Record<string, string | undefined>) {
         error: GOOGLE_PAIR_RULE,
       },
     )
+    .refine(({ ORIGIN_CHECK, ORIGIN_SECRET }) => !ORIGIN_CHECK || ORIGIN_SECRET, {
+      error: ORIGIN_PAIR_RULE,
+    })
     .safeParse(environment);
   if (!parsed.success) throw new Error(`Settings: ${z.prettifyError(parsed.error)}`);
   const {
@@ -102,6 +118,8 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
     BACKUP_CONTAINER_URL,
+    ORIGIN_SECRET,
+    ORIGIN_CHECK,
     IDENTITY_ENDPOINT,
     IDENTITY_HEADER,
   } = parsed.data;
@@ -119,6 +137,9 @@ export function parseSettings(environment: Record<string, string | undefined>) {
       GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
         ? { client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET }
         : undefined,
+    origin_check: ORIGIN_SECRET
+      ? { secrets: ORIGIN_SECRET.split(','), is_report_only: ORIGIN_CHECK === 'report' }
+      : undefined,
     backup_container:
       BACKUP_CONTAINER_URL === undefined
         ? undefined
