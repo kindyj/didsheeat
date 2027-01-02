@@ -27,7 +27,8 @@ async function buildWeb(t, expo_exit_code) {
   write('client/package.json', JSON.stringify({ name: 'client', scripts }));
   write('node_modules/expo/package.json', JSON.stringify({ name: 'expo' }));
   write('node_modules/expo/bin/cli', noting('expo', expo_exit_code));
-  write('client/src/install/finish-web-export.ts', noting('finish', 0));
+  // Node cannot load an `enum` by itself: the step runs only if it is given what loads TypeScript.
+  write('client/src/install/finish-web-export.ts', `enum Step {}\n${noting('finish', 0)}`);
   const build_script = join('src', 'install', 'build-web.ts');
   copyFileSync(join(client, build_script), join(folder, 'client', build_script));
   const for_bash = `#!/bin/sh\nexec node "${tsx_cli.replaceAll('\\', '/')}" "$@"\n`;
