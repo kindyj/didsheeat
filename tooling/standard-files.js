@@ -6,6 +6,7 @@
 // a signature: anyone can work them out again. The app-standards repository compares each app's
 // manifest with the version it published, which catches a manifest that was worked out again.
 // Nothing here catches an edit to this check itself or its removal from CI: review does.
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join, normalize, sep } from 'node:path';

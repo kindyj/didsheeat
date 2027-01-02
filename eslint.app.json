@@ -1,0 +1,15 @@
+{
+  "allow": {
+    "client/src/device/system-device.ts": ["clock"],
+    "client/src/testing/console-calls.ts": ["console"],
+    "server/src/ports/azure-blob-storage.ts": ["fetch"],
+    "server/src/ports/google-http.ts": ["fetch"],
+    "server/src/ports/resend-mail.ts": ["fetch", "error-without-cause"],
+    "server/src/ports/sqlite-database.ts": ["node:sqlite"],
+    "server/src/ports/system-clock.ts": ["clock"],
+    "server/src/testing/blob-storage-for-server.ts": ["fetch"],
+    "server/src/testing/running-server.ts": ["fetch"],
+    "server/src/testing/test-server.ts": ["fetch"]
+  },
+  "ban": {}
+}
