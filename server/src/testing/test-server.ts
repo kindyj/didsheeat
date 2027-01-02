@@ -21,6 +21,8 @@ interface Sending {
 }
 
 interface TestSettings {
+  web_dir?: string;
+  public_url?: string;
   visitor_header?: string;
   isBackupRecent?: () => boolean;
 }

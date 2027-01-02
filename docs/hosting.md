@@ -25,6 +25,7 @@ The site runs on Azure App Service behind Cloudflare. Set up on 2026-12-22.
 - **`didheeat.com` is a second name that only redirects.** It is its own zone at Cloudflare, registered there on 2026-12-27. Proxied `A` records for the root and `www` hold the placeholder address `192.0.2.1`, and one redirect rule answers every request with a 301 to the same path and query on `https://didsheeat.com`. Nothing of it reaches Azure, and the app is not served under that name.
 - **Every answer under `/api` carries `Cache-Control: no-store`,** set in one place in `server/src/app.ts`. Of the website's own files only the service worker gets it (`server/src/web-export.ts`).
 - **Never give Cloudflare a rule that caches `/api`.**
+- **Every answer carries the headers in `server/src/response-headers.ts`.** Their policy lets a page use only what the site itself serves, so a browser does not run a script that Cloudflare is set to add to pages. `Strict-Transport-Security` is among them when `PUBLIC_URL` starts with `https`.
 - **Only Cloudflare can reach the app.** The access restrictions in `azure/origin-access.json` allow Cloudflare's published ranges and deny everything else. Test the live site through https://didsheeat.com.
 - **After any change to the app's networking**, this must print 403: `curl -s -o /dev/null -w "%{http_code}" https://didsheeat.azurewebsites.net/`
 - The ranges match cloudflare.com/ips as of 2026-12-22. When Cloudflare changes its list, change the file, then apply it from Git Bash at the repository's root:

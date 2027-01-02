@@ -1,3 +1,5 @@
+import './zod-settings.ts';
+
 export {
   confirmSignUpRequestSchema,
   credentialsSchema,

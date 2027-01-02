@@ -13,6 +13,11 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>%WEB_TITLE%</title>
+    <!-- `react-native-web` looks for this element, and adds its rules to it while the app runs. It
+         would add an element of its own, which the server's Content-Security-Policy does not allow. -->
+    <style id="react-native-stylesheet">
+      /* Filled while the app runs */
+    </style>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
