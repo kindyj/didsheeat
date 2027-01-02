@@ -93,7 +93,7 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` once the
 
 1. Fetches the commit and prints its id, date and subject. Refuses if its own file differs from `scripts/deploy.sh` in that commit.
 2. Reads the subscription `az` is signed in to and names it in every later `az` call. Refuses unless the web app `didsheeat` there has the address `didsheeat.azurewebsites.net` and serves `didsheeat.com`.
-3. Refuses while the five-minute average `MemoryPercentage` of the web app's plan is 85% or more, a setting above is wrong, the web app has a startup command, or the direct address does not answer 403.
+3. Refuses while the five-minute average `MemoryPercentage` of the web app's plan is 85% or more, a setting above is wrong, the web app has a startup command other than `node server/src/index.js`, or the direct address does not answer 403.
 4. In the temporary folder: `npm ci`, then the four checks, the last of which builds the website for the zip. Fails if a committed file has changed or a new file is not ignored. The folder is deleted when the script ends, except the zip of a finished dry run.
 5. Builds the zip with `scripts/deploy-package.sh`, unpacks it, and starts the server from it on this PC. CI does this step too, on Linux.
 6. Fetches `main` from GitHub again and refuses if it is no longer at that commit. Then it uploads the zip and waits for `https://didsheeat.scm.azurewebsites.net/api/deployments` to report status 4, which is success.
@@ -107,7 +107,9 @@ In the portal, under the web app's Development Tools, SSH. Or, from Azure CLI 2.
 
 ### Why the zip is already built
 
-The zip holds the server compiled to JavaScript, its production packages, and `client/dist`. Azure unpacks it and runs `npm start`, which the zip's own `package.json` defines as `node server/src/index.js`, so the web app needs no startup command.
+The zip holds the server compiled to JavaScript, its production packages, and `client/dist`. With no startup command, Azure unpacks it and runs `npm start`, which the zip's own `package.json` defines as `node server/src/index.js`. The web app has no startup command yet; #206 sets it.
+
+The script allows one startup command, `node server/src/index.js`, and refuses any other. It is there by the owner's decision on #83, to run `node` directly: on 2026-12-30, with the server started through `npm start`, the stop signal did not reach it. That npm is the cause is likely, not proven.
 
 - Azure's build would run `npm install` for the whole workspace, Expo's build tools included, on a plan shared with other sites.
 - npm links `shared/` into `node_modules`, and a zip cannot carry a link. The packaging puts a compiled copy there instead.

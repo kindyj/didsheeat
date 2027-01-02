@@ -181,8 +181,10 @@ main() {
     refuse "VISITOR_HEADER must be set."
   startup="$(azure webapp config show -g "$GROUP" -n "$APP" --query appCommandLine)" ||
     fail "could not read the web app's startup command."
-  [ -z "$startup" ] ||
-    refuse "the web app has a startup command. The zip's package.json starts the server."
+  # The one command allowed is the zip's start script, run without npm.
+  allowed_startup="node server/src/index.js"
+  [ -z "$startup" ] || [ "$startup" = "$allowed_startup" ] ||
+    refuse "the web app has a startup command other than \"$allowed_startup\", the only one allowed."
   [ "$(status_of "$DIRECT/")" = 403 ] || refuse "$DIRECT did not answer 403."
   echo "Checked"
 
